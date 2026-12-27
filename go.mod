@@ -3,6 +3,7 @@ module github.com/maazwaqar33/Wardstack
 go 1.27.0
 
 require (
+	filippo.io/age v1.4.0
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/go-webauthn/webauthn v0.18.2
 	go.etcd.io/bbolt v1.5.1
@@ -12,6 +13,7 @@ require (
 
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
+	filippo.io/hpke v0.4.0 // indirect
 	github.com/fxamacker/cbor/v2 v2.9.4 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/go-webauthn/x v0.3.1 // indirect

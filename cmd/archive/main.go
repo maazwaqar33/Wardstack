@@ -1,0 +1,127 @@
+// Command archive is an offline operator tool for data lifecycle management.
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/maazwaqar33/Wardstack/internal/store"
+)
+
+type scope struct {
+	Workspace uint64 `json:"workspace,string"`
+	Location  uint64 `json:"location,string"`
+}
+
+var invalid = errors.New("invalid options, use archive -help")
+var failed = errors.New("operation failed, check database access, schema, file permissions and available space")
+
+func main() {
+	if err := run(); err != nil {
+		// Never forward database errors containing row values or key material.
+		switch err {
+		case invalid, failed, invalidArchive, unavailable, notEmpty, held, tooLarge:
+			fmt.Fprintln(os.Stderr, err)
+		default:
+			fmt.Fprintln(os.Stderr, failed)
+		}
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	flag.Usage = func() {
+		fmt.Fprintln(os.Stderr, "Usage: archive [options] keygen|recipient|backup|verify|restore|export|retention")
+		flag.PrintDefaults()
+	}
+	var s scope
+	flag.Uint64Var(&s.Workspace, "workspace", 0, "positive workspace ID for export or retention")
+	flag.Uint64Var(&s.Location, "location", 0, "positive location ID for export or retention")
+	file := flag.String("file", "", "absolute .age file path in a private directory")
+	hash := flag.String("sha256", "", "trusted backup receipt digest for verify or restore")
+	kind := flag.String("kind", "", "events or audit for export")
+	from := flag.String("from", "", "inclusive RFC3339 export start")
+	to := flag.String("to", "", "exclusive RFC3339 export end")
+	hold := flag.String("hold", "", "on or off to change a retention hold without deleting")
+	apply := flag.Bool("apply", false, "commit a restore or retention action")
+	flag.Parse()
+	if flag.NArg() != 1 {
+		return invalid
+	}
+	action := flag.Arg(0)
+	if action == "export" || action == "retention" {
+		if s.Workspace == 0 || s.Location == 0 {
+			return invalid
+		}
+	} else if s != (scope{}) {
+		return invalid
+	}
+	if (*apply && action != "restore" && action != "retention") || (*hold != "" && action != "retention") ||
+		(*hash != "" && action != "verify" && action != "restore") ||
+		(action != "export" && (*from != "" || *to != "" || *kind != "")) {
+		return invalid
+	}
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	ctx, stop := context.WithTimeout(ctx, 15*time.Minute)
+	defer stop()
+	open := func() (*sql.DB, error) { return store.Open(ctx, "wardstack_"+action) }
+	var result any
+	var err error
+	switch action {
+	case "keygen", "recipient":
+		if *file != "" {
+			return invalid
+		}
+		return identity(action == "keygen")
+	case "verify", "restore":
+		if action == "restore" && !*apply {
+			return invalid
+		}
+		result, err = readBackup(ctx, *file, *hash, action == "restore")
+	case "backup", "export":
+		var w window
+		if action == "export" {
+			w, err = parseWindow(s, *kind, *from, *to)
+			if err != nil {
+				return err
+			}
+		}
+		db, e := open()
+		if e != nil {
+			return e
+		}
+		defer db.Close()
+		result, err = publish(ctx, db, *file, w)
+	case "retention":
+		if *file != "" || (*hold != "" && (!*apply || (*hold != "on" && *hold != "off"))) {
+			return invalid
+		}
+		db, e := open()
+		if e != nil {
+			return e
+		}
+		defer db.Close()
+		result, err = retain(ctx, db, s, *apply, *hold)
+	default:
+		return invalid
+	}
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(os.Stdout).Encode(result)
+}
+
+func audit(ctx context.Context, tx *sql.Tx, s scope, op string) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO access_audit(occurred_at,operation,workspace_id,location_id)
+ VALUES(UTC_TIMESTAMP(6),?,?,?)`, op, s.Workspace, s.Location)
+	return err
+}

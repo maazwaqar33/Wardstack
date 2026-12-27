@@ -24,7 +24,7 @@ Each command that uses MySQL takes `WARDSTACK_DB_ADDR` (private IP and port), `W
 
 | Command and database account | Required access |
 | --- | --- |
-| migrate · wardstack_migrate | CREATE and REFERENCES on the schema. Grant CREATE, ALTER and INSERT together on sources and heartbeats, including when pre-granting before table creation. SELECT, INSERT and UPDATE on wardstack_schema. |
+| migrate · wardstack_migrate | CREATE and REFERENCES on the schema. Grant CREATE, ALTER and INSERT together on sources, heartbeats and signal_gaps, including when pre-granting before table creation. SELECT, INSERT and UPDATE on wardstack_schema. |
 | access · wardstack_access | SELECT, INSERT, UPDATE on installation_owner. SELECT, INSERT, DELETE on enrollment_grants. SELECT and INSERT on access_audit. SELECT and INSERT on sources with UPDATE limited to cert_sha256, revoked_at and last_seen. SELECT on signal_clock and heartbeats. |
 | control-plane · wardstack_ingest | SELECT on sources and UPDATE on last_seen. SELECT and INSERT on heartbeats, signal_clock and signal_gaps. UPDATE on signal_clock.revision and the id, closed_at and resolution columns of signal_gaps. |
 | coverage · wardstack_reader | SELECT on workspace_id, location_id, source_id, last_seen and revoked_at in sources. SELECT on id, workspace_id, location_id, source_id, last_seen, opened_at, closed_at, resolution and rule_version in signal_gaps. This account can read all lab locations. |
@@ -82,4 +82,4 @@ The owner HTTPS listener exposes two read endpoints for the configured workspace
 - `GET /v1/events` returns events received in the past day, newest first. Optional parameters are `source`, `limit` (1–100, default 50), `from` inclusive and `to` exclusive (RFC 3339, up to seven days). Use `?cursor=` with the returned `next` value alone to continue the same snapshot. Only events committed by the upgraded controller have a revision and appear here. Earlier rows remain in MySQL.
 - `GET /v1/stream` sends a server-sent `refresh` event with the latest revision as its ID. Fetch a new first page on refresh. Reconnect with `Last-Event-ID` after disconnect. Streams recheck the session every three seconds, close after one minute and share eight slots.
 
-Central history has no automatic retention job yet. Monitor database growth. Production installation, external identity providers, a distributed session store and tamper-resistant audit evidence remain future work.
+See [retention, exports and recovery](recovery.md) for dedicated accounts, hold controls and the restore drill. Retention runs on demand. Monitor database growth. Production installation, external identity providers, a distributed session store and tamper-resistant audit evidence remain future work.

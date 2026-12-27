@@ -1,0 +1,283 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"io"
+	"maps"
+	"strings"
+	"time"
+
+	"github.com/maazwaqar33/Wardstack/db/migrations"
+)
+
+const format = "wardstack-backup-v1"
+const rowLimit = 1_000_000
+
+var notEmpty = errors.New("restore requires a freshly migrated empty database")
+
+type section struct {
+	table, columns string
+}
+
+// A fixed schema makes SQL independent of archive contents. Do not copy
+// live sessions, enrollment grants or generated columns.
+var sections = []section{
+	{"retention_state", "workspace_id,location_id,held,last_run,events_removed,gaps_removed,audits_removed"},
+	{"installation_owner", "singleton,revision,protected_record"},
+	{"sources", "cert_sha256,workspace_id,location_id,source_id,revoked_at,last_seen"},
+	{"signal_clock", "workspace_id,location_id,revision"},
+	{"heartbeats", "workspace_id,location_id,source_id,event_id,observed_at,received_at,revision,linux_arch,logical_cpus,pending,quarantined,refused"},
+	{"signal_gaps", "id,workspace_id,location_id,source_id,cert_sha256,last_seen,opened_at,closed_at,resolution,rule_version"},
+	{"access_audit", "id,occurred_at,operation,workspace_id,location_id,source_id"},
+}
+
+type header struct {
+	Format, Schema string
+	Created        time.Time
+}
+type record struct {
+	Section string
+	Values  [][]byte
+}
+
+func (s section) query() string {
+	// Text conversion keeps DATETIME(6) independent of driver time parsing.
+	fields := strings.Split(s.columns, ",")
+	for i, col := range fields {
+		if strings.HasSuffix(col, "_at") || col == "last_seen" || col == "last_run" {
+			fields[i] = "CAST(" + col + " AS CHAR)"
+		}
+	}
+	return "SELECT " + strings.Join(fields, ",") + " FROM " + s.table
+}
+
+func snapshot(ctx context.Context, tx *sql.Tx, enc *json.Encoder) (map[string]int64, error) {
+	if err := checkStorage(ctx, tx); err != nil {
+		return nil, err
+	}
+	schema, err := migrations.Fingerprint(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	if err = enc.Encode(header{format, schema, time.Now().UTC()}); err != nil {
+		return nil, err
+	}
+	counts := map[string]int64{}
+	left := int64(rowLimit)
+	for _, s := range sections {
+		n, err := writeSection(ctx, tx, enc, s, left)
+		if err != nil {
+			return nil, err
+		}
+		counts[s.table] = n
+		left -= n
+	}
+	return counts, enc.Encode(counts)
+}
+
+func writeSection(ctx context.Context, tx *sql.Tx, enc *json.Encoder, s section, left int64) (int64, error) {
+	rows, err := tx.QueryContext(ctx, s.query())
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	values := make([][]byte, strings.Count(s.columns, ",")+1)
+	args := make([]any, len(values))
+	for i := range values {
+		args[i] = &values[i]
+	}
+	var n int64
+	for rows.Next() {
+		if n >= left {
+			return 0, tooLarge
+		}
+		if err = rows.Scan(args...); err != nil {
+			return 0, err
+		}
+		if err = enc.Encode(record{s.table, values}); err != nil {
+			return 0, err
+		}
+		n++
+	}
+	if err = rows.Err(); err != nil {
+		return 0, err
+	}
+	return n, enc.Encode(record{Section: s.table})
+}
+
+// The journal alone cannot guarantee transactional storage after a manual
+// database change. Both snapshot consistency and rollback depend on InnoDB.
+func checkStorage(ctx context.Context, tx *sql.Tx) error {
+	rows, err := tx.QueryContext(ctx, `SELECT TABLE_NAME FROM information_schema.TABLES
+ WHERE TABLE_SCHEMA=DATABASE() AND ENGINE='InnoDB'`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	seen := make(map[string]bool)
+	for rows.Next() {
+		var table string
+		if err = rows.Scan(&table); err != nil {
+			return err
+		}
+		seen[table] = true
+	}
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	if !seen["wardstack_schema"] {
+		return failed
+	}
+	for _, s := range sections {
+		if !seen[s.table] {
+			return failed
+		}
+	}
+	return nil
+}
+
+func emptyTarget(ctx context.Context, tx *sql.Tx) error {
+	if err := checkStorage(ctx, tx); err != nil {
+		return err
+	}
+	var strict bool
+	err := tx.QueryRowContext(ctx, `SELECT FIND_IN_SET('STRICT_TRANS_TABLES',@@SESSION.sql_mode)>0
+ OR FIND_IN_SET('STRICT_ALL_TABLES',@@SESSION.sql_mode)>0`).Scan(&strict)
+	if err != nil || !strict {
+		return failed
+	}
+	if _, err := migrations.Fingerprint(ctx, tx); err != nil {
+		return err
+	}
+	// Serializable reads also protect empty ranges until the restore commits.
+	for _, s := range append([]section{{table: "enrollment_grants"}}, sections...) {
+		var one int
+		err := tx.QueryRowContext(ctx, "SELECT 1 FROM "+s.table+" LIMIT 1").Scan(&one)
+		if err == nil {
+			return notEmpty
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	}
+	return nil
+}
+
+// consume authenticates the complete stream, including the final age chunk.
+// A nil transaction performs the same structural verification offline.
+func consume(ctx context.Context, plain io.Reader, tx *sql.Tx) (map[string]int64, error) {
+	scanner := bufio.NewScanner(plain)
+	scanner.Buffer(make([]byte, 32<<10), 128<<10)
+	next := func(out any) bool {
+		return ctx.Err() == nil && scanner.Scan() && json.Unmarshal(scanner.Bytes(), out) == nil
+	}
+	var h header
+	schema, err := migrations.Fingerprint(ctx, nil)
+	if err != nil || !next(&h) || h.Format != format || h.Schema != schema || h.Created.IsZero() {
+		return nil, invalidArchive
+	}
+	counts := map[string]int64{}
+	left := rowLimit
+	for _, s := range sections {
+		counts[s.table] = 0
+		width := strings.Count(s.columns, ",") + 1
+		args := make([]any, 0, 100*width)
+		for {
+			var row record
+			if !next(&row) || row.Section != s.table {
+				return nil, invalidArchive
+			}
+			if row.Values != nil {
+				if len(row.Values) != width || left == 0 {
+					return nil, invalidArchive
+				}
+				left--
+				counts[s.table]++
+				for _, v := range row.Values {
+					if v == nil {
+						args = append(args, nil)
+					} else {
+						args = append(args, v)
+					}
+				}
+			}
+			if len(args) == cap(args) || row.Values == nil {
+				if tx != nil && len(args) > 0 {
+					if err = s.insert(ctx, tx, args); err != nil {
+						return nil, err
+					}
+				}
+				args = args[:0]
+			}
+			if row.Values == nil {
+				break
+			}
+		}
+	}
+	var trailer map[string]int64
+	if !next(&trailer) || !maps.Equal(counts, trailer) || scanner.Scan() || scanner.Err() != nil {
+		return nil, invalidArchive
+	}
+	return counts, nil
+}
+
+func (s section) insert(ctx context.Context, tx *sql.Tx, args []any) error {
+	fields := strings.Split(s.columns, ",")
+	for i, col := range fields {
+		fields[i] = "?"
+		// An older backup must never reactivate a subsequently revoked agent.
+		if col == "revoked_at" {
+			fields[i] = "COALESCE(?,UTC_TIMESTAMP(6))"
+		}
+	}
+	tuple := "(" + strings.Join(fields, ",") + ")"
+	pairs := strings.TrimSuffix(strings.Repeat(tuple+",", len(args)/len(fields)), ",")
+	_, err := tx.ExecContext(ctx, "INSERT INTO "+s.table+" ("+s.columns+") VALUES "+pairs, args...)
+	return err
+}
+
+func reconcile(ctx context.Context, tx *sql.Tx, counts map[string]int64) (map[string]int64, error) {
+	for _, s := range sections {
+		var n int64
+		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+s.table).Scan(&n); err != nil {
+			return nil, err
+		}
+		if n != counts[s.table] {
+			return nil, invalidArchive
+		}
+	}
+	var bad bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM heartbeats h LEFT JOIN signal_clock c
+ USING(workspace_id,location_id) WHERE h.revision IS NOT NULL AND (c.revision IS NULL OR h.revision>c.revision))`).Scan(&bad)
+	if err != nil {
+		return nil, err
+	}
+	if bad {
+		return nil, invalidArchive
+	}
+	var now time.Time
+	if err = tx.QueryRowContext(ctx, "SELECT UTC_TIMESTAMP(6)").Scan(&now); err != nil {
+		return nil, err
+	}
+	// Apply the same expiry policy before exposing restored rows. Rows under
+	// a location hold retain their original age and remain available for review.
+	expired := map[string]int64{}
+	for _, r := range rules {
+		res, err := tx.ExecContext(ctx, "DELETE d FROM "+r.table+` d LEFT JOIN retention_state p
+ ON p.workspace_id=d.workspace_id AND p.location_id=d.location_id
+ WHERE COALESCE(p.held,0)=0 AND d.`+r.column+"<?", r.cutoff(now))
+		if err != nil {
+			return nil, err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return nil, err
+		}
+		expired[r.table] = n
+	}
+	return expired, nil
+}

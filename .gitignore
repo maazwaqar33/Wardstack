@@ -3,6 +3,7 @@
 !/docs/context.md
 !/docs/preview.md
 !/docs/integrations.md
+!/docs/recovery.md
 !/README.md
 !/SECURITY.md
 !/CONTRIBUTING.md
@@ -119,6 +120,11 @@ debug-exports/
 *.p7c
 *.ppk
 *.age
+*.age.*
+*.identity
+*.recipient
+*.receipt
+/archive
 *.gpg
 *.asc
 *.tfstate*

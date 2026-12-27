@@ -1,0 +1,10 @@
+CREATE TABLE retention_state (
+  workspace_id BIGINT UNSIGNED NOT NULL,
+  location_id BIGINT UNSIGNED NOT NULL,
+  held BOOLEAN NOT NULL DEFAULT FALSE,
+  last_run DATETIME(6) NULL,
+  events_removed BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  gaps_removed BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  audits_removed BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (workspace_id,location_id)
+) ENGINE=InnoDB

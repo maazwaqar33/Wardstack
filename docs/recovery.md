@@ -1,0 +1,74 @@
+# Retention, exports and recovery
+
+Use `bin/archive` from a trusted Linux operator account in the isolated installation. Build it with the [other commands](integrations.md#prepare-an-installation). The preview dashboard stays on synthetic data. These operations run only when invoked.
+
+## Database access
+
+Use the private TLS settings in the installation guide. Point `WARDSTACK_DB_PASSWORD_FILE` at the credential for the selected operation. Restrict each account to its operator host. Database roles span locations, so give them only to trusted operators. The workspace and location flags select data within that authority.
+
+| Account | Grants in the wardstack schema |
+| --- | --- |
+| wardstack_retention | SELECT and DELETE on heartbeats and signal_gaps. SELECT, INSERT and DELETE on access_audit. SELECT, INSERT and UPDATE on retention_state. |
+| wardstack_export | SELECT on workspace_id, location_id, source_id, event_id, received_at and observed_at in heartbeats. SELECT and INSERT on access_audit. |
+| wardstack_backup | SELECT on wardstack_schema, sources, heartbeats, signal_clock, signal_gaps and retention_state. SELECT on singleton, revision and protected_record in installation_owner. SELECT and INSERT on access_audit. |
+| wardstack_restore | On a fresh recovery target only, SELECT across the schema. INSERT on installation_owner, sources, retention_state, signal_clock, heartbeats, signal_gaps and access_audit. DELETE on heartbeats, signal_gaps and access_audit for expiry during recovery. Remove this account after the drill. |
+
+Backups and restores have installation-wide audit entries at workspace and location zero. Export, hold and deletion entries use the selected location. The audit records an approved archive creation before publication. Keep the successful command receipt as evidence of the completed file.
+
+## Preview retention
+
+| Data | Eligible age | Clock |
+| --- | ---: | --- |
+| Heartbeats and inventory | Over 14 days | Receipt time |
+| Resolved gaps | Over 90 days | Closing time |
+| Location audit | Over 180 days | Operation time |
+
+These are lab defaults. Confirm the policy before enabling deletion. Review the preview for one location with
+
+```sh
+bin/archive -workspace 1 -location 1 retention
+```
+
+Each count covers at most the next 500 eligible rows per category. Open gaps, source registrations and installation-wide audit entries are outside this location sweep. Preview counts show eligibility even when held. Place a location on hold with
+
+```sh
+bin/archive -workspace 1 -location 1 -hold on -apply retention
+```
+
+Use `-hold off -apply` to release an approved hold. Changing a hold never deletes records. To remove one batch after review, use
+
+```sh
+bin/archive -workspace 1 -location 1 -apply retention
+```
+
+Each batch checks the hold again and commits the deletion, cumulative counters and audit entry together. Preview again to check the backlog. There is no background deletion or backup rotation. Manage exported files, backup media and installation audit history separately.
+
+## Set up the archive keys
+
+Use private directories outside the checkout, owned by the operator with mode 0700. Use absolute paths, a local filesystem supporting hard links and mode 0600 for files. Use separate recipients for disaster recovery and for sharing reviewed exports.
+
+On the recovery machine, set `WARDSTACK_ARCHIVE_IDENTITY` to a new private file. Run `bin/archive keygen` with a private umask. Only the public age recipient is printed. Use `bin/archive recipient` to retrieve it again. Store the identity under independent custody. The owner vault key must also be protected separately.
+
+Transfer the verified public recipient to the writer as a one-line file named by `WARDSTACK_ARCHIVE_RECIPIENT`. The writer needs no archive identity. Retain the JSON receipt, including the SHA-256 digest, in a trusted record separate from the encrypted file. Anyone with the public recipient can create ciphertext. A digest supplied alongside an untrusted file cannot establish its origin.
+
+## Export selected history
+
+Choose `events` or `audit`. Use an inclusive start and exclusive end, RFC 3339 timestamps with at most microsecond precision and a range of up to seven days.
+
+```sh
+bin/archive -workspace 1 -location 1 -kind events \
+  -from "$START" -to "$END" -file "$EXPORT_DIR/events.age" export
+```
+
+Decrypt with an age client supporting hybrid identities in a controlled environment. The first JSON line contains the scope and window. Subsequent lines contain the source ID when present and a UTC timestamp. Events include observation time. Audit rows include an allowlisted operation or `other`. Source IDs can identify equipment inside the installation. Review the recipient and scope before sharing.
+
+Exports stop at 100,000 rows. Split larger windows. All archive outputs require a new `.age` filename and are capped at 512 MiB. Commands have a 15-minute deadline. A crash can leave an encrypted `.pending.age.*` file. Never use it as a completed backup.
+
+## Back up and recover
+
+1. Avoid concurrent schema changes. With the backup account, run `bin/archive -file "$BACKUP" backup`. Keep the receipt and the matching Wardstack build. The consistent InnoDB snapshot includes the encrypted owner record, sources, observations, revision clocks, gap history, audit and retention state. It excludes sessions, unredeemed grants, service keys, configuration, agent queues and database accounts. The lab limit is one million rows across all sections.
+2. On the recovery machine set the archive identity. Run `bin/archive -file "$BACKUP" -sha256 "$TRUSTED_DIGEST" verify` without database access. Compare the counts with the receipt. This checks decryption, the schema fingerprint, complete stream and section counts. Rehearse an actual restore to validate database compatibility.
+3. Prepare a separate, empty MySQL 8.4 target with strict SQL mode and verified TLS. Run the matching `bin/migrate` first. Keep all services stopped. Check the target address and use its temporary restore account. Review changes to holds, owner credentials and deletions since the snapshot. A backup cannot know about later changes. If a newer hold affects the snapshot, preserve it and resolve the hold before proceeding.
+4. Run `bin/archive -file "$BACKUP" -sha256 "$TRUSTED_DIGEST" -apply restore`. The command refuses populated tables and checks the migration journal, storage engine, row counts and revision clocks. It reapplies expiry at recovery time, respects holds captured in the backup and reports the expired counts separately. The restore audit entry adds one row after reconciliation.
+5. Keep the restored installation isolated. Verify the original vault key, origin and owner scope. Reconcile later credential changes and deletions before reopening access. A restored owner record represents the credentials valid at backup time. Verify sign-in, coverage, gap history and event pagination. All restored agents start revoked. Use [certificate rotation](integrations.md#enroll-an-agent) with new certificates and fresh queues after review. Keep old queues protected.
+6. If validation fails, keep the original installation unchanged and investigate on the isolated target. After a connection loss, inspect the target before retrying. Repeat recovery on another fresh database if needed.

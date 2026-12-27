@@ -14,7 +14,10 @@ import (
 
 // Open uses a fixed account for each command. The credential is never a DSN or CLI flag.
 func Open(ctx context.Context, account string) (*sql.DB, error) {
-	if account != "wardstack_ingest" && account != "wardstack_migrate" && account != "wardstack_reader" && account != "wardstack_access" {
+	switch account {
+	case "wardstack_ingest", "wardstack_migrate", "wardstack_reader", "wardstack_access",
+		"wardstack_backup", "wardstack_restore", "wardstack_export", "wardstack_retention":
+	default:
 		return nil, errors.New("unknown database role")
 	}
 	addr, err := secure.Address(os.Getenv("WARDSTACK_DB_ADDR"))

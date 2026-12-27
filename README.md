@@ -2,7 +2,7 @@
 
 A self-hosted security and observability workspace in development. Wardstack brings incident review, asset coverage and event history into one place.
 
-**Development status** — the dashboard uses synthetic data. A separate [owner console and Linux agent](docs/integrations.md#owner-console-and-linux-agent) support passkey onboarding, certificate enrollment, buffered heartbeat delivery and reporting gap history in an isolated environment. No enforcement engine is enabled.
+**Development status** — the dashboard uses synthetic data. A separate [owner console and Linux agent](docs/integrations.md#owner-console-and-linux-agent) support passkey onboarding, certificate enrollment, buffered heartbeat delivery and reporting gap history in an isolated environment. The [operator guide](docs/recovery.md) covers retention, encrypted exports and backup recovery. No enforcement engine is enabled.
 
 ## Try it locally
 
