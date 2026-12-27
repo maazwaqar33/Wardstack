@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"time"
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/maazwaqar33/Wardstack/internal/heartbeat"
@@ -29,19 +28,36 @@ func (s Recorder) Record(ctx context.Context, cert [32]byte, event heartbeat.Eve
 	if err != nil {
 		return err
 	}
+	// A location-local lock gives readers a commit-ordered high water mark.
+	// Rollback also undoes this increment on duplicate or failure.
+	_, err = tx.ExecContext(ctx, `INSERT INTO signal_clock(workspace_id,location_id,revision)
+ VALUES(?,?,1) ON DUPLICATE KEY UPDATE revision=revision+1`, workspace, location)
+	if err != nil {
+		return err
+	}
+	var arch, cpus, queued, rejected, refused any
+	if p := event.Sample; p != nil {
+		if p.Arch != "" {
+			arch, cpus = p.Arch, p.CPUs
+		}
+		queued, rejected, refused = p.Queued, p.Rejected, p.Refused
+	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO heartbeats
- (workspace_id,location_id,source_id,event_id,observed_at,received_at) VALUES (?,?,?,?,?,UTC_TIMESTAMP(6))`,
-		workspace, location, source, event.ID[:], event.Observed)
+ (workspace_id,location_id,source_id,event_id,observed_at,received_at,revision,linux_arch,logical_cpus,pending,quarantined,refused)
+ SELECT workspace_id,location_id,?,?,?,UTC_TIMESTAMP(6),revision,?,?,?,?,?
+ FROM signal_clock WHERE workspace_id=? AND location_id=?`,
+		source, event.ID[:], event.Observed, arch, cpus, queued, rejected, refused, workspace, location)
 	var duplicate *mysql.MySQLError
 	if errors.As(err, &duplicate) && duplicate.Number == 1062 {
-		var observed time.Time
-		err = tx.QueryRowContext(ctx, `SELECT observed_at FROM heartbeats
-   WHERE workspace_id=? AND location_id=? AND source_id=? AND event_id=?`,
-			workspace, location, source, event.ID[:]).Scan(&observed)
+		var same bool
+		err = tx.QueryRowContext(ctx, `SELECT observed_at=? AND linux_arch <=> ? AND logical_cpus <=> ?
+    AND pending <=> ? AND quarantined <=> ? AND refused <=> ? FROM heartbeats
+    WHERE workspace_id=? AND location_id=? AND source_id=? AND event_id=?`,
+			event.Observed, arch, cpus, queued, rejected, refused, workspace, location, source, event.ID[:]).Scan(&same)
 		if err != nil {
 			return err
 		}
-		if !observed.Equal(event.Observed) {
+		if !same {
 			return heartbeat.ErrConflict
 		}
 		return nil
@@ -52,6 +68,12 @@ func (s Recorder) Record(ctx context.Context, cert [32]byte, event heartbeat.Eve
 	// Old deliveries cannot advance the source beyond their observation time.
 	_, err = tx.ExecContext(ctx, `UPDATE sources SET last_seen=LEAST(UTC_TIMESTAMP(6),?)
  WHERE cert_sha256=? AND (last_seen IS NULL OR last_seen<LEAST(UTC_TIMESTAMP(6),?))`, event.Observed, cert[:], event.Observed)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE signal_gaps SET closed_at=UTC_TIMESTAMP(6),resolution='reporting'
+ WHERE workspace_id=? AND location_id=? AND source_id=? AND active=1 AND cert_sha256=?
+ AND ?>UTC_TIMESTAMP(6)-INTERVAL 120 SECOND`, workspace, location, source, cert[:], event.Observed)
 	if err != nil {
 		return err
 	}

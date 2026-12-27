@@ -24,12 +24,12 @@ Each command that uses MySQL takes `WARDSTACK_DB_ADDR` (private IP and port), `W
 
 | Command and database account | Required access |
 | --- | --- |
-| migrate · wardstack_migrate | CREATE and REFERENCES on the schema. SELECT, INSERT and UPDATE on wardstack_schema. |
-| access · wardstack_access | SELECT, INSERT, UPDATE on installation_owner. SELECT, INSERT, DELETE on enrollment_grants. SELECT and INSERT on access_audit. SELECT and INSERT on sources with UPDATE limited to cert_sha256, revoked_at and last_seen. |
-| control-plane · wardstack_ingest | SELECT on sources and UPDATE on last_seen. SELECT and INSERT on heartbeats. |
-| coverage · wardstack_reader | SELECT on workspace_id, location_id, source_id, last_seen and revoked_at in sources. This account can read all lab locations. |
+| migrate · wardstack_migrate | CREATE and REFERENCES on the schema. Grant CREATE, ALTER and INSERT together on sources and heartbeats, including when pre-granting before table creation. SELECT, INSERT and UPDATE on wardstack_schema. |
+| access · wardstack_access | SELECT, INSERT, UPDATE on installation_owner. SELECT, INSERT, DELETE on enrollment_grants. SELECT and INSERT on access_audit. SELECT and INSERT on sources with UPDATE limited to cert_sha256, revoked_at and last_seen. SELECT on signal_clock and heartbeats. |
+| control-plane · wardstack_ingest | SELECT on sources and UPDATE on last_seen. SELECT and INSERT on heartbeats, signal_clock and signal_gaps. UPDATE on signal_clock.revision and the id, closed_at and resolution columns of signal_gaps. |
+| coverage · wardstack_reader | SELECT on workspace_id, location_id, source_id, last_seen and revoked_at in sources. SELECT on id, workspace_id, location_id, source_id, last_seen, opened_at, closed_at, resolution and rule_version in signal_gaps. This account can read all lab locations. |
 
-Run `bin/migrate` before granting application access. Back up before schema changes. A changed or incomplete journal requires inspection and recovery before retrying.
+Run `bin/migrate` before granting application access. Back up before schema changes. Sign in again after upgrading from an earlier session format. A changed or incomplete journal requires inspection and recovery before retrying.
 
 ### Start the owner console
 
@@ -60,4 +60,26 @@ Transfer the five-minute single-use code privately to an owner-only file named b
 
 Start `bin/control-plane` with the server certificate and key, agent CA, agent network, ingest database settings and a separate WARDSTACK_LISTEN address. Set WARDSTACK_CONTROLLER on the agent to that listener and run `bin/agent` to send one heartbeat. The trusted local reader can use `bin/coverage -workspace 1 -location 1` with the configured IDs. A signal older than two minutes is marked missed. Freshness alone cannot establish host integrity.
 
-No scheduled collector, production installer, external identity provider, distributed session store or tamper-resistant audit witness is included yet.
+### Buffer samples on Linux
+
+Use a dedicated unprivileged account. Synchronize the agent, controller and database clocks. Without queue settings or flags, the agent continues to send a single minimal heartbeat with bounded retries.
+
+1. Set WARDSTACK_SPOOL_DIR to an absolute, private directory with mode 0700 on a local filesystem. Set WARDSTACK_SPOOL_KEY to a separate private file path outside that directory. Keep both outside the checkout.
+2. Run `bin/agent -init-spool-key` once as the agent account. Preserve the key separately. Losing it makes the queue unreadable.
+3. Run `bin/agent -watch` for one sample per minute. Add `-inventory` to include Linux CPU architecture and the logical CPU count available to the process. Omit `-watch` to collect once. Each sample reports the previous pending count and cumulative quarantine and refusal counts.
+4. Stop the agent before running `bin/agent -status` to check counts or `bin/agent -flush` to replay up to 64 pending items. Repeat until pending is zero. Drain before planned certificate rotation and use a new directory for the new certificate. Preserve any undrained directory with its original credentials under restricted access.
+
+The queue stores AES-256-GCM encrypted payloads bound to the certificate and sequence number. File metadata, record counts and reason codes remain visible locally. Only one process can open the file. It is capped at 128 MiB and 10,080 pending samples. A full queue counts refusals and continues trying to drain. Disk write failures require operator attention.
+
+Each cycle sends a newly queued sample first, then works through older entries within a 64-attempt, 40-second budget. Acknowledgment follows database commit or confirmation of an identical prior event. Unavailable services, rate limits and authorization failures leave samples pending. Invalid payloads, conflicts and failed payload authentication go to local quarantine. The most recent 128 rejected records are retained. The controller accepts samples up to seven days old with up to five seconds of forward clock skew.
+
+### Review reporting gaps and event history
+
+The controller checks for missing signals every ten seconds in batches of up to 100 openings and 100 closures. A source without a baseline remains unknown. A gap opens when the check finds an active source at least two minutes behind. The recorded opening is the detection time. Brief interruptions between checks may go unrecorded. Fresh observations, rotation and revocation resolve gaps. Use `bin/coverage -workspace 1 -location 1 -gaps` for up to 100 rows and `-after` with the last gap ID to continue.
+
+The owner HTTPS listener exposes two read endpoints for the configured workspace and location. Both require an active session. The preview dashboard does not call them.
+
+- `GET /v1/events` returns events received in the past day, newest first. Optional parameters are `source`, `limit` (1–100, default 50), `from` inclusive and `to` exclusive (RFC 3339, up to seven days). Use `?cursor=` with the returned `next` value alone to continue the same snapshot. Only events committed by the upgraded controller have a revision and appear here. Earlier rows remain in MySQL.
+- `GET /v1/stream` sends a server-sent `refresh` event with the latest revision as its ID. Fetch a new first page on refresh. Reconnect with `Last-Event-ID` after disconnect. Streams recheck the session every three seconds, close after one minute and share eight slots.
+
+Central history has no automatic retention job yet. Monitor database growth. Production installation, external identity providers, a distributed session store and tamper-resistant audit evidence remain future work.

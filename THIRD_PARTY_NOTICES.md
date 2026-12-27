@@ -6,4 +6,4 @@ The build copies the project license and collects installed runtime dependency l
 
 ## Linux development tools
 
-The Go module pins the MySQL driver (MPL-2.0), go-webauthn, the Go crypto and time packages and their dependencies. See go.mod and go.sum for versions and checksums. The lab expects a separately installed MySQL Community 8.4 distribution. No database binaries, Go toolchains or compiled agents are included. Review all applicable module and distribution notices before shipping binaries.
+The Go module pins the MySQL driver (MPL-2.0), go-webauthn, bbolt (MIT), the Go crypto and time packages and their dependencies. See go.mod and go.sum for versions and checksums. The lab expects a separately installed MySQL Community 8.4 distribution. No database binaries, Go toolchains or compiled agents are included. Review all applicable module and distribution notices before shipping binaries.

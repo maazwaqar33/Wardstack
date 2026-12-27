@@ -17,7 +17,8 @@ import (
 func run() error {
 	workspace := flag.Uint64("workspace", 0, "workspace ID")
 	location := flag.Uint64("location", 0, "location ID")
-	after := flag.Uint64("after", 0, "return sources after this source ID")
+	gaps := flag.Bool("gaps", false, "list gap history in ID order")
+	after := flag.Uint64("after", 0, "start after this source ID or gap ID")
 	flag.Parse()
 	if *workspace == 0 || *location == 0 || flag.NArg() != 0 {
 		return fmt.Errorf("specify positive -workspace and -location IDs")
@@ -29,6 +30,30 @@ func run() error {
 		return err
 	}
 	defer db.Close()
+	if *gaps {
+		rows, err := db.QueryContext(ctx, `SELECT id,source_id,last_seen,opened_at,closed_at,resolution,rule_version FROM signal_gaps WHERE workspace_id=? AND location_id=? AND id>? ORDER BY id LIMIT 100`, *workspace, *location, *after)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		encoder := json.NewEncoder(os.Stdout)
+		for rows.Next() {
+			var gap struct {
+				ID, Source       uint64
+				LastSeen, Opened time.Time
+				Closed           *time.Time
+				Resolution       *string
+				Rule             uint16
+			}
+			if err := rows.Scan(&gap.ID, &gap.Source, &gap.LastSeen, &gap.Opened, &gap.Closed, &gap.Resolution, &gap.Rule); err != nil {
+				return err
+			}
+			if err := encoder.Encode(gap); err != nil {
+				return err
+			}
+		}
+		return rows.Err()
+	}
 	rows, err := db.QueryContext(ctx, `SELECT source_id,last_seen,CASE
  WHEN revoked_at IS NOT NULL THEN 'revoked'
  WHEN last_seen IS NULL OR last_seen>UTC_TIMESTAMP(6) THEN 'unknown'

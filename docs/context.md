@@ -18,7 +18,7 @@ The React and TypeScript preview uses a fixed collection of sample incidents, as
 | Data and cloud | Review database changes, access records, backup status and permitted cloud configuration. |
 | Response and recovery | Preview impact, obtain approval, record an action, verify its effect and restore service when needed. |
 
-The separate owner console supports one named administrator, two passkeys and enrollment of certificate-bearing Linux agents. The operator can check signal freshness with a local command. Dashboard integration, event search and incident review backed by operational data are deferred. Later work will extend coverage only where a source supports it.
+The separate owner console supports one named administrator, two passkeys and enrollment of certificate-bearing Linux agents. Agents can buffer encrypted samples locally and optionally report CPU architecture and logical CPU count. Operators can check signal freshness and gap history with a local command. The owner API provides paginated observations and change notifications. Dashboard integration, event search and incident review backed by operational data are deferred. Later work will extend coverage only where a source supports it.
 
 ## Principles for contributors
 

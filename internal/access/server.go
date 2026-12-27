@@ -45,7 +45,7 @@ type Server struct {
 	requests, enrollments *rate.Limiter
 	buckets               [128]*rate.Limiter
 	seed                  maphash.Seed
-	capacity              chan struct{}
+	capacity, streams     chan struct{}
 	mu                    sync.Mutex
 	flows                 map[string]*flow
 }
@@ -73,7 +73,7 @@ func New(c Config) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{db: c.DB, web: web, origin: c.Origin, host: u.Host, workspace: c.Workspace, location: c.Location, network: c.Network, agents: c.Agents,
-		vault: vault, page: c.Page, requests: rate.NewLimiter(10, 30), enrollments: rate.NewLimiter(5, 10), capacity: make(chan struct{}, 2), flows: make(map[string]*flow)}
+		vault: vault, page: c.Page, requests: rate.NewLimiter(10, 30), enrollments: rate.NewLimiter(5, 10), streams: make(chan struct{}, 8), capacity: make(chan struct{}, 2), flows: make(map[string]*flow)}
 	s.seed = maphash.MakeSeed()
 	for i := range s.buckets {
 		s.buckets[i] = rate.NewLimiter(10, 45)
@@ -104,6 +104,11 @@ func (s *Server) Check(ctx context.Context) error {
 
 func (s *Server) binding() []byte {
 	return []byte(s.origin + "/" + strconv.FormatUint(s.workspace, 10) + "/" + strconv.FormatUint(s.location, 10))
+}
+
+// Bind bearer sessions to the exact console origin and installation scope.
+func (s *Server) sessionDigest(token string) []byte {
+	return digest(string(s.binding()) + "/session/" + token)
 }
 
 const sessionCookie = "__Host-wardstack"
@@ -153,7 +158,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; base-uri 'none'")
 	h.Set("Strict-Transport-Security", "max-age=31536000")
-	if !allowed(r, s.network) || r.Host != s.host || r.URL.RawQuery != "" {
+	if !allowed(r, s.network) || r.Host != s.host || (r.URL.RawQuery != "" && (r.Method != "GET" || r.URL.Path != "/v1/events")) {
 		w.WriteHeader(403)
 		return
 	}
@@ -165,12 +170,23 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" {
-		if r.URL.Path == "/state" {
+		if r.URL.Path == "/state" || r.URL.Path == "/v1/events" || r.URL.Path == "/v1/stream" {
 			if !s.requests.Allow() {
 				reply(w, nil, throttled)
 				return
 			}
-			s.state(w, r)
+			if origin := r.Header.Get("Origin"); origin != "" && origin != s.origin {
+				reply(w, nil, denied)
+				return
+			}
+			switch r.URL.Path {
+			case "/v1/events":
+				s.events(w, r)
+			case "/v1/stream":
+				s.stream(w, r)
+			default:
+				s.state(w, r)
+			}
 			return
 		}
 		s.page.ServeHTTP(w, r)
@@ -222,7 +238,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	var active bool
 	err := s.db.QueryRowContext(r.Context(), `SELECT COALESCE(session_digest=? AND session_expiry>UTC_TIMESTAMP(6),0)
- FROM installation_owner WHERE singleton=1`, digest(cookie(r, sessionCookie))).Scan(&active)
+ FROM installation_owner WHERE singleton=1`, s.sessionDigest(cookie(r, sessionCookie))).Scan(&active)
 	if errors.Is(err, sql.ErrNoRows) {
 		reply(w, map[string]any{"setup": true}, nil)
 		return
@@ -242,7 +258,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) error {
 	}
 	defer tx.Rollback()
 	result, err := tx.ExecContext(ctx, `UPDATE installation_owner SET revision=revision+1,session_digest=NULL,session_expiry=NULL
- WHERE singleton=1 AND session_digest=?`, digest(cookie(r, sessionCookie)))
+ WHERE singleton=1 AND session_digest=?`, s.sessionDigest(cookie(r, sessionCookie)))
 	if err != nil {
 		return err
 	}

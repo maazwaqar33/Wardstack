@@ -99,7 +99,7 @@ func (s *Server) save(ctx context.Context, tx *sql.Tx, o *owner, session string)
 		_, err = tx.ExecContext(ctx, "INSERT INTO installation_owner(singleton,revision,protected_record) VALUES (1,1,?)", blob)
 	} else if session != "" {
 		_, err = tx.ExecContext(ctx, `UPDATE installation_owner SET protected_record=?,revision=revision+1,
-  session_digest=?,session_expiry=UTC_TIMESTAMP(6)+INTERVAL 15 MINUTE WHERE singleton=1`, blob, digest(session))
+  session_digest=?,session_expiry=UTC_TIMESTAMP(6)+INTERVAL 15 MINUTE WHERE singleton=1`, blob, s.sessionDigest(session))
 	} else {
 		_, err = tx.ExecContext(ctx, "UPDATE installation_owner SET protected_record=?,revision=revision+1,session_digest=NULL,session_expiry=NULL WHERE singleton=1", blob)
 	}

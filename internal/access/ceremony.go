@@ -80,7 +80,7 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) (any, error) {
 		}
 		return s.challenge(w, f)
 	case "replace", "enroll", "rotate", "revoke":
-		if !same(o.session, digest(cookie(r, sessionCookie))) {
+		if !same(o.session, s.sessionDigest(cookie(r, sessionCookie))) {
 			return nil, denied
 		}
 		if in.Action == "replace" {
@@ -235,14 +235,14 @@ func (s *Server) finish(w http.ResponseWriter, r *http.Request) (any, error) {
 	case "login":
 		session = secret()
 	case "recover", "replace":
-		if f.action == "replace" && !same(current.session, digest(cookie(r, sessionCookie))) {
+		if f.action == "replace" && !same(current.session, s.sessionDigest(cookie(r, sessionCookie))) {
 			return nil, denied
 		}
 		if _, err = tx.ExecContext(ctx, "DELETE FROM enrollment_grants WHERE workspace_id=? AND location_id=?", s.workspace, s.location); err != nil {
 			return nil, err
 		}
 	case "enroll", "rotate", "revoke":
-		if !same(current.session, digest(cookie(r, sessionCookie))) {
+		if !same(current.session, s.sessionDigest(cookie(r, sessionCookie))) {
 			return nil, denied
 		}
 		code, err := s.manage(ctx, tx, f)

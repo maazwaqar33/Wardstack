@@ -140,6 +140,9 @@ docker-compose.override.*
 .runtime/
 .lab/
 spool/
+*.bolt
+*.bbolt
+*.queue
 quarantine/
 dead-letter/
 audit-logs/

@@ -68,6 +68,26 @@ func run() error {
 			Certificates: []tls.Certificate{cert},
 		},
 	}
+	watch, stopWatch := context.WithCancel(ctx)
+	done := make(chan struct{})
+	defer func() { stopWatch(); <-done }()
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(10 * time.Second)
+		defer ticker.Stop()
+		for {
+			check, stop := context.WithTimeout(watch, 5*time.Second)
+			if err := store.CheckGaps(check, db); err != nil && watch.Err() == nil {
+				log.Print("gap check failed, retrying on next interval")
+			}
+			stop()
+			select {
+			case <-watch.Done():
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
 	result := make(chan error, 1)
 	go func() { result <- server.ServeTLS(ln, "", "") }()
 	select {

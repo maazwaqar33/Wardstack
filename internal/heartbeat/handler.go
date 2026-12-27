@@ -2,6 +2,7 @@
 package heartbeat
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -21,6 +22,7 @@ var (
 type Event struct {
 	ID       [16]byte
 	Observed time.Time
+	Sample   *Sample
 }
 
 type Recorder interface {
@@ -85,7 +87,7 @@ func parse(r io.Reader, now time.Time) (Event, error) {
 
 func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if r.URL.Path != "/v1/heartbeat" || r.URL.RawQuery != "" {
+	if (r.URL.Path != "/v1/heartbeat" && r.URL.Path != "/v1/samples") || r.URL.RawQuery != "" {
 		w.WriteHeader(404)
 		return
 	}
@@ -109,7 +111,23 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 1024)
-	event, err := parse(r.Body, h.Now())
+	decode := parse
+	if r.URL.Path == "/v1/samples" {
+		decode = parseSample
+	}
+	// A broken upload is retryable. Only a complete invalid body is a
+	// permanent rejection that may be quarantined by the sender.
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			w.WriteHeader(400)
+		} else {
+			w.WriteHeader(503)
+		}
+		return
+	}
+	event, err := decode(bytes.NewReader(body), h.Now())
 	if err != nil {
 		w.WriteHeader(400)
 		return
