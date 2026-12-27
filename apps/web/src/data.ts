@@ -1,0 +1,169 @@
+export const severity = ["Critical", "High", "Medium", "Low"] as const;
+type Severity = (typeof severity)[number];
+export type Incident = {
+  id: string;
+  title: string;
+  asset: string;
+  level: Severity;
+  age: string;
+  source: string;
+  evidence: string;
+};
+const rows: [string, string, Severity, string, string, string][] = [
+  [
+    "Suspicious privilege escalation",
+    "prod-api-01",
+    "Critical",
+    "2 min",
+    "Identity",
+    "A service account received administrator privileges outside the change window. Compare its role history with approved changes.",
+  ],
+  [
+    "Unusual outbound traffic",
+    "edge-gw-02",
+    "Critical",
+    "8 min",
+    "Network",
+    "Outbound traffic rose to four times its usual volume for this hour. Review the scheduled transfers.",
+  ],
+  [
+    "Repeated sign-in failures",
+    "auth-srv-01",
+    "High",
+    "14 min",
+    "Identity",
+    "Multiple rejected sign-ins appeared in a short interval. Check for an expired application credential.",
+  ],
+  [
+    "File integrity change",
+    "web-prod-03",
+    "High",
+    "26 min",
+    "Host",
+    "The configuration fingerprint changed after the last baseline. Check the deployment record.",
+  ],
+  [
+    "Agent heartbeat missed",
+    "db-replica-02",
+    "High",
+    "38 min",
+    "Host",
+    "Two scheduled heartbeats are missing. Confirm connectivity before assessing coverage.",
+  ],
+  [
+    "New administrator account",
+    "auth-srv-01",
+    "Medium",
+    "49 min",
+    "Identity",
+    "An additional administrator appeared in the latest snapshot. Confirm the owner.",
+  ],
+  [
+    "Unexpected service restart",
+    "prod-api-01",
+    "Medium",
+    "1 hr",
+    "Host",
+    "A restart was observed outside the service window. Review the maintenance schedule.",
+  ],
+  [
+    "Certificate renewal due",
+    "edge-gw-02",
+    "Medium",
+    "2 hr",
+    "Network",
+    "The certificate expires in seven days. Confirm the renewal job is scheduled.",
+  ],
+  [
+    "Delayed log delivery",
+    "queue-04",
+    "Medium",
+    "3 hr",
+    "Host",
+    "Delivery is delayed by eleven minutes. Check queue capacity.",
+  ],
+  [
+    "Backup check overdue",
+    "storage-02",
+    "Low",
+    "3 hr",
+    "Host",
+    "The backup check has no recent result. Verify the scheduled job.",
+  ],
+  [
+    "Clock drift detected",
+    "web-prod-03",
+    "Low",
+    "5 hr",
+    "Host",
+    "The latest event timestamp differs from the collector clock. Review time synchronization.",
+  ],
+  [
+    "New service observed",
+    "queue-04",
+    "Low",
+    "6 hr",
+    "Host",
+    "A new service appeared in inventory. Verify the change request.",
+  ],
+];
+export const incidents: Incident[] = rows.map(
+  ([title, asset, level, age, source, evidence], i) => ({
+    title,
+    asset,
+    level,
+    age,
+    source,
+    evidence,
+    id: "INC-" + (1048 - i),
+  }),
+);
+export const coverage = ["Reporting", "Delayed", "Unknown"] as const;
+export type Asset = {
+  name: string;
+  state: (typeof coverage)[number];
+  last: string;
+};
+const known = [...new Set(incidents.map((i) => i.asset))];
+export const assets: Asset[] = Array.from({ length: 128 }, (_, i) => {
+  const name =
+    known[i] ??
+    ["api", "web", "jobs", "cache"][i % 4] +
+      "-node-" +
+      String(i + 1).padStart(3, "0");
+  const gap = name === "db-replica-02" || i >= 125;
+  const late = name === "queue-04" || (i >= 118 && i < 125);
+  return {
+    name,
+    state: gap ? "Unknown" : late ? "Delayed" : "Reporting",
+    last: gap ? "Unverified" : late ? "11 min ago" : 10 + (i % 42) + " sec ago",
+  };
+});
+export const modes = ["Last 24 hours", "Last 7 days", "Last 30 days"] as const;
+export const samples = [
+  22, 26, 20, 31, 28, 41, 35, 29, 33, 23, 26, 17, 21, 14, 19, 28, 25, 34, 30,
+  46, 39, 49, 65, 50, 57, 41, 36, 43, 33, 29, 35, 24, 32, 27, 36, 46, 41, 57,
+  51, 76, 62, 70, 58, 49, 53, 39, 44, 31, 36, 27, 34, 29, 23, 32, 27, 38, 36,
+  53, 47, 61, 45, 40, 29, 34, 26, 32, 23, 29, 41, 35, 47, 42, 54,
+];
+export function series(period: number) {
+  const count = [72, 56, 60][period];
+  const unit = [20, 180, 720][period];
+  return Array.from({ length: count }, (_, i) => {
+    const n =
+      period === 0
+        ? samples[i]
+        : samples[(i * 3 + period * 5) % samples.length];
+    const eventCount = n * [5, 43, 170][period] + (i % 7);
+    const start = new Date(Date.UTC(2026, 5, 1) - (count - i) * unit * 60000);
+    return {
+      time: start.toISOString().slice(5, 16).replace("T", " "),
+      events: eventCount,
+      flagged: Math.round(
+        eventCount * (0.1 + samples[(i * 2 + 4) % samples.length] / 240),
+      ),
+    };
+  });
+}
+export type Bucket = ReturnType<typeof series>[number];
+export const format = (n: number) => n.toLocaleString("en-US");

@@ -1,0 +1,359 @@
+@media (max-width: 1260px) {
+  :root {
+    --rail: 205px;
+    --gap: 16px;
+    --space: 22px;
+  }
+  .charts {
+    grid-template-columns: minmax(0, 1.7fr) minmax(310px, 1fr);
+  }
+  .breakdown {
+    padding-inline: 5%;
+    gap: 5%;
+  }
+  .spark {
+    bottom: 20px;
+    width: 24%;
+  }
+  .metric-label {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .metrics strong {
+    font-size: 26px;
+  }
+  .keys button {
+    gap: 6px;
+  }
+}
+@media (max-width: 1080px) {
+  aside {
+    display: none;
+  }
+  .workspace {
+    margin: 0;
+  }
+  .mobile {
+    display: inline-flex;
+  }
+  .crumb .workspace-icon {
+    display: none;
+  }
+  .metrics button {
+    padding-inline: 15px;
+  }
+}
+@media (max-width: 860px) {
+  :root {
+    --space: 16px;
+    --gap: 14px;
+  }
+  .crumb b,
+  .crumb > svg {
+    display: none;
+  }
+  .charts {
+    grid-template-columns: minmax(0, 1fr) 270px;
+  }
+  .breakdown {
+    flex-direction: column;
+    gap: 8px;
+    padding: 5px 14px 10px;
+  }
+  .ring {
+    width: 127px;
+  }
+  .keys {
+    width: 90%;
+  }
+  .keys button {
+    height: 25px;
+  }
+  .legend {
+    margin-top: 18px;
+  }
+  .plot {
+    height: 190px;
+  }
+  .spark {
+    display: none;
+  }
+  .metrics button {
+    padding-inline: 12px;
+  }
+  .panel-title {
+    padding-inline: 16px;
+  }
+  .secondary {
+    display: none;
+  }
+  td small span {
+    display: inline;
+  }
+  .queue .panel-title {
+    padding-inline: 16px;
+  }
+  th:first-child,
+  td:first-child {
+    padding-left: 16px;
+  }
+  th:last-child,
+  td:last-child {
+    padding-right: 16px;
+  }
+}
+@media (max-width: 710px) {
+  .search {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    justify-content: center;
+    background: none;
+    border: 0;
+    margin-right: 0;
+  }
+  .search span,
+  kbd {
+    display: none;
+  }
+  header {
+    height: 56px;
+    gap: 4px;
+    padding-inline: 10px;
+  }
+  .crumb {
+    margin-left: 5px;
+  }
+  main {
+    padding-top: 20px;
+  }
+  h1 {
+    font-size: 23px;
+  }
+  .titlebar {
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, 1fr);
+    padding: 0;
+  }
+  .metrics button {
+    padding: 15px;
+  }
+  .metrics button:nth-child(3) {
+    border-left: 0;
+  }
+  .metrics button:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+  .metrics strong {
+    margin: 7px 0 2px;
+    font-size: 24px;
+  }
+  .metric-note {
+    font-size: 11px;
+  }
+  .spark {
+    display: block;
+    bottom: 14px;
+  }
+  .charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plot {
+    height: 152px;
+    margin-inline: 46px 29px;
+  }
+  .legend {
+    margin: 8px 16px 0;
+  }
+  .breakdown {
+    flex-direction: row;
+    padding: 12px 6% 16px;
+    gap: 10%;
+  }
+  .keys {
+    width: 46%;
+  }
+  .keys button {
+    height: 32px;
+  }
+  .ring {
+    width: 44%;
+    max-width: 140px;
+  }
+  table,
+  th,
+  .badge {
+    font-size: 11.5px;
+  }
+  td,
+  th {
+    padding: 12px 5px;
+  }
+  td:has(svg:only-child):last-child,
+  th[aria-label="Details"] {
+    display: none;
+  }
+  td:has(button) {
+    width: 48%;
+  }
+  .badge {
+    gap: 4px;
+    padding: 4px 6px;
+  }
+  .toolbar {
+    flex-wrap: wrap;
+    padding: 12px;
+  }
+  .toolbar .field {
+    width: 100%;
+  }
+  .panel-title h2 {
+    font-size: 15px;
+  }
+  .ticks span:nth-child(even) {
+    display: none;
+  }
+  .controls {
+    gap: 6px;
+  }
+}
+@media (max-width: 460px) {
+  :root {
+    --space: 12px;
+    --gap: 12px;
+  }
+  .titlebar {
+    gap: 12px;
+  }
+  .metrics button {
+    padding: 13px 10px;
+  }
+  .metric-label {
+    font-size: 11.5px;
+  }
+  .metric-label svg {
+    width: 15px;
+  }
+  .metric-note {
+    font-size: 10.5px;
+  }
+  .metrics button:last-child .spark {
+    display: none;
+  }
+  .time select {
+    font-size: 12px;
+  }
+  .time,
+  .refresh {
+    height: 34px;
+  }
+  .queue .panel-title {
+    padding-inline: 12px;
+    gap: 6px;
+  }
+  .link {
+    font-size: 12px;
+  }
+  td:first-child,
+  th:first-child {
+    padding-left: 10px;
+  }
+  td small {
+    font-size: 10px;
+  }
+  .breakdown {
+    gap: 7%;
+  }
+  .badge {
+    font-size: 10.5px;
+  }
+  .field input {
+    font-size: 16px;
+  }
+}
+@media (max-width: 365px) {
+  .spark {
+    display: none;
+  }
+  .metric-label svg {
+    display: none;
+  }
+  .count {
+    display: none;
+  }
+  .badge i {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.small-brand {
+  display: none;
+}
+@media (max-width: 1080px) {
+  .desktop-name {
+    display: none;
+  }
+  .small-brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 16px;
+    color: var(--text);
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+}
+@media (min-width: 861px) and (max-height: 820px) {
+  header {
+    height: 58px;
+  }
+  main {
+    padding-top: 18px;
+  }
+  .titlebar {
+    margin-bottom: 16px;
+  }
+  .metrics {
+    padding-block: 12px;
+  }
+  .plot {
+    height: 135px;
+    margin-top: 21px;
+    margin-bottom: 36px;
+  }
+  .queue .panel-title {
+    min-height: 48px;
+  }
+  .screen {
+    gap: 15px;
+  }
+  td {
+    padding-block: 10px;
+  }
+  .breakdown {
+    padding-block: 10px;
+  }
+  .ring {
+    max-width: 144px;
+  }
+}
+@media (max-width: 710px) {
+  td small {
+    overflow-wrap: anywhere;
+  }
+  .toolbar select {
+    width: 100%;
+  }
+}

@@ -1,0 +1,30 @@
+# Wardstack project context
+
+Wardstack is for teams that need to investigate security events and application failures on infrastructure they control. The intended deployment works on private networks without a vendor account. Operators should know what happened, which evidence supports the conclusion, what is missing and which response is permitted.
+
+## Available today
+
+The React and TypeScript preview uses a fixed collection of sample incidents, assets and event counts. It demonstrates how an operator can spot urgent cases, review evidence and identify missing signals. It makes no assessment of your infrastructure. The sample administrator is part of the example.
+
+## Product direction
+
+| Area | Intended operator outcome |
+| --- | --- |
+| Getting started | Register a named owner, verify recovery, choose an authorized location and review collection scope before enabling a source. |
+| Inventory and access | Compare Linux asset and privilege snapshots and schedule access reviews. |
+| Detection | Find related events, trace a rule decision to evidence and assign a case. |
+| Application health | Investigate grouped errors, releases, traces, latency and job failures using opt-in local instrumentation. |
+| Network and mail | Review gateway signals, service pressure and delivery authentication within approved scope. |
+| Data and cloud | Review database changes, access records, backup status and permitted cloud configuration. |
+| Response and recovery | Preview impact, obtain approval, record an action, verify its effect and restore service when needed. |
+
+The first planned working integration connects one Linux source to a Go controller and MySQL event store. Its acceptance path runs from enrollment to a searchable event, incident review and a visible signal gap. Later work will extend coverage only where a source supports it.
+
+## Principles for contributors
+
+- Keep processing local by default. No mandatory external services, AI runtime, customer source uploads or usage tracking.
+- Include only authorized, necessary fields. Keep secrets, raw payloads and customer samples out of the repository.
+- Treat missing evidence as unknown. Keep the scope, freshness and confidence of an assessment visible. Distinguish acknowledgment from containment.
+- Default to read-only collection. Require explicit scope and operator authorization for changes. Preserve management access and provide a recovery path.
+- Keep the UI concise and accessible. Offer keyboard navigation, clear status labels, contextual guidance, loading states, useful empty states and a way back after failures.
+- Measure before adding infrastructure. Bound queries and queues, paginate results and test failure paths with synthetic examples. Document what actually works in the same change as the implementation.
