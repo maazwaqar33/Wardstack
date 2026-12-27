@@ -2,7 +2,7 @@
 
 A self-hosted security and observability workspace in development. Wardstack brings incident review, asset coverage and event history into one place.
 
-**Current release stage — interactive design preview.** All examples are synthetic. There is no collector, authentication service or enforcement engine. Keep the preview on your own computer and use sample data only.
+**Development status** — the dashboard uses synthetic data. A separate [owner console and Linux agent](docs/integrations.md#owner-console-and-linux-agent) support passkey onboarding, certificate enrollment and heartbeat reporting in an isolated environment. No enforcement engine is enabled.
 
 ## Try it locally
 
@@ -23,13 +23,12 @@ Open [the local preview](http://127.0.0.1:5173). Select **Guided tour** in the n
 - Change the activity window and use the chart arrow keys or open **Event explorer** for the table.
 - Try **Settings** to see empty and disconnected states. Restore sample data from either state.
 
-## Build and test
+## Build the preview
 
-Run these commands from `apps/web`. The local browser tests use installed Google Chrome.
+Run these commands from `apps/web`.
 
 ```sh
 npm run build
-npm test
 npm run preview
 ```
 

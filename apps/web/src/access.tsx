@@ -1,0 +1,512 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ArrowRight,
+  Check,
+  ChevronRight,
+  Copy,
+  Fingerprint,
+  KeyRound,
+  LockKeyhole,
+  LogOut,
+  RefreshCw,
+  Server,
+  ShieldOff,
+} from "lucide-react";
+import "./access.css";
+
+type Mode =
+  | "loading"
+  | "error"
+  | "setup"
+  | "login"
+  | "recover"
+  | "manage"
+  | "replace"
+  | "enroll"
+  | "rotate"
+  | "revoke";
+type Options = {
+  kind: "get" | "create";
+  proof: string;
+  options: {
+    publicKey: PublicKeyCredentialCreationOptionsJSON &
+      PublicKeyCredentialRequestOptionsJSON;
+  };
+};
+type State = {
+  setup?: boolean;
+  active?: boolean;
+  workspace?: string;
+  location?: string;
+};
+const actions = [
+  [
+    "enroll",
+    Server,
+    "Enroll an agent",
+    "Authorize a certificate for a new source.",
+  ],
+  [
+    "rotate",
+    RefreshCw,
+    "Rotate a certificate",
+    "Switch keys for an existing source.",
+  ],
+  [
+    "revoke",
+    ShieldOff,
+    "Revoke access",
+    "Stop a source and cancel its pending grant.",
+  ],
+  ["replace", KeyRound, "Replace a passkey", "Retire a lost or outdated key."],
+] as const;
+const titles: Record<Mode, string> = {
+  loading: "Checking access",
+  error: "Couldn’t reach Wardstack",
+  login: "Welcome back",
+  setup: "Set up the owner",
+  recover: "Reset your password",
+  manage: "Manage access",
+  replace: "Replace a passkey",
+  enroll: "Enroll an agent",
+  rotate: "Rotate a certificate",
+  revoke: "Revoke access",
+};
+const hints: Partial<Record<Mode, string>> = {
+  login: "Use your owner password, then verify a passkey.",
+  setup:
+    "Start with the private setup code. Keep two separate authenticators nearby.",
+  recover: "Verify both registered passkeys to set a new password.",
+  replace:
+    "Choose the key to retire. Verify the other one, then register a replacement.",
+  enroll:
+    "Run enroll -fingerprint on the agent and compare the result before approving.",
+  rotate:
+    "The current certificate stays in effect until the new agent redeems its grant.",
+  revoke:
+    "Confirm the source ID. This stops future heartbeats and cancels any unused grant.",
+  error: "Open the private HTTPS address for your owner console.",
+};
+async function post(path: string, body: unknown, proof = "") {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Wardstack": "1",
+      "X-Ceremony": proof,
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok)
+    throw new Error(
+      res.status === 429
+        ? "Wait one minute and try again."
+        : res.status === 403
+          ? "Verification failed. Check the details and start again."
+          : "The service is unavailable. Try again shortly.",
+    );
+  return res.json();
+}
+function App() {
+  const [mode, setMode] = useState<Mode>("loading");
+  const [scope, setScope] = useState<State>({});
+  const [summary, setSummary] = useState("");
+  const [step, setStep] = useState<Options | null>(null);
+  const [second, setSecond] = useState(false);
+  const [token, setToken] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const auth = mode === "login" || mode === "setup" || mode === "recover";
+  function change(next: Mode) {
+    setMode(next);
+    setSummary("");
+    setStep(null);
+    setSecond(false);
+    setError("");
+    setMessage("");
+    setToken("");
+    setCopied(false);
+  }
+  async function refresh(note = "") {
+    try {
+      const res = await fetch("/state", { cache: "no-store" });
+      if (
+        !res.ok ||
+        !res.headers.get("Content-Type")?.includes("application/json")
+      )
+        throw Error();
+      const data: State = await res.json();
+      setScope(data);
+      change(data.setup ? "setup" : data.active ? "manage" : "login");
+      setMessage(note);
+    } catch {
+      change("error");
+    }
+  }
+  useEffect(() => {
+    void refresh();
+  }, []);
+  useEffect(() => {
+    heading.current?.focus();
+  }, [mode, step, token]);
+  useEffect(() => {
+    if (token) {
+      const t = setTimeout(() => {
+        change("manage");
+        setMessage("Grant display expired.");
+      }, 300000);
+      return () => clearTimeout(t);
+    }
+  }, [token]);
+  async function run(fn: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await fn();
+    } catch (e) {
+      setStep(null);
+      setSecond(false);
+      if (scope.active && !token) {
+        await refresh();
+      }
+      setError(
+        e instanceof DOMException
+          ? "Passkey verification stopped. Start again when ready."
+          : e instanceof Error
+            ? e.message
+            : "Try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  function start(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.currentTarget));
+    if (data.confirm !== undefined && data.password !== data.confirm) {
+      setError("The passwords don’t match.");
+      return;
+    }
+    delete data.confirm;
+    void run(async () => {
+      if (
+        !window.isSecureContext ||
+        !window.PublicKeyCredential?.parseCreationOptionsFromJSON ||
+        !window.PublicKeyCredential?.parseRequestOptionsFromJSON ||
+        !PublicKeyCredential.prototype.toJSON
+      )
+        throw Error(
+          "Open this page over HTTPS in a browser with passkey support.",
+        );
+      const next = await post("/begin", {
+        ...data,
+        slot: Number(data.slot || 0),
+        action: mode,
+      });
+      setSummary(
+        data.source
+          ? titles[mode] +
+              " · Source " +
+              data.source +
+              (data.certificate ? " · " + data.certificate : "")
+          : mode === "replace"
+            ? Number(data.slot) === 1
+              ? "Retire primary passkey"
+              : "Retire recovery passkey"
+            : "",
+      );
+      setStep(next);
+    });
+  }
+  async function verify() {
+    if (!step) return;
+    const credential =
+      step.kind === "create"
+        ? await navigator.credentials.create({
+            publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(
+              step.options.publicKey,
+            ),
+          })
+        : await navigator.credentials.get({
+            publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(
+              step.options.publicKey,
+            ),
+          });
+    if (!credential) throw Error("No passkey selected.");
+    const next = await post("/finish", credential, step.proof);
+    if (next.kind) {
+      setSecond(true);
+      setStep(next);
+      return;
+    }
+    if (next.token) {
+      setStep(null);
+      setToken(next.token);
+      return;
+    }
+    await refresh(
+      mode === "setup"
+        ? "Owner created. Sign in to continue."
+        : mode === "recover"
+          ? "Password reset. Sign in again."
+          : mode === "replace"
+            ? "Passkey replaced. Sign in again."
+            : mode === "revoke"
+              ? "Source access and pending grants revoked."
+              : "",
+    );
+  }
+  const creating = step?.kind === "create";
+  return (
+    <main>
+      <div className="wordmark">
+        <img src="/mark.svg" width={32} alt="" />
+        Wardstack
+      </div>
+      <section aria-busy={busy}>
+        <div className="eyebrow">
+          <LockKeyhole size={14} /> Owner access
+          {scope.active && (
+            <button
+              disabled={busy}
+              className="exit"
+              onClick={() =>
+                run(async () => {
+                  await post("/logout", {});
+                  await refresh();
+                })
+              }
+            >
+              <LogOut size={15} /> Sign out
+            </button>
+          )}
+        </div>
+        <h1 ref={heading} tabIndex={-1}>
+          {token
+            ? "Enrollment grant"
+            : step
+              ? creating
+                ? second && mode === "setup"
+                  ? "Add a recovery passkey"
+                  : "Register a passkey"
+                : second
+                  ? "Verify your other passkey"
+                  : "Verify your passkey"
+              : titles[mode]}
+        </h1>
+        {message && (
+          <p role="status" className="success">
+            {message}
+          </p>
+        )}
+        {error && <p role="alert">{error}</p>}
+        {mode === "loading" ? (
+          <div
+            className="skeleton"
+            role="status"
+            aria-label="Loading access settings"
+          />
+        ) : token ? (
+          <>
+            <p>
+              Transfer this code privately to the agent. It works once and
+              expires in five minutes.
+            </p>
+            <code>{token}</code>
+            <button
+              className="primary"
+              onClick={() =>
+                run(async () => {
+                  await navigator.clipboard.writeText(token);
+                  setCopied(true);
+                })
+              }
+            >
+              {copied ? <Check /> : <Copy />}
+              {copied ? "Copied" : "Copy code"}
+            </button>
+          </>
+        ) : step ? (
+          <>
+            <p>
+              {creating
+                ? second && mode === "setup"
+                  ? "Use a different authenticator and store it separately."
+                  : "Follow the prompt on your device."
+                : mode === "replace"
+                  ? "Use the passkey you’re keeping."
+                  : "Use your device PIN or biometric verification."}
+            </p>
+            {summary && <code>{summary}</code>}
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() => run(verify)}
+            >
+              <Fingerprint />
+              {busy
+                ? "Waiting for device…"
+                : creating
+                  ? "Create passkey"
+                  : "Verify passkey"}
+            </button>
+          </>
+        ) : mode === "manage" ? (
+          <>
+            <p>
+              Workspace {scope.workspace} · Location {scope.location}
+            </p>
+            {actions.map(([id, Icon, label, desc]) => (
+              <button
+                disabled={busy}
+                key={id}
+                className="option"
+                onClick={() => change(id)}
+              >
+                <Icon />
+                <span>
+                  {label}
+                  <small>{desc}</small>
+                </span>
+                <ChevronRight />
+              </button>
+            ))}
+          </>
+        ) : (
+          <>
+            <p>{hints[mode]}</p>
+            {mode === "error" ? (
+              <button className="primary" onClick={() => refresh()}>
+                Try again
+              </button>
+            ) : (
+              <form key={mode} onSubmit={start}>
+                {mode === "setup" && (
+                  <label>
+                    Setup code
+                    <input
+                      name="bootstrap"
+                      type="password"
+                      required
+                      autoComplete="off"
+                      placeholder="Paste the private setup code"
+                    />
+                  </label>
+                )}
+                {auth ? (
+                  <>
+                    <label>
+                      Owner name
+                      <input
+                        name="name"
+                        autoComplete="username"
+                        required
+                        minLength={3}
+                        maxLength={64}
+                        pattern="[A-Za-z0-9][A-Za-z0-9._\-]*"
+                        placeholder="e.g. alex.chen"
+                      />
+                    </label>
+                    <label>
+                      {mode === "login" ? "Password" : "New password"}
+                      <input
+                        name="password"
+                        type="password"
+                        autoComplete={
+                          mode === "login" ? "current-password" : "new-password"
+                        }
+                        required
+                        minLength={15}
+                        maxLength={512}
+                        placeholder={
+                          mode === "login"
+                            ? "Enter your password"
+                            : "At least 15 characters"
+                        }
+                      />
+                    </label>
+                    {mode !== "login" && (
+                      <label>
+                        Confirm password
+                        <input
+                          type="password"
+                          autoComplete="new-password"
+                          required
+                          name="confirm"
+                          placeholder="Repeat your password"
+                        />
+                      </label>
+                    )}
+                  </>
+                ) : mode === "replace" ? (
+                  <label>
+                    Passkey to retire
+                    <select name="slot">
+                      <option value="1">Primary passkey</option>
+                      <option value="2">Recovery passkey</option>
+                    </select>
+                  </label>
+                ) : (
+                  <>
+                    <label>
+                      Source ID
+                      <input
+                        name="source"
+                        required
+                        inputMode="numeric"
+                        pattern="[1-9][0-9]{0,19}"
+                        placeholder="Positive numeric ID"
+                      />
+                    </label>
+                    {mode !== "revoke" && (
+                      <label>
+                        Certificate fingerprint
+                        <input
+                          name="certificate"
+                          placeholder="64 hexadecimal characters"
+                          required
+                          autoComplete="off"
+                          pattern="[A-Fa-f0-9]{64}"
+                        />
+                      </label>
+                    )}
+                  </>
+                )}
+                <button className="primary" disabled={busy}>
+                  {busy
+                    ? "Checking…"
+                    : mode === "revoke"
+                      ? "Continue to revocation"
+                      : "Continue"}
+                  <ArrowRight />
+                </button>
+              </form>
+            )}
+          </>
+        )}
+        {mode === "login" && !step && (
+          <button
+            className="back"
+            onClick={() => change("recover")}
+            disabled={busy}
+          >
+            Forgot password?
+          </button>
+        )}
+        {(token ||
+          step ||
+          !["login", "setup", "loading", "error", "manage"].includes(mode)) && (
+          <button className="back" disabled={busy} onClick={() => refresh()}>
+            {token ? "Done" : "Start over"}
+          </button>
+        )}
+      </section>
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

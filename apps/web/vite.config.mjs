@@ -5,6 +5,9 @@ const headers = {
   "X-Frame-Options": "DENY",
 };
 export default defineConfig({
+  build: {
+    rolldownOptions: { input: { main: "index.html", access: "access.html" } },
+  },
   server: {
     host: "127.0.0.1",
     port: Number(process.env.WARDSTACK_PREVIEW_PORT || 5173),

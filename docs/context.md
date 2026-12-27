@@ -18,7 +18,7 @@ The React and TypeScript preview uses a fixed collection of sample incidents, as
 | Data and cloud | Review database changes, access records, backup status and permitted cloud configuration. |
 | Response and recovery | Preview impact, obtain approval, record an action, verify its effect and restore service when needed. |
 
-The first planned working integration connects one Linux source to a Go controller and MySQL event store. Its acceptance path runs from enrollment to a searchable event, incident review and a visible signal gap. Later work will extend coverage only where a source supports it.
+The separate owner console supports one named administrator, two passkeys and enrollment of certificate-bearing Linux agents. The operator can check signal freshness with a local command. Dashboard integration, event search and incident review backed by operational data are deferred. Later work will extend coverage only where a source supports it.
 
 ## Principles for contributors
 
