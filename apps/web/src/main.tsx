@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Bell,
   CalendarDays,
-  Check,
   ChevronDown,
   ChevronRight,
   CircleHelp,
@@ -26,6 +25,7 @@ import {
 } from "lucide-react";
 import { Activity, Coverage, Metrics } from "./Charts";
 import { Badge, IncidentRows } from "./Rows";
+import { CaseActions, activeCase, type CaseLog } from "./CaseActions";
 import { Modal, Tip, Skeleton } from "./Primitives";
 import {
   assets,
@@ -48,7 +48,7 @@ const nav = [
 const steps = [
   [
     "Start with critical incidents",
-    "Select Critical incidents to see the two highest-priority cases. Open a case to inspect the signal and mark it reviewed.",
+    "Open a critical case and inspect the signal. Start an investigation to take ownership. You can find closed cases with the status filter.",
     "Incidents",
     "Critical",
   ],
@@ -89,6 +89,8 @@ function App() {
   const [reload, setReload] = useState(0);
   const [seen, setSeen] = useState(false);
   const [reviewed, setReviewed] = useState<string[]>([]);
+  const [log, setLog] = useState<CaseLog>({});
+  const active = incidents.filter((i) => activeCase(log, i.id));
   const [empty, setEmpty] = useState(false);
   const [disconnected, setDisconnected] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -162,7 +164,9 @@ function App() {
           >
             <Icon />
             {name}
-            {name === "Incidents" && <span className="nav-count">12</span>}
+            {name === "Incidents" && (
+              <span className="nav-count">{active.length}</span>
+            )}
           </button>
         ))}
         <h3>System</h3>
@@ -231,22 +235,24 @@ function App() {
             {item.asset}
             <ChevronRight />
           </button>
-          <p>
-            Review marks are local to this preview. No action runs on the asset.
-          </p>
-          <button
-            className="primary"
-            onClick={() =>
+          <CaseActions
+            key={item.id}
+            history={log[item.id] ?? []}
+            reviewed={done}
+            update={(entry) =>
+              setLog((prev) => ({
+                ...prev,
+                [item.id]: [entry, ...(prev[item.id] ?? [])],
+              }))
+            }
+            toggle={() =>
               setReviewed(
                 done
                   ? reviewed.filter((id) => id !== item.id)
                   : [...reviewed, item.id],
               )
             }
-          >
-            {done ? "Undo review" : "Mark reviewed"}
-            <Check size={16} />
-          </button>
+          />
         </>
       );
     }
@@ -560,7 +566,7 @@ function App() {
             <div className="screen" key={page + filter + period}>
               {home ? (
                 <>
-                  <Metrics data={data} go={go} />
+                  <Metrics data={data} go={go} active={active} />
                   <div className="charts">
                     <Activity data={data} go={() => go("Event explorer")} />
                     <Coverage open={(f) => go("Assets", f)} />
@@ -568,7 +574,7 @@ function App() {
                   <section className="panel queue">
                     <div className="panel-title">
                       <h2>Priority incidents</h2>
-                      <span className="count">12</span>
+                      <span className="count">{active.length}</span>
                       <button
                         className="link end"
                         onClick={() => go("Incidents")}
@@ -577,11 +583,24 @@ function App() {
                         <ArrowRight size={16} />
                       </button>
                     </div>
-                    <IncidentRows
-                      items={incidents.slice(0, 5)}
-                      reviewed={reviewed}
-                      open={show}
-                    />
+                    {active.length ? (
+                      <IncidentRows
+                        log={log}
+                        items={active.slice(0, 5)}
+                        reviewed={reviewed}
+                        open={show}
+                      />
+                    ) : (
+                      <div className="empty">
+                        <h2>No active cases</h2>
+                        <button
+                          className="link"
+                          onClick={() => go("Incidents")}
+                        >
+                          Browse case history
+                        </button>
+                      </div>
+                    )}
                   </section>
                 </>
               ) : (
@@ -590,6 +609,7 @@ function App() {
                     page={page}
                     initial={filter}
                     data={data}
+                    log={log}
                     reviewed={reviewed}
                     select={show}
                   />

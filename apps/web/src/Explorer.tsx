@@ -18,7 +18,9 @@ import {
 } from "./data";
 import { Tip } from "./Primitives";
 import { Badge, IncidentRows } from "./Rows";
+import { activeCase, statusOf, type CaseLog } from "./CaseActions";
 export default function Explorer({
+  log,
   page,
   initial,
   data,
@@ -26,6 +28,7 @@ export default function Explorer({
   select,
 }: {
   page: string;
+  log: CaseLog;
   initial: string;
   data: Bucket[];
   reviewed: string[];
@@ -34,6 +37,11 @@ export default function Explorer({
   const cases = page === "Incidents",
     hosts = page === "Assets";
   const [filter, setFilter] = useState(initial);
+  const [status, setStatus] = useState(() =>
+    cases && !incidents.some((item) => activeCase(log, item.id))
+      ? "All"
+      : "Active",
+  );
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
@@ -47,6 +55,10 @@ export default function Explorer({
   const list = cases
     ? incidents.filter(
         (i) =>
+          (status === "All" ||
+            (status === "Active"
+              ? activeCase(log, i.id)
+              : statusOf(log, i.id) === status)) &&
           (!filter || i.level === filter) &&
           [i.title, i.id, i.asset, i.source]
             .join(" ")
@@ -58,9 +70,11 @@ export default function Explorer({
           (a) => (!filter || a.state === filter) && a.name.includes(query),
         )
       : [...data].reverse().filter((b) => b.time.includes(query));
-  const start = index * 10;
+  const current = Math.min(index, Math.max(0, Math.ceil(list.length / 10) - 1));
+  const start = current * 10;
   const items = list.slice(start, start + 10);
   function reset() {
+    setStatus("All");
     setQ("");
     setFilter("");
     setQuery("");
@@ -101,6 +115,22 @@ export default function Explorer({
         ) : (
           <span>Bucket start · UTC</span>
         )}
+        {cases && (
+          <select
+            aria-label="Case status"
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setIndex(0);
+            }}
+          >
+            <option value="Active">Active cases</option>
+            <option value="All">All statuses</option>
+            {["Open", "Investigating", "Resolved", "Dismissed"].map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </select>
+        )}
       </div>
       {!items.length ? (
         <div className="empty">
@@ -112,6 +142,7 @@ export default function Explorer({
         </div>
       ) : cases ? (
         <IncidentRows
+          log={log}
           items={items as Incident[]}
           open={select}
           reviewed={reviewed}
@@ -178,9 +209,9 @@ export default function Explorer({
         <Tip label="Previous page">
           <button
             className="icon"
-            disabled={!index}
+            disabled={!current}
             aria-label="Previous page"
-            onClick={() => setIndex(index - 1)}
+            onClick={() => setIndex(current - 1)}
           >
             <ChevronLeft size={17} />
           </button>
@@ -190,7 +221,7 @@ export default function Explorer({
             className="icon"
             disabled={start + 10 >= list.length}
             aria-label="Next page"
-            onClick={() => setIndex(index + 1)}
+            onClick={() => setIndex(current + 1)}
           >
             <ChevronRight size={17} />
           </button>

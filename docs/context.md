@@ -18,7 +18,15 @@ The React and TypeScript preview uses a fixed collection of sample incidents, as
 | Data and cloud | Review database changes, access records, backup status and permitted cloud configuration. |
 | Response and recovery | Preview impact, obtain approval, record an action, verify its effect and restore service when needed. |
 
-The separate owner console supports one named administrator, two passkeys and enrollment of certificate-bearing Linux agents. Agents can buffer encrypted samples locally and optionally report CPU architecture and logical CPU count. Operators can check signal freshness and gap history with a local command. The owner API provides paginated observations and change notifications. The local archive command previews retention, enforces location holds, exports limited event or audit records and restores encrypted installation backups to an empty database. Dashboard integration, event search and incident review backed by operational data are deferred. Later work will extend coverage only where a source supports it.
+The separate owner console supports one named administrator, two passkeys and enrollment of certificate-bearing Linux agents. Agents can buffer encrypted samples locally and optionally report CPU architecture and logical CPU count. Operators can check signal freshness and gap history with a local command. The owner API provides paginated observations and change notifications. The local archive command previews retention, enforces location holds, exports limited event or audit records and restores encrypted installation backups to an empty database. The [incident workflow](incidents.md) supports local detection, prioritized cases and owner decisions. The dashboard remains disconnected from operational data. Later work will extend coverage only where a source supports it.
+
+## Application errors · planned for Phase 2
+
+The planned **Application health → Errors** view starts with a project and environment picker. Filter by release, time range or status. The issue list groups repeated failures and shows what changed, how often each issue occurred and when it was last seen. Separate new, ongoing and regressed issues.
+
+Opening an issue keeps the list filters in place and shows the first and latest occurrence, a frequency chart with release markers, sanitized exception frames and any available trace or related log. Let an operator assign, resolve and reopen an issue. Mark a recurrence after resolution as a regression. Show affected sessions only when permitted.
+
+Distinguish a connected project with zero errors from a project with no telemetry, missing instrumentation or a delayed feed. For a new project, guide the operator through the allowed fields, connection and a sample event. Prefer existing approved logs where available. Offer optional instrumentation for richer diagnostics. Keep source snippets, credentials, request bodies and cookies out of the default capture. No repository access is required. These diagnostics are planned separately from the security case preview.
 
 ## Principles for contributors
 

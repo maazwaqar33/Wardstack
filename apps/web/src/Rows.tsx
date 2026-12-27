@@ -1,5 +1,6 @@
 import { CheckCheck, Server, ChevronRight } from "lucide-react";
 import type { Incident } from "./data";
+import { statusOf, type CaseLog } from "./CaseActions";
 export function Badge({ label }: { label: string }) {
   return (
     <span className={"badge " + label}>
@@ -9,11 +10,13 @@ export function Badge({ label }: { label: string }) {
   );
 }
 export function IncidentRows({
+  log,
   items,
   open,
   reviewed,
 }: {
   items: Incident[];
+  log: CaseLog;
   open: (item: Incident) => void;
   reviewed: string[];
 }) {
@@ -56,7 +59,9 @@ export function IncidentRows({
               </span>
             </td>
             <td className="secondary">
-              {reviewed.includes(item.id) ? (
+              {statusOf(log, item.id) !== "Open" ? (
+                <span className="inline">{statusOf(log, item.id)}</span>
+              ) : reviewed.includes(item.id) ? (
                 <span className="inline">
                   <CheckCheck size={15} />
                   Reviewed

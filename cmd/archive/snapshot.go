@@ -32,6 +32,8 @@ var sections = []section{
 	{"signal_clock", "workspace_id,location_id,revision"},
 	{"heartbeats", "workspace_id,location_id,source_id,event_id,observed_at,received_at,revision,linux_arch,logical_cpus,pending,quarantined,refused"},
 	{"signal_gaps", "id,workspace_id,location_id,source_id,cert_sha256,last_seen,opened_at,closed_at,resolution,rule_version"},
+	{"incidents", "id,workspace_id,location_id,source_id,rule_code,rule_version,bucket_at,first_at,last_at,hits,peak,priority,state,version,closed_at"},
+	{"incident_steps", "workspace_id,location_id,incident_id,version,changed_at,action,reason,hits"},
 	{"access_audit", "id,occurred_at,operation,workspace_id,location_id,source_id"},
 }
 

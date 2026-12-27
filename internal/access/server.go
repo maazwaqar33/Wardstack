@@ -158,7 +158,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; base-uri 'none'")
 	h.Set("Strict-Transport-Security", "max-age=31536000")
-	if !allowed(r, s.network) || r.Host != s.host || (r.URL.RawQuery != "" && (r.Method != "GET" || r.URL.Path != "/v1/events")) {
+	queryAllowed := r.Method == "GET" && (r.URL.Path == "/v1/events" || r.URL.Path == "/v1/incidents")
+	if !allowed(r, s.network) || r.Host != s.host || (r.URL.RawQuery != "" && !queryAllowed) {
 		w.WriteHeader(403)
 		return
 	}
@@ -170,7 +171,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" {
-		if r.URL.Path == "/state" || r.URL.Path == "/v1/events" || r.URL.Path == "/v1/stream" {
+		if r.URL.Path == "/state" || queryAllowed || r.URL.Path == "/v1/stream" {
 			if !s.requests.Allow() {
 				reply(w, nil, throttled)
 				return
@@ -180,6 +181,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			switch r.URL.Path {
+			case "/v1/incidents":
+				s.incidents(w, r)
 			case "/v1/events":
 				s.events(w, r)
 			case "/v1/stream":
@@ -215,6 +218,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var result any
 	var err error
 	switch r.URL.Path {
+	case "/v1/incidents":
+		r.Body = http.MaxBytesReader(w, r.Body, 2048)
+		result, err = s.transition(r)
+		if incidentError(w, err) {
+			return
+		}
 	case "/begin":
 		result, err = s.begin(w, r)
 	case "/finish":

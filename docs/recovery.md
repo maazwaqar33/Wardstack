@@ -8,10 +8,10 @@ Use the private TLS settings in the installation guide. Point `WARDSTACK_DB_PASS
 
 | Account | Grants in the wardstack schema |
 | --- | --- |
-| wardstack_retention | SELECT and DELETE on heartbeats and signal_gaps. SELECT, INSERT and DELETE on access_audit. SELECT, INSERT and UPDATE on retention_state. |
+| wardstack_retention | SELECT and DELETE on heartbeats, signal_gaps and incidents. SELECT, INSERT and DELETE on access_audit. SELECT, INSERT and UPDATE on retention_state. |
 | wardstack_export | SELECT on workspace_id, location_id, source_id, event_id, received_at and observed_at in heartbeats. SELECT and INSERT on access_audit. |
-| wardstack_backup | SELECT on wardstack_schema, sources, heartbeats, signal_clock, signal_gaps and retention_state. SELECT on singleton, revision and protected_record in installation_owner. SELECT and INSERT on access_audit. |
-| wardstack_restore | On a fresh recovery target only, SELECT across the schema. INSERT on installation_owner, sources, retention_state, signal_clock, heartbeats, signal_gaps and access_audit. DELETE on heartbeats, signal_gaps and access_audit for expiry during recovery. Remove this account after the drill. |
+| wardstack_backup | SELECT on wardstack_schema, sources, heartbeats, signal_clock, signal_gaps, incidents, incident_steps and retention_state. SELECT on singleton, revision and protected_record in installation_owner. SELECT and INSERT on access_audit. |
+| wardstack_restore | On a fresh recovery target only, SELECT across the schema. INSERT on installation_owner, sources, retention_state, signal_clock, heartbeats, signal_gaps, incidents, incident_steps and access_audit. DELETE on heartbeats, signal_gaps, incidents and access_audit for expiry during recovery. Remove this account after the drill. |
 
 Backups and restores have installation-wide audit entries at workspace and location zero. Export, hold and deletion entries use the selected location. The audit records an approved archive creation before publication. Keep the successful command receipt as evidence of the completed file.
 
@@ -21,6 +21,7 @@ Backups and restores have installation-wide audit entries at workspace and locat
 | --- | ---: | --- |
 | Heartbeats and inventory | Over 14 days | Receipt time |
 | Resolved gaps | Over 90 days | Closing time |
+| Resolved or dismissed incidents and their decision history | Over 90 days | Case closing time |
 | Location audit | Over 180 days | Operation time |
 
 These are lab defaults. Confirm the policy before enabling deletion. Review the preview for one location with
@@ -29,7 +30,7 @@ These are lab defaults. Confirm the policy before enabling deletion. Review the 
 bin/archive -workspace 1 -location 1 retention
 ```
 
-Each count covers at most the next 500 eligible rows per category. Open gaps, source registrations and installation-wide audit entries are outside this location sweep. Preview counts show eligibility even when held. Place a location on hold with
+Each count covers at most the next 500 eligible rows per category. Open gaps, active cases, source registrations and installation-wide audit entries are outside this location sweep. Preview counts show eligibility even when held. Place a location on hold with
 
 ```sh
 bin/archive -workspace 1 -location 1 -hold on -apply retention
@@ -66,7 +67,7 @@ Exports stop at 100,000 rows. Split larger windows. All archive outputs require 
 
 ## Back up and recover
 
-1. Avoid concurrent schema changes. With the backup account, run `bin/archive -file "$BACKUP" backup`. Keep the receipt and the matching Wardstack build. The consistent InnoDB snapshot includes the encrypted owner record, sources, observations, revision clocks, gap history, audit and retention state. It excludes sessions, unredeemed grants, service keys, configuration, agent queues and database accounts. The lab limit is one million rows across all sections.
+1. Avoid concurrent schema changes. With the backup account, run `bin/archive -file "$BACKUP" backup`. Keep the receipt and the matching Wardstack build. The consistent InnoDB snapshot includes the encrypted owner record, sources, observations, revision clocks, gap history, incidents, owner decisions, audit and retention state. It excludes sessions, unredeemed grants, service keys, configuration, agent queues and database accounts. The lab limit is one million rows across all sections.
 2. On the recovery machine set the archive identity. Run `bin/archive -file "$BACKUP" -sha256 "$TRUSTED_DIGEST" verify` without database access. Compare the counts with the receipt. This checks decryption, the schema fingerprint, complete stream and section counts. Rehearse an actual restore to validate database compatibility.
 3. Prepare a separate, empty MySQL 8.4 target with strict SQL mode and verified TLS. Run the matching `bin/migrate` first. Keep all services stopped. Check the target address and use its temporary restore account. Review changes to holds, owner credentials and deletions since the snapshot. A backup cannot know about later changes. If a newer hold affects the snapshot, preserve it and resolve the hold before proceeding.
 4. Run `bin/archive -file "$BACKUP" -sha256 "$TRUSTED_DIGEST" -apply restore`. The command refuses populated tables and checks the migration journal, storage engine, row counts and revision clocks. It reapplies expiry at recovery time, respects holds captured in the backup and reports the expired counts separately. The restore audit entry adds one row after reconciliation.

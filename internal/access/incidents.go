@@ -1,0 +1,360 @@
+package access
+
+import (
+	"context"
+	"database/sql"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"time"
+)
+
+var badCase = errors.New("invalid incident request")
+var conflict = errors.New("incident changed or invalid transition")
+
+func incidentError(w http.ResponseWriter, err error) bool {
+	switch err {
+	case badCase:
+		w.WriteHeader(http.StatusBadRequest)
+	case conflict:
+		w.WriteHeader(http.StatusConflict)
+	case sql.ErrNoRows:
+		w.WriteHeader(http.StatusNotFound)
+	default:
+		return false
+	}
+	return true
+}
+
+type incident struct {
+	ID          uint64     `json:"id,string"`
+	Source      uint64     `json:"source,omitempty,string"`
+	Rule        string     `json:"rule"`
+	RuleVersion int        `json:"rule_version"`
+	Bucket      time.Time  `json:"bucket_at"`
+	First       time.Time  `json:"first_at"`
+	Last        time.Time  `json:"last_at"`
+	Hits        uint64     `json:"hits"`
+	Peak        uint64     `json:"peak,omitempty"`
+	Priority    int        `json:"priority"`
+	State       string     `json:"state"`
+	Version     uint64     `json:"version,string"`
+	Closed      *time.Time `json:"closed_at,omitempty"`
+}
+
+const caseSelect = `SELECT id,source_id,rule_code,rule_version,bucket_at,first_at,last_at,hits,peak,priority,state,version,closed_at
+ FROM incidents WHERE workspace_id=? AND location_id=?`
+
+func (c *incident) read(row interface{ Scan(...any) error }) error {
+	return row.Scan(&c.ID, &c.Source, &c.Rule, &c.RuleVersion, &c.Bucket, &c.First, &c.Last, &c.Hits, &c.Peak, &c.Priority, &c.State, &c.Version, &c.Closed)
+}
+
+type casePage struct {
+	State           string
+	Limit, Priority int
+	ID              uint64
+}
+
+func (s *Server) incidents(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	session := s.sessionDigest(cookie(r, sessionCookie))
+	if _, err := s.watermark(ctx, session); err != nil {
+		reply(w, nil, err)
+		return
+	}
+	params, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil || len(r.URL.RawQuery) > 1024 {
+		w.WriteHeader(400)
+		return
+	}
+	var result any
+	if params.Has("id") {
+		id, e := strconv.ParseUint(params.Get("id"), 10, 64)
+		if e != nil || id == 0 || len(params) != 1 || len(params["id"]) != 1 {
+			w.WriteHeader(400)
+			return
+		}
+		result, err = s.investigation(ctx, id)
+	} else {
+		binding := append(append(s.binding(), "/incidents/v1/"...), session...)
+		result, err = s.worklist(ctx, params, binding)
+	}
+	if !incidentError(w, err) {
+		reply(w, result, err)
+	}
+}
+
+// Sort urgency first, then newest ID. A cursor is valid for one session,
+// scope, state and page size. Refresh from the top after changing a case.
+func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte) (any, error) {
+	p := casePage{State: "open", Limit: 25}
+	for k, v := range params {
+		if len(v) != 1 || v[0] == "" {
+			return nil, badCase
+		}
+		switch k {
+		case "cursor":
+			raw, err := base64.RawURLEncoding.Strict().DecodeString(v[0])
+			if err != nil || len(params) != 1 || len(raw) < s.vault.Overhead() {
+				return nil, badCase
+			}
+			data, err := s.vault.Open(nil, nil, raw, binding)
+			if err != nil || json.Unmarshal(data, &p) != nil {
+				return nil, badCase
+			}
+		case "state":
+			p.State = v[0]
+		case "limit":
+			n, err := strconv.Atoi(v[0])
+			if err != nil {
+				return nil, badCase
+			}
+			p.Limit = n
+		default:
+			return nil, badCase
+		}
+	}
+	switch p.State {
+	case "open", "investigating", "resolved", "dismissed":
+	default:
+		return nil, badCase
+	}
+	if p.Limit < 1 || p.Limit > 100 {
+		return nil, badCase
+	}
+	query := caseSelect + " AND state=?"
+	args := []any{s.workspace, s.location, p.State}
+	if p.ID != 0 {
+		query += " AND (priority>? OR (priority=? AND id<?))"
+		args = append(args, p.Priority, p.Priority, p.ID)
+	}
+	rows, err := s.db.QueryContext(ctx, query+" ORDER BY priority,id DESC LIMIT ?", append(args, p.Limit+1)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	page := struct {
+		Cases []incident `json:"incidents"`
+		Next  string     `json:"next,omitempty"`
+	}{Cases: make([]incident, 0, p.Limit)}
+	for rows.Next() {
+		if len(page.Cases) == p.Limit {
+			last := page.Cases[p.Limit-1]
+			p.ID, p.Priority = last.ID, last.Priority
+			plain, err := json.Marshal(p)
+			if err != nil {
+				return nil, err
+			}
+			page.Next = base64.RawURLEncoding.EncodeToString(s.vault.Seal(nil, nil, plain, binding))
+			break
+		}
+		var c incident
+		if err = c.read(rows); err != nil {
+			return nil, err
+		}
+		page.Cases = append(page.Cases, c)
+	}
+	return page, rows.Err()
+}
+
+type evidence struct {
+	At         time.Time  `json:"at"`
+	Kind       string     `json:"kind"`
+	Pending    *uint32    `json:"pending,omitempty"`
+	Revision   *uint64    `json:"revision,omitempty,string"`
+	LastSeen   *time.Time `json:"last_seen,omitempty"`
+	Closed     *time.Time `json:"closed_at,omitempty"`
+	Resolution *string    `json:"resolution,omitempty"`
+}
+type step struct {
+	Version uint64    `json:"version,string"`
+	At      time.Time `json:"at"`
+	Action  string    `json:"action"`
+	Reason  string    `json:"reason"`
+	Hits    uint64    `json:"hits"`
+}
+
+// Keep the summary, history and supporting records on a single snapshot.
+// Expiry can remove raw evidence while the case remains open.
+func (s *Server) investigation(ctx context.Context, id uint64) (any, error) {
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	var c incident
+	if err = c.read(tx.QueryRowContext(ctx, caseSelect+" AND id=?", s.workspace, s.location, id)); err != nil {
+		return nil, err
+	}
+	history := make([]step, 0)
+	rows, err := tx.QueryContext(ctx, `SELECT version,changed_at,action,reason,hits FROM incident_steps
+ WHERE workspace_id=? AND location_id=? AND incident_id=? ORDER BY version DESC LIMIT 51`, s.workspace, s.location, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var v step
+		if err = rows.Scan(&v.Version, &v.At, &v.Action, &v.Reason, &v.Hits); err != nil {
+			return nil, err
+		}
+		history = append(history, v)
+	}
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	var query string
+	args := []any{s.workspace, s.location}
+	switch c.Rule {
+	case "signal_gap":
+		query = `SELECT opened_at,'signal_gap',NULL,NULL,last_seen,closed_at,resolution FROM signal_gaps
+ WHERE workspace_id=? AND location_id=? AND source_id=? AND opened_at=? LIMIT 1`
+		args = append(args, c.Source, c.Bucket)
+	case "access_denials":
+		query = `SELECT occurred_at,operation,NULL,NULL,NULL,NULL,NULL FROM access_audit
+ WHERE workspace_id=? AND location_id=? AND occurred_at>=? AND occurred_at<=?
+ AND operation IN ('access.denied','enrollment.denied') ORDER BY occurred_at DESC,id DESC LIMIT 25`
+		args = append(args, c.First, c.Last)
+	case "queue_backlog":
+		query = `SELECT received_at,'queue_backlog',pending,revision,NULL,NULL,NULL FROM heartbeats
+ WHERE workspace_id=? AND location_id=? AND source_id=? AND received_at>=? AND received_at<=?
+ AND pending>=60 AND observed_at>received_at-INTERVAL 120 SECOND ORDER BY received_at DESC,revision DESC LIMIT 25`
+		args = append(args, c.Source, c.First, c.Last)
+	default:
+		return nil, badCase
+	}
+	records, err := tx.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer records.Close()
+	items := make([]evidence, 0)
+	for records.Next() {
+		var v evidence
+		if err = records.Scan(&v.At, &v.Kind, &v.Pending, &v.Revision, &v.LastSeen, &v.Closed, &v.Resolution); err != nil {
+			return nil, err
+		}
+		items = append(items, v)
+	}
+	if err = records.Err(); err != nil {
+		return nil, err
+	}
+	return map[string]any{"incident": c, "evidence": items, "evidence_partial": uint64(len(items)) < c.Hits,
+		"history": history[:min(len(history), 50)], "history_partial": len(history) > 50}, tx.Commit()
+}
+
+// Only the signed-in installation owner can claim a case. All transitions
+// are review decisions and never execute a response on the affected source.
+func nextState(current, action, reason string) string {
+	switch action {
+	case "investigate":
+		if current == "open" && reason == "claimed" {
+			return "investigating"
+		}
+	case "resolve":
+		if current == "investigating" && (reason == "recovered" || reason == "corrected") {
+			return "resolved"
+		}
+	case "dismiss":
+		if (current == "open" || current == "investigating") && (reason == "duplicate" || reason == "expected" || reason == "false_positive") {
+			return "dismissed"
+		}
+	case "reopen":
+		if (current == "resolved" || current == "dismissed") && reason == "review" {
+			return "open"
+		}
+	}
+	return ""
+}
+
+type decision struct {
+	ID, Version    uint64
+	Action, Reason string
+}
+
+// Require each field exactly once. Duplicate keys must not let two parsers
+// disagree about which case or which action was approved.
+func parseDecision(body io.Reader) (decision, error) {
+	var in decision
+	dec := json.NewDecoder(body)
+	token, err := dec.Token()
+	if err != nil || token != json.Delim('{') {
+		return in, badCase
+	}
+	var id, version string
+	fields := map[string]*string{"id": &id, "version": &version, "action": &in.Action, "reason": &in.Reason}
+	for dec.More() {
+		token, err = dec.Token()
+		name, ok := token.(string)
+		if err != nil || !ok || fields[name] == nil || dec.Decode(fields[name]) != nil || *fields[name] == "" {
+			return in, badCase
+		}
+		delete(fields, name)
+	}
+	token, err = dec.Token()
+	if err != nil || token != json.Delim('}') || len(fields) != 0 || dec.Decode(new(any)) != io.EOF {
+		return in, badCase
+	}
+	in.ID, err = strconv.ParseUint(id, 10, 64)
+	if err != nil || in.ID == 0 {
+		return in, badCase
+	}
+	in.Version, err = strconv.ParseUint(version, 10, 64)
+	if err != nil || in.Version == 0 {
+		return in, badCase
+	}
+	return in, nil
+}
+
+func (s *Server) transition(r *http.Request) (any, error) {
+	in, err := parseDecision(r.Body)
+	if err != nil {
+		return nil, badCase
+	}
+	ctx := r.Context()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	var one int
+	err = tx.QueryRowContext(ctx, `SELECT singleton FROM installation_owner WHERE singleton=1
+ AND session_digest=? AND session_expiry>UTC_TIMESTAMP(6) FOR SHARE`, s.sessionDigest(cookie(r, sessionCookie))).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, denied
+	}
+	if err != nil {
+		return nil, err
+	}
+	var c incident
+	if err = c.read(tx.QueryRowContext(ctx, caseSelect+" AND id=? FOR UPDATE", s.workspace, s.location, in.ID)); err != nil {
+		return nil, err
+	}
+	state := nextState(c.State, in.Action, in.Reason)
+	if c.Version != in.Version || state == "" {
+		return nil, conflict
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE incidents SET state=?,version=version+1,
+ closed_at=IF(? IN ('resolved','dismissed'),UTC_TIMESTAMP(6),NULL)
+ WHERE workspace_id=? AND location_id=? AND id=?`, state, state, s.workspace, s.location, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO incident_steps(workspace_id,location_id,incident_id,version,changed_at,action,reason,hits)
+ VALUES(?,?,?,?,UTC_TIMESTAMP(6),?,?,?)`, s.workspace, s.location, in.ID, in.Version+1, in.Action, in.Reason, c.Hits)
+	if err != nil {
+		return nil, err
+	}
+	if err = s.audit(ctx, tx, "incident."+in.Action, c.Source); err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+	return map[string]any{"id": strconv.FormatUint(in.ID, 10), "version": strconv.FormatUint(in.Version+1, 10), "state": state}, nil
+}

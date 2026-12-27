@@ -19,6 +19,7 @@ type expiry struct {
 var rules = []expiry{
 	{"heartbeats", "received_at", "received_at,source_id,event_id", 14},
 	{"signal_gaps", "closed_at", "closed_at,id", 90},
+	{"incidents", "closed_at", "closed_at,id", 90},
 	{"access_audit", "occurred_at", "occurred_at,id", 180},
 }
 

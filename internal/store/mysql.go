@@ -16,7 +16,7 @@ import (
 func Open(ctx context.Context, account string) (*sql.DB, error) {
 	switch account {
 	case "wardstack_ingest", "wardstack_migrate", "wardstack_reader", "wardstack_access",
-		"wardstack_backup", "wardstack_restore", "wardstack_export", "wardstack_retention":
+		"wardstack_backup", "wardstack_restore", "wardstack_export", "wardstack_retention", "wardstack_detect":
 	default:
 		return nil, errors.New("unknown database role")
 	}

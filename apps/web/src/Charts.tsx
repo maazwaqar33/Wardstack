@@ -8,7 +8,7 @@ import {
   Server,
   TriangleAlert,
 } from "lucide-react";
-import { assets, coverage, incidents, format, type Bucket } from "./data";
+import { assets, coverage, format, type Bucket, type Incident } from "./data";
 import { Tip } from "./Primitives";
 
 export const counts = coverage.map(
@@ -45,19 +45,24 @@ function Spark({ values }: { values: number[] }) {
   );
 }
 export function Metrics({
+  active,
   data,
   go,
 }: {
   data: Bucket[];
+  active: Incident[];
   go: (page: string, filter?: string) => void;
 }) {
   const total = data.reduce((s, b) => s + b.events, 0);
+  const affected = new Set(active.map((i) => i.asset)).size;
   const metrics = [
     {
-      title: "Open incidents",
+      title: "Active incidents",
       icon: ShieldAlert,
-      value: incidents.length,
-      note: "Across 7 assets",
+      value: active.length,
+      note: active.length
+        ? "Across " + affected + (affected === 1 ? " asset" : " assets")
+        : "Queue clear",
       color: "purple",
       page: "Incidents",
       values: [4, 6, 6, 5, 8, 7, 9, 8, 6, 6, 9, 12, 10, 11, 10, 12],
@@ -65,8 +70,10 @@ export function Metrics({
     {
       title: "Critical incidents",
       icon: TriangleAlert,
-      value: incidents.filter((i) => i.level === "Critical").length,
-      note: "Needs attention",
+      value: active.filter((i) => i.level === "Critical").length,
+      note: active.some((i) => i.level === "Critical")
+        ? "Needs attention"
+        : "None active",
       color: "red",
       page: "Incidents",
       filter: "Critical",

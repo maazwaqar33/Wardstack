@@ -1,0 +1,21 @@
+CREATE TABLE incidents (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  workspace_id BIGINT UNSIGNED NOT NULL,
+  location_id BIGINT UNSIGNED NOT NULL,
+  source_id BIGINT UNSIGNED NOT NULL,
+  rule_code ENUM('signal_gap','access_denials','queue_backlog') NOT NULL,
+  rule_version SMALLINT UNSIGNED NOT NULL,
+  bucket_at DATETIME(6) NOT NULL,
+  first_at DATETIME(6) NOT NULL,
+  last_at DATETIME(6) NOT NULL,
+  hits BIGINT UNSIGNED NOT NULL,
+  peak BIGINT UNSIGNED NOT NULL,
+  priority TINYINT UNSIGNED NOT NULL CHECK (priority IN (1,2)),
+  state ENUM('open','investigating','resolved','dismissed') NOT NULL DEFAULT 'open',
+  version BIGINT UNSIGNED NOT NULL DEFAULT 1,
+  closed_at DATETIME(6) NULL,
+  UNIQUE KEY unique_signal (workspace_id,location_id,rule_code,rule_version,source_id,bucket_at),
+  UNIQUE KEY scoped_case (workspace_id,location_id,id),
+  KEY worklist (workspace_id,location_id,state,priority,id DESC),
+  KEY expiry (workspace_id,location_id,closed_at,id)
+) ENGINE=InnoDB

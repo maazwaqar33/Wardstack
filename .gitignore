@@ -125,6 +125,8 @@ debug-exports/
 *.recipient
 *.receipt
 /archive
+/detect
+!/docs/incidents.md
 *.gpg
 *.asc
 *.tfstate*
