@@ -56,24 +56,17 @@
     grid-template-columns: minmax(0, 1fr) 270px;
   }
   .breakdown {
-    flex-direction: column;
     gap: 8px;
     padding: 5px 14px 10px;
   }
   .ring {
-    width: 127px;
-  }
-  .keys {
-    width: 90%;
-  }
-  .keys button {
-    height: 25px;
+    width: 106px;
   }
   .legend {
-    margin-top: 18px;
+    gap: 12px;
   }
-  .plot {
-    height: 190px;
+  .legend + .end {
+    margin-left: 0;
   }
   .spark {
     display: none;
@@ -162,26 +155,95 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .plot {
-    height: 152px;
-    margin-inline: 46px 29px;
+    height: 96px;
+    margin: 14px 27px 32px 44px;
   }
   .legend {
-    margin: 8px 16px 0;
+    font-size: 11px;
+    gap: 10px;
   }
-  .breakdown {
-    flex-direction: row;
-    padding: 12px 6% 16px;
-    gap: 10%;
+  .legend span:before {
+    width: 8px;
+    margin-right: 4px;
   }
-  .keys {
-    width: 46%;
+  .panel-title {
+    padding: 3px 8px 0 14px;
+    gap: 4px;
   }
-  .keys button {
-    height: 32px;
+  .activity .info {
+    display: none;
   }
-  .ring {
-    width: 44%;
-    max-width: 140px;
+  .gridline:nth-child(even) {
+    display: none;
+  }
+  .bubble {
+    top: 2%;
+  }
+  .charts {
+    gap: 10px;
+  }
+  .coverage .breakdown {
+    flex-direction: column;
+    padding: 4px 14px 5px;
+    gap: 4px;
+  }
+  .coverage .ring {
+    display: none;
+  }
+  .coverage-bar {
+    display: flex;
+    width: 100%;
+    gap: 3px;
+    overflow: hidden;
+    border-radius: 4px;
+  }
+  .coverage-rate {
+    display: inline;
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .coverage-rate + .end {
+    margin-left: 2px;
+  }
+  .coverage-bar span {
+    height: 7px;
+    background: var(--slice);
+  }
+  .coverage .keys {
+    display: flex;
+    justify-content: space-between;
+    max-width: none;
+    width: 100%;
+  }
+  .coverage .keys button {
+    width: auto;
+    gap: 5px;
+    min-height: 44px;
+  }
+  .coverage .keys b {
+    margin-left: 2px;
+  }
+  .charts .panel-title {
+    min-height: 42px;
+  }
+  .charts .panel-title h2 {
+    font-size: 14px;
+  }
+  .charts .end {
+    min-width: 34px;
+  }
+  .charts .gridline span {
+    right: calc(100% + 9px);
+  }
+  .charts .ticks {
+    top: calc(100% + 9px);
+  }
+  .legend span {
+    white-space: nowrap;
+  }
+  .activity .panel-title {
+    flex-wrap: wrap;
   }
   table,
   th,
@@ -240,9 +302,6 @@
   .metric-note {
     font-size: 10.5px;
   }
-  .metrics button:last-child .spark {
-    display: none;
-  }
   .time select {
     font-size: 12px;
   }
@@ -264,9 +323,7 @@
   td small {
     font-size: 10px;
   }
-  .breakdown {
-    gap: 7%;
-  }
+
   .badge {
     font-size: 10.5px;
   }
@@ -275,6 +332,18 @@
   }
 }
 @media (max-width: 365px) {
+  .coverage .keys button,
+  .coverage .keys b {
+    font-size: 11px;
+  }
+  .coverage .keys button {
+    gap: 4px;
+  }
+  .coverage .keys i {
+    height: 6px;
+    width: 6px;
+  }
+
   .spark {
     display: none;
   }
@@ -329,8 +398,8 @@
     padding-block: 12px;
   }
   .plot {
-    height: 135px;
-    margin-top: 21px;
+    height: 117px;
+    margin-top: 15px;
     margin-bottom: 36px;
   }
   .queue .panel-title {
@@ -343,10 +412,10 @@
     padding-block: 10px;
   }
   .breakdown {
-    padding-block: 10px;
+    padding-block: 2px 10px;
   }
   .ring {
-    max-width: 144px;
+    max-width: 134px;
   }
 }
 @media (max-width: 710px) {

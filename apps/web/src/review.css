@@ -366,7 +366,7 @@ select:focus-visible {
 }
 .filter-tools.on,
 .filter-tools:hover,
-.decision-options button:is(:hover, :focus-visible) {
+.decision-options [role="menuitem"][data-highlighted] {
   background: var(--tint);
   color: var(--link);
 }
@@ -462,9 +462,6 @@ select:focus-visible {
 .drawer-actions h3 {
   margin: 0;
 }
-.case-decision {
-  display: contents;
-}
 .decision-trigger {
   grid-area: decision;
   justify-self: end;
@@ -474,23 +471,23 @@ select:focus-visible {
 .decision-trigger svg:last-child {
   margin-left: auto;
 }
-.decision-trigger[data-state="In review"] {
+.decision-trigger[data-status="In review"] {
   background: var(--tint);
   color: var(--link);
 }
-.decision-trigger[data-state="Blocked"] {
+.decision-trigger[data-status="Blocked"] {
   background: #fff4d9;
   color: #875400;
 }
-.decision-trigger[data-state="Resolved"] {
+.decision-trigger[data-status="Resolved"] {
   background: #def7ed;
   color: #087054;
 }
-[data-theme="dark"] .decision-trigger[data-state="Blocked"] {
+[data-theme="dark"] .decision-trigger[data-status="Blocked"] {
   background: #48381f;
   color: #ffda89;
 }
-[data-theme="dark"] .decision-trigger[data-state="Resolved"] {
+[data-theme="dark"] .decision-trigger[data-status="Resolved"] {
   background: #164239;
   color: #a3f6d8;
 }
@@ -500,96 +497,155 @@ select:focus-visible {
 .decision-trigger[aria-expanded="true"] svg:last-child {
   transform: rotate(180deg);
 }
+
 .decision-options {
-  display: flex;
-  grid-column: 2/-1;
-  justify-self: end;
-  margin: 4px 0 0 auto;
-  gap: 6px;
-}
-.drawer-actions .decision-options {
-  flex-basis: 100%;
-  justify-content: end;
-  margin: 0;
-}
-.decision-options button {
-  min-height: 40px;
+  z-index: 14;
+  width: 170px;
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  overflow: auto;
   background: var(--surface);
-  color: var(--body);
-  border: 1px solid var(--control);
-  padding: 0 12px;
-  gap: 7px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 550;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 5px;
+  box-shadow:
+    0 8px 28px #10162b26,
+    0 2px 5px #10162b0d;
 }
-.case-list .decision {
-  margin: 10px 0 4px;
-}
-.decision {
-  grid-column: 1/-1;
-  flex-basis: 100%;
-  background: var(--soft);
-  border-radius: 10px;
-  padding: 16px;
-  display: flex;
-  align-items: end;
-  flex-wrap: wrap;
-  gap: 12px 24px;
-}
-.decision fieldset {
+.decision-options [role="menuitem"] {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0 12px;
+  min-height: 40px;
+  color: var(--text);
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+  border-radius: 7px;
+  outline: none;
+}
+.decision-options svg {
+  color: var(--muted);
+}
+.decision-options [data-highlighted] svg {
+  color: inherit;
+}
+.decision-overlay {
+  z-index: 15;
+  background: #0b102967;
+  backdrop-filter: blur(2px);
+}
+.decision-popup {
+  position: fixed;
+  z-index: 16;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-height: calc(100dvh - 32px);
+  width: min(420px, calc(100vw - 28px));
+  overflow: auto;
+  padding: 22px 24px 20px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 20px 72px #09122c38;
+}
+.decision-heading,
+.decision-icon,
+.decision label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.decision-heading h2 {
+  font-size: 19px;
+  letter-spacing: -0.5px;
+}
+.decision-icon {
+  background: var(--tint);
+  color: var(--link);
+  width: 36px;
+  height: 36px;
+  justify-content: center;
+  border-radius: 10px;
+}
+.decision-heading .icon {
+  margin-left: auto;
+  margin-right: -7px;
+  color: var(--muted);
+}
+.decision-context {
+  margin: 18px 0 22px;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.decision-context strong {
+  display: block;
+  font-size: 14px;
+  color: var(--text);
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.decision fieldset {
   border: 0;
-  min-width: 0;
   padding: 0;
+  min-width: 0;
   margin: 0;
+  display: grid;
+  gap: 8px;
 }
 .decision legend {
   font-size: 13px;
   font-weight: 600;
   padding: 0 0 10px;
+  color: var(--body);
 }
 .decision label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 8px;
-  min-height: 42px;
-  cursor: pointer;
-  padding: 7px 10px;
+  min-height: 46px;
   border: 1px solid var(--control);
-  background: var(--surface);
-  font-size: 13px;
+  cursor: pointer;
+  padding: 9px 13px;
+  border-radius: 9px;
+}
+.decision label:hover {
+  background: var(--soft);
 }
 .decision label:has(:checked) {
   border-color: var(--link);
   background: var(--tint);
+  color: var(--link);
 }
 .decision input {
+  margin: 0;
   accent-color: var(--link);
   width: 16px;
   height: 16px;
-  margin: 0;
 }
 .confirm-buttons {
-  gap: 16px;
-  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
 }
-.decision .confirm-buttons button {
+.confirm-buttons button {
   min-height: 42px;
-  margin: 0;
+  font-size: 13px;
+  font-weight: 550;
 }
-
-.drawer-actions .decision fieldset {
-  display: grid;
-  width: 100%;
+.cancel-decision {
+  padding: 0 15px;
+  border-radius: 8px;
+  color: var(--body);
+  border: 1px solid var(--control);
+}
+.cancel-decision:hover {
+  background: var(--soft);
 }
 .confirm-buttons .primary:disabled {
-  opacity: 0.62;
+  background: var(--soft);
+  color: var(--muted);
   cursor: not-allowed;
+  opacity: 1;
 }
 .linked-case {
   display: grid;
@@ -612,13 +668,6 @@ select:focus-visible {
 }
 .linked-case .result:hover {
   color: var(--link);
-}
-.linked-case .decision-options {
-  grid-column: 1/-1;
-}
-.linked-case .decision fieldset {
-  display: grid;
-  width: 100%;
 }
 .intervals :is(td, th):not(:first-child) {
   text-align: right;
@@ -731,18 +780,9 @@ select:focus-visible {
     grid-row: auto;
     margin: 5px 0 6px;
   }
-  .decision-options {
-    grid-column: 1/-1;
-    grid-row: 3;
-    margin: 5px 0;
-    width: 100%;
-  }
-  .decision-options button {
-    flex: 1;
-  }
   .inline-asset,
   .decision-trigger,
-  .decision-options button,
+  .decision-options [role="menuitem"],
   .filter-tools,
   .status-select,
   .decision label {
@@ -801,26 +841,35 @@ select:focus-visible {
     padding: 0;
   }
   .metrics button {
-    padding: 10px 12px;
+    padding: 8px 12px;
   }
   .metrics strong {
-    font-size: 22px;
+    font-size: 21px;
+    margin: 3px 0 0;
   }
   .metric-note {
-    font-size: 11px;
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
   }
-  .decision {
-    padding: 12px;
+  .metrics .spark {
+    bottom: 7px;
+    width: 27%;
   }
-  .decision fieldset {
-    display: grid;
-    width: 100%;
+  .screen {
+    gap: 10px;
+  }
+  .decision-popup {
+    padding: 16px;
   }
   .confirm-buttons {
-    gap: 12px;
+    gap: 8px;
   }
   .confirm-buttons button {
     min-height: 44px;
+    padding-inline: 12px;
   }
   .case-review {
     padding-top: 16px;
@@ -866,5 +915,15 @@ select:focus-visible {
   .filter-tools {
     font-size: 12px;
     gap: 3px;
+  }
+}
+
+@media (max-width: 365px) {
+  .decision-icon {
+    display: none;
+  }
+  .confirm-buttons button {
+    padding-inline: 9px;
+    font-size: 12.5px;
   }
 }

@@ -2,7 +2,7 @@
 
 From the repository root, change to `apps/web`. Use Node 24 and npm 11. Install the locked dependencies with `npm ci --ignore-scripts` and start `npm run dev`. The default port is 5173. To choose a different development port, set the shell variable `WARDSTACK_PREVIEW_PORT` before starting. No configuration file or credentials are required.
 
-The [incident list](incidents.md#try-the-preview), **Assets** and **Event explorer** each open directly below the workspace totals. Use the sidebar or the bottom shortcuts on a phone to switch views. Your filters and list position stay with each view during the session. The totals above the list start a fresh view of the selected data.
+The overview shows workspace totals, **Event activity** and **Asset coverage** above the selected list. Select a total or coverage category to jump to the corresponding results. Use the sidebar or the bottom shortcuts on a phone to switch views. Your filters and list position stay with each view during the session. Select the current navigation item again to jump to the list.
 
 | View | Try it with sample data |
 | --- | --- |
@@ -14,7 +14,7 @@ Search, notifications, system health, settings and the tour open in a side panel
 
 ## Interface conventions
 
-Use the same workspace navigation, summary totals, list header, typography and focus styles for new views. Put the selected list first and the most useful filters in its header. Keep secondary controls under **Filters**. Provide one decision control per incident and show only the next valid choices. Keep confirmation and reasons beside the affected item. Use the shared details panel for evidence and history. Preserve keyboard access, mobile controls and the originating list when opening and closing details.
+Use the same workspace navigation, summary totals, list header, typography and focus styles for new views. Place the list beneath the charts with its most useful filters in the header. Keep secondary controls under **Filters**. Use the shared decision dropdown for each incident. Keep its row stable while the menu is open. Show the incident name, ID and asset in a confirmation dialog for resolution and dismissal. Use the shared details panel for evidence and history. Preserve keyboard access, mobile controls and the originating list when opening and closing details.
 
 ## Keyboard navigation
 
@@ -23,7 +23,7 @@ Use the same workspace navigation, summary totals, list header, typography and f
 | Ctrl K or ⌘ K | Search the sample workspace |
 | Ctrl / or ⌘ / | Focus the filter in the current list |
 | Enter in search | Open the first matching incident or asset |
-| Arrow keys on a decision | Open the choices and move between them |
+| Enter or Down Arrow on a decision | Open the dropdown. Use Up and Down to select an action, then press Enter. |
 | Ctrl Z or ⌘ Z on a newly started review | Undo the review while its decision control has focus |
 | Escape | Cancel the current choice or confirmation. Press again to close the details panel. |
 

@@ -6,7 +6,7 @@ Wardstack groups matching records into cases for one workspace and location. The
 
 Work directly in the **Incidents** list on the overview. Active critical rows show the latest signal and a suggested check. Select the asset for its reporting status or the incident title for impact, evidence and activity. You can also make decisions directly in notifications, workspace search and the related incidents on an asset.
 
-The **Decision** control shows the current state. Select it to see the next choices in the same row. The incident details use the same control.
+The **Decision** dropdown shows the current state. Open it to see the available actions. The same dropdown is available in incident details.
 
 | Current state | Available choices |
 | --- | --- |
@@ -15,7 +15,7 @@ The **Decision** control shows the current state. Select it to see the next choi
 | Blocked | **Resume review** returns the case to In review. |
 | Resolved or Dismissed | Select **Reopen** in the **Closed** list to return the case to Open. |
 
-If you started a review by mistake, select the incident title and choose **Undo review** under **Activity**. For **Resolve** and **Dismiss**, choose a reason and confirm in the row. **Cancel** or Escape leaves the state unchanged.
+If you started a review by mistake, select the incident title and choose **Undo review** under **Activity**. For **Resolve** and **Dismiss**, check the incident and asset in the popup, choose a reason and confirm. **Cancel** or Escape leaves the state unchanged.
 
 Use **Filters** to search by title, ID, source or asset and narrow by severity or state. **Save filter** stores the search, severity and state for this browser tab when session storage is available.
 

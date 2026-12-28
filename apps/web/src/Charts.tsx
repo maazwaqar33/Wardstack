@@ -3,7 +3,6 @@ import {
   ArrowUpRight,
   ChartNoAxesCombined,
   CircleHelp,
-  RadioTower,
   ShieldAlert,
   Server,
   TriangleAlert,
@@ -163,16 +162,17 @@ export function Activity({ data, go }: { data: Bucket[]; go: () => void }) {
             <CircleHelp size={15} />
           </button>
         </Tip>
+        <div className="legend">
+          <span>All events</span>
+          <span>Flagged</span>
+        </div>
         <Tip label="Explore event counts">
           <button className="icon end" aria-label="Explore events" onClick={go}>
             <ArrowUpRight size={18} />
           </button>
         </Tip>
       </div>
-      <div className="legend">
-        <span>All events</span>
-        <span>Flagged</span>
-      </div>
+
       <div className="plot">
         {[0, 1, 2, 3, 4].map((n) => (
           <div key={n} style={{ top: n * 25 + "%" }} className="gridline">
@@ -284,11 +284,13 @@ export function Activity({ data, go }: { data: Bucket[]; go: () => void }) {
   );
 }
 export function Coverage({ open }: { open: (filter?: string) => void }) {
+  const reporting = Math.round((100 * counts[0]) / assets.length) + "%";
   let offset = 0;
   return (
     <section className="panel coverage">
       <div className="panel-title">
         <h2>Asset coverage</h2>
+        <span className="coverage-rate">{reporting} reporting</span>
         <Tip label="Browse assets">
           <button
             className="icon end"
@@ -302,10 +304,7 @@ export function Coverage({ open }: { open: (filter?: string) => void }) {
       <div className="breakdown">
         <button
           className="ring"
-          aria-label={
-            Math.round((100 * counts[0]) / assets.length) +
-            "% Reporting, view assets"
-          }
+          aria-label={reporting + " Reporting, view assets"}
           onClick={() => open("Reporting")}
         >
           <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -329,9 +328,14 @@ export function Coverage({ open }: { open: (filter?: string) => void }) {
               );
             })}
           </svg>
-          <strong>{Math.round((100 * counts[0]) / assets.length)}%</strong>
+          <strong>{reporting}</strong>
           <span>Reporting</span>
         </button>
+        <div className="coverage-bar" aria-hidden="true">
+          {counts.map((n, i) => (
+            <span key={i} className={"s" + i} style={{ flex: n }} />
+          ))}
+        </div>
         <div className="keys">
           {coverage.map((c, i) => (
             <button key={c} onClick={() => open(c)}>
@@ -342,11 +346,6 @@ export function Coverage({ open }: { open: (filter?: string) => void }) {
           ))}
         </div>
       </div>
-      <button className="coverage-foot" onClick={() => open("Unknown")}>
-        <RadioTower size={16} />
-        Review {counts[2]} unverified assets
-        <ArrowUpRight size={15} />
-      </button>
     </section>
   );
 }

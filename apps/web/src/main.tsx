@@ -279,12 +279,11 @@ function App() {
           destination === "Incidents" ? "cases" : "records",
         ) ?? heading.current;
       target?.focus({ preventScroll: true });
-      window.scrollTo(
-        0,
-        selected === undefined && destination !== page
-          ? (positions.current[destination] ?? 0)
-          : 0,
-      );
+      if (selected !== undefined || destination === page) {
+        target?.scrollIntoView({ block: "start" });
+      } else {
+        window.scrollTo(0, positions.current[destination] ?? 0);
+      }
     });
   }
   useEffect(() => {
@@ -395,7 +394,7 @@ function App() {
         <CaseActions
           inline
           key={history.length}
-          id={item.id}
+          incident={item}
           history={history}
           update={decide}
         />
@@ -433,7 +432,7 @@ function App() {
             </div>
           </div>
           <CaseActions
-            id={item.id}
+            incident={item}
             key={item.id + (log[item.id]?.length ?? 0)}
             history={log[item.id] ?? []}
             update={decide}
@@ -786,7 +785,6 @@ function App() {
                 go={(name, value) => go(name, value ?? "")}
                 active={active}
               />
-              {explorer(page)}
               <div className="charts">
                 <Activity
                   key={period}
@@ -795,6 +793,7 @@ function App() {
                 />
                 <Coverage open={(f) => go("Assets", f ?? "")} />
               </div>
+              {explorer(page)}
             </div>
           )}
         </main>

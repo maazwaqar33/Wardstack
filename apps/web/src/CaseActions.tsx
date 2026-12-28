@@ -1,7 +1,10 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import type { Incident } from "./data";
 import {
   Ban,
-  Check,
+  X,
   ChevronDown,
   Circle,
   CircleCheck,
@@ -51,79 +54,99 @@ const reasons = {
 type Closing = keyof typeof reasons;
 
 function Confirmation({
-  id,
+  incident,
   choice,
   confirm,
   cancel,
 }: {
-  id: string;
+  incident: Incident;
   choice: Closing;
   confirm: (reason: string) => void;
   cancel: () => void;
 }) {
-  const form = useRef<HTMLFormElement>(null);
   const [reason, setReason] = useState("");
   const noun = choice === "Resolved" ? "resolution" : "dismissal";
-  useLayoutEffect(() => {
-    form.current?.querySelector("input")?.focus({ preventScroll: true });
-    form.current?.scrollIntoView({ block: "nearest" });
-  }, []);
+  const Icon = icons[choice];
   return (
-    <form
-      className="decision"
-      ref={form}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.preventDefault();
-          cancel();
-        }
-      }}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (reason) confirm(reason);
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) cancel();
       }}
     >
-      <fieldset>
-        <legend>
-          Reason for {noun} · {id}
-        </legend>
-        {reasons[choice].map((item) => (
-          <label key={item}>
-            <input
-              type="radio"
-              name="reason"
-              required
-              checked={reason === item}
-              onChange={() => setReason(item)}
-            />
-            {item}
-          </label>
-        ))}
-      </fieldset>
-      <div className="confirm-buttons">
-        <button type="submit" disabled={!reason} className="primary">
-          <Check size={15} />
-          Confirm {noun}
-        </button>
-        <button type="button" className="link" onClick={cancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
+      <Dialog.Portal>
+        <Dialog.Overlay className="overlay decision-overlay" />
+        <Dialog.Content
+          className="decision-popup"
+          onCloseAutoFocus={(event) => event.preventDefault()}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            (event.currentTarget as HTMLElement)
+              .querySelector<HTMLInputElement>("input")
+              ?.focus({ preventScroll: true });
+          }}
+        >
+          <div className="decision-heading">
+            <span className="decision-icon">
+              <Icon size={20} />
+            </span>
+            <Dialog.Title>{labels[choice]} incident</Dialog.Title>
+            <Dialog.Close className="icon" aria-label="Close confirmation">
+              <X size={18} />
+            </Dialog.Close>
+          </div>
+          <Dialog.Description className="decision-context">
+            <strong>{incident.title}</strong>
+            {incident.id} · {incident.asset}
+          </Dialog.Description>
+          <form
+            className="decision"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (reason) confirm(reason);
+            }}
+          >
+            <fieldset>
+              <legend>Reason for {noun}</legend>
+              {reasons[choice].map((item) => (
+                <label key={item}>
+                  <input
+                    type="radio"
+                    name="reason"
+                    required
+                    checked={reason === item}
+                    onChange={() => setReason(item)}
+                  />
+                  {item}
+                </label>
+              ))}
+            </fieldset>
+            <div className="confirm-buttons">
+              <Dialog.Close type="button" className="cancel-decision">
+                Cancel
+              </Dialog.Close>
+              <button type="submit" disabled={!reason} className="primary">
+                Confirm {noun}
+              </button>
+            </div>
+          </form>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
-
 export function CaseActions({
-  id,
+  incident,
   history,
   update,
   inline = false,
 }: {
-  id: string;
+  incident: Incident;
   history: Decision[];
   update: Update;
   inline?: boolean;
 }) {
+  const { id } = incident;
   const state = history[0]?.state ?? "Open";
   const Icon = icons[state];
   const canUndoReview =
@@ -132,45 +155,14 @@ export function CaseActions({
     if (canUndoReview) update(id, { state: "Open", reason: "Review undone" });
   }
   const trigger = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const menuId = useId();
-  const [expanded, setExpanded] = useState(false);
   const [choice, choose] = useState<Closing | null>(null);
-
-  const startAtEnd = useRef(false);
-  useLayoutEffect(() => {
-    if (!expanded || !menu.current) return;
-    const option = startAtEnd.current ? "button:last-child" : "button";
-    menu.current
-      .querySelector<HTMLButtonElement>(option)
-      ?.focus({ preventScroll: true });
-    menu.current.scrollIntoView({ block: "nearest" });
-  }, [expanded]);
-
-  useEffect(() => {
-    if (!expanded && !choice) return;
-    // Let an adjacent row receive the click before collapsing this row.
-    function outside(event: MouseEvent) {
-      const target = event.target;
-      if (
-        !(target instanceof Element) ||
-        target.closest(".case-decision")?.contains(trigger.current)
-      )
-        return;
-      setExpanded(false);
-      if (target.closest(".decision-trigger")) choose(null);
-    }
-    document.addEventListener("click", outside, true);
-    return () => document.removeEventListener("click", outside, true);
-  }, [expanded, choice]);
-
   function cancel() {
-    setExpanded(false);
     choose(null);
-    trigger.current?.focus({ preventScroll: true });
+    requestAnimationFrame(() =>
+      trigger.current?.focus({ preventScroll: true }),
+    );
   }
   function select(next: CaseState) {
-    setExpanded(false);
     if (next === "Resolved" || next === "Dismissed") {
       choose(next);
       return;
@@ -187,48 +179,13 @@ export function CaseActions({
   }
   const control = (
     <>
-      <div
-        className="case-decision"
-        onBlur={(e) => {
-          if (
-            !e.currentTarget.contains(e.relatedTarget) &&
-            e.relatedTarget?.matches(":focus-visible")
-          )
-            setExpanded(false);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.preventDefault();
-            cancel();
-            return;
-          }
-          const forward = e.key === "ArrowDown" || e.key === "ArrowRight";
-          if (!forward && e.key !== "ArrowUp" && e.key !== "ArrowLeft") return;
-          e.preventDefault();
-          const options = Array.from(
-            menu.current?.querySelectorAll("button") ?? [],
-          );
-          if (!options.length) {
-            startAtEnd.current = !forward;
-            choose(null);
-            setExpanded(true);
-            return;
-          }
-          const current = options.indexOf(
-            document.activeElement as HTMLButtonElement,
-          );
-          options[
-            (current + (forward ? 1 : -1) + options.length) % options.length
-          ].focus();
-        }}
-      >
-        <button
+      <Dropdown.Root modal={false}>
+        <Dropdown.Trigger
           className="decision-trigger"
-          data-state={state}
+          data-status={state}
           data-decision-id={id}
           ref={trigger}
           aria-label={state + ", decision for " + id}
-          aria-expanded={expanded}
           aria-keyshortcuts={canUndoReview ? "Control+z Meta+z" : undefined}
           onKeyDown={(e) => {
             if (
@@ -241,40 +198,43 @@ export function CaseActions({
               undoReview();
             }
           }}
-          aria-controls={expanded ? menuId : undefined}
-          onClick={() => {
-            choose(null);
-            startAtEnd.current = false;
-            setExpanded(!expanded);
-          }}
         >
           <Icon size={15} />
           {state}
           <ChevronDown size={14} />
-        </button>
-        {expanded && (
-          <div
+        </Dropdown.Trigger>
+        <Dropdown.Portal>
+          <Dropdown.Content
             className="decision-options"
-            role="group"
             aria-label={"Decision for " + id}
-            id={menuId}
-            ref={menu}
+            align="end"
+            sideOffset={6}
+            collisionPadding={{
+              top: 10,
+              right: 10,
+              left: 10,
+              bottom: matchMedia("(max-width:710px)").matches ? 76 : 10,
+            }}
+            loop
+            onCloseAutoFocus={(event) => {
+              if (choice) event.preventDefault();
+            }}
           >
             {transitions[state].map((next) => {
               const Action = next === "Open" ? RotateCcw : icons[next];
               return (
-                <button key={next} onClick={() => select(next)}>
+                <Dropdown.Item key={next} onSelect={() => select(next)}>
                   <Action size={16} />
                   {state === "Blocked" ? "Resume review" : labels[next]}
-                </button>
+                </Dropdown.Item>
               );
             })}
-          </div>
-        )}
-      </div>
+          </Dropdown.Content>
+        </Dropdown.Portal>
+      </Dropdown.Root>
       {choice && (
         <Confirmation
-          id={id}
+          incident={incident}
           choice={choice}
           cancel={cancel}
           confirm={(reason) => update(id, { state: choice, reason })}

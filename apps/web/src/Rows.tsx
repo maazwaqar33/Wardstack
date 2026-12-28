@@ -72,7 +72,7 @@ export function IncidentRows({
               <CaseActions
                 key={history.length}
                 inline
-                id={item.id}
+                incident={item}
                 history={history}
                 update={update}
               />
