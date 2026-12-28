@@ -4,7 +4,7 @@ Wardstack groups matching records into cases for one workspace and location. The
 
 ## Try the preview
 
-Work directly in the **Incidents** list on the overview. Active critical rows show the latest signal and a suggested check. Select the asset for its reporting status or the incident title for impact, evidence and activity. Notifications open the same details.
+Work directly in the **Incidents** list on the overview. Active critical rows show the latest signal and a suggested check. Select the asset for its reporting status or the incident title for impact, evidence and activity. You can also make decisions directly in notifications, workspace search and the related incidents on an asset.
 
 The **Decision** control shows the current state. Select it to see the next choices in the same row. The incident details use the same control.
 

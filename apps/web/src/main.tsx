@@ -47,10 +47,15 @@ import "./review.css";
 import Explorer, { type View } from "./Explorer";
 
 const nav = [
-  { name: "Incidents", icon: ShieldAlert },
-  { name: "Event explorer", icon: Pulse },
-  { name: "Assets", icon: Server },
+  { name: "Incidents", hash: "#incidents", icon: ShieldAlert },
+  { name: "Event explorer", hash: "#events", icon: Pulse },
+  { name: "Assets", hash: "#assets", icon: Server },
 ];
+function currentPage() {
+  return (
+    nav.find(({ hash }) => hash === window.location.hash)?.name ?? "Incidents"
+  );
+}
 const steps = [
   [
     "Start with critical incidents",
@@ -85,7 +90,18 @@ function App() {
   const [dark, setDark] = useState(
     () => localStorage.getItem("theme") === "dark",
   );
-  const [page, setPage] = useState("Incidents");
+  const [page, setPage] = useState(currentPage);
+  const overview = page === "Incidents";
+  const positions = useRef<Record<string, number>>({});
+  useEffect(() => {
+    function restore() {
+      if (location.hash === "#content") return;
+      setPanel(null);
+      setPage(currentPage());
+    }
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
   const [saved, save] = useState<View[]>(() => {
     try {
       const filters = JSON.parse(
@@ -161,7 +177,7 @@ function App() {
     requestAnimationFrame(() => {
       if (!inList) {
         document
-          .querySelector<HTMLElement>(".case-review .decision-trigger")
+          .querySelector<HTMLElement>('.modal [data-decision-id="' + id + '"]')
           ?.focus();
         return;
       }
@@ -188,8 +204,8 @@ function App() {
     return () => clearTimeout(t);
   }, [reload]);
   useEffect(() => {
-    document.title = "Wardstack · Security overview";
-  }, []);
+    document.title = "Wardstack · " + (overview ? "Security overview" : page);
+  }, [overview, page]);
   const rowIndex = useRef(-1);
   const returnFocus = useRef(0);
   const [sequence, setSequence] = useState<Incident[]>([]);
@@ -244,6 +260,11 @@ function App() {
     });
   }
   function go(destination: string, selected?: string) {
+    if (destination !== page) {
+      positions.current[page] = window.scrollY;
+      const hash = nav.find((item) => item.name === destination)?.hash;
+      if (hash) window.history.pushState(null, "", hash);
+    }
     setPage(destination);
     if (selected !== undefined) {
       setViews((prev) => ({
@@ -258,12 +279,12 @@ function App() {
           destination === "Incidents" ? "cases" : "records",
         ) ?? heading.current;
       target?.focus({ preventScroll: true });
-      if (destination === "Incidents" && selected === undefined)
-        window.scrollTo(0, 0);
-      else
-        (target?.closest(".records-view") ?? target)?.scrollIntoView({
-          block: "start",
-        });
+      window.scrollTo(
+        0,
+        selected === undefined && destination !== page
+          ? (positions.current[destination] ?? 0)
+          : 0,
+      );
     });
   }
   useEffect(() => {
@@ -358,6 +379,29 @@ function App() {
           settings: "Preview settings",
           search: "Search workspace",
         }[panel ?? "menu"];
+  function linkedCase(item: Incident) {
+    const history = log[item.id] ?? [];
+    return (
+      <div className="linked-case" key={item.id}>
+        <button className="result" onClick={() => show(item)}>
+          <span>
+            {item.title}
+            <small>
+              {item.asset} · {item.age} ago
+            </small>
+          </span>
+          <ChevronRight />
+        </button>
+        <CaseActions
+          inline
+          key={history.length}
+          id={item.id}
+          history={history}
+          update={decide}
+        />
+      </div>
+    );
+  }
   function details(item: Incident | Asset) {
     if ("title" in item) {
       return (
@@ -411,12 +455,7 @@ function App() {
         )}
         <h3>Related incidents</h3>
         {related.length ? (
-          related.map((item) => (
-            <button className="result" key={item.id} onClick={() => show(item)}>
-              {item.title}
-              <ChevronRight />
-            </button>
-          ))
+          related.map(linkedCase)
         ) : (
           <p>No linked incidents in this sample.</p>
         )}
@@ -445,17 +484,17 @@ function App() {
                 }}
               />
             </label>
-            {results.map((r) => (
-              <button
-                className="result"
-                key={"id" in r ? r.id : r.name}
-                onClick={() => show(r)}
-              >
-                {"id" in r ? <ShieldAlert /> : <Server />}
-                {"title" in r ? r.title : r.name}
-                <ChevronRight />
-              </button>
-            ))}
+            {results.map((r) =>
+              "id" in r ? (
+                linkedCase(r)
+              ) : (
+                <button className="result" key={r.name} onClick={() => show(r)}>
+                  <Server />
+                  {r.name}
+                  <ChevronRight />
+                </button>
+              ),
+            )}
             {!results.length && (
               <p role="status">No matching incidents or assets.</p>
             )}
@@ -522,18 +561,7 @@ function App() {
         return (
           <>
             <p>{seen ? "All caught up" : "3 unread"} · Sample data</p>
-            {incidents.slice(0, 2).map((i) => (
-              <button className="result" key={i.id} onClick={() => show(i)}>
-                <ShieldAlert />
-                <span>
-                  {i.title}
-                  <small>
-                    {i.asset} · {i.age} ago
-                  </small>
-                </span>
-                <ChevronRight />
-              </button>
-            ))}
+            {incidents.slice(0, 2).map(linkedCase)}
             <button className="result" onClick={() => show("health")}>
               <Bell />
               Email delivery delayed
@@ -584,6 +612,7 @@ function App() {
   function explorer(list: string) {
     return (
       <Explorer
+        key={list}
         page={list}
         decide={decide}
         saved={saved}
@@ -631,7 +660,7 @@ function App() {
               Wardstack
             </span>
             <ChevronRight size={15} />
-            <b>Overview</b>
+            <b>{overview ? "Overview" : page}</b>
           </div>
           <button
             className="search"
@@ -675,7 +704,13 @@ function App() {
           <div className="titlebar">
             <div>
               <h1 ref={heading} tabIndex={-1}>
-                {compact ? "Overview" : "Security overview"}
+                {overview
+                  ? compact
+                    ? "Overview"
+                    : "Security overview"
+                  : page === "Event explorer" && compact
+                    ? "Events"
+                    : page}
               </h1>
               <div className="sub">
                 <span>Sample data</span>
@@ -695,7 +730,7 @@ function App() {
                       "Event explorer": {
                         q: prev["Event explorer"]?.q ?? "",
                         filter: "",
-                        status: "All",
+                        status: prev["Event explorer"]?.status ?? "Latest",
                         index: 0,
                       },
                     }));
@@ -751,18 +786,7 @@ function App() {
                 go={(name, value) => go(name, value ?? "")}
                 active={active}
               />
-              {explorer("Incidents")}
-              {page !== "Incidents" && (
-                <div className="records-view">
-                  <div className="records-heading">
-                    <h2>{page}</h2>
-                    <button className="link" onClick={() => go("Incidents")}>
-                      Back to incidents
-                    </button>
-                  </div>
-                  {explorer(page)}
-                </div>
-              )}
+              {explorer(page)}
               <div className="charts">
                 <Activity
                   key={period}
@@ -831,13 +855,7 @@ function App() {
               : undefined
           }
           close={close}
-          variant={
-            panel === "menu"
-              ? "drawer"
-              : typeof panel === "object"
-                ? "detail"
-                : ""
-          }
+          variant={panel === "menu" ? "drawer" : "detail"}
         >
           {content()}
         </Modal>

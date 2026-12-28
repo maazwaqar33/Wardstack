@@ -24,6 +24,8 @@ import { useState } from "react";
 import { activeCase, statusOf, type Update, type CaseLog } from "./CaseActions";
 export type View = { filter: string; status: string; q: string; index: number };
 const primaryViews = ["Active", "In review", "Blocked", "Closed"];
+const assetViews = ["All", ...coverage];
+const eventViews = ["Latest", "Most flagged", "Most events"];
 const statuses = [...primaryViews, "Open", "Resolved", "Dismissed", "All"];
 export default function Explorer({
   log,
@@ -72,13 +74,42 @@ export default function Explorer({
           ? activeCase(log, i.id)
           : statusOf(log, i.id) === state),
     );
+  const matchingAssets = assets.filter((a) => a.name.includes(query));
+  const byCoverage = (value: string) =>
+    matchingAssets.filter((a) => value === "All" || a.state === value);
+  const intervals = [...data].reverse().filter((b) => b.time.includes(query));
+  if (status === "Most flagged")
+    intervals.sort((a, b) => b.flagged - a.flagged);
+  if (status === "Most events") intervals.sort((a, b) => b.events - a.events);
   const list = cases
     ? byStatus(status)
     : hosts
-      ? assets.filter(
-          (a) => (!filter || a.state === filter) && a.name.includes(query),
-        )
-      : [...data].reverse().filter((b) => b.time.includes(query));
+      ? byCoverage(filter || "All")
+      : intervals;
+  const tabs = cases ? primaryViews : hosts ? assetViews : eventViews;
+  const tabLabel = cases
+    ? "Case status"
+    : hosts
+      ? "Coverage"
+      : "Sort intervals";
+  const selected = cases
+    ? status
+    : hosts
+      ? filter || "All"
+      : eventViews.includes(status)
+        ? status
+        : "Latest";
+  const count = (value: string) =>
+    cases
+      ? byStatus(value).length
+      : hosts
+        ? byCoverage(value).length
+        : undefined;
+  const choose = (value: string) =>
+    update(
+      hosts ? { filter: value === "All" ? "" : value } : { status: value },
+    );
+  const hasFilters = Boolean(q || (cases && filter) || specific);
   const pageSize = cases ? 6 : 10;
   const current = Math.min(
     index,
@@ -102,63 +133,56 @@ export default function Explorer({
       id={cases ? "cases" : "records"}
       tabIndex={-1}
     >
-      {cases && (
-        <div className="queue-head">
-          <h2>Incidents</h2>
-          <div className="case-filters" role="group" aria-label="Case status">
-            {primaryViews.map((state) => (
-              <button
-                key={state}
-                aria-pressed={status === state}
-                onClick={() => update({ status: state })}
-              >
-                {state}
-                {byStatus(state).length > 0 && (
-                  <span>{byStatus(state).length}</span>
-                )}
-              </button>
-            ))}
-          </div>
-          <select
-            aria-label="Case status"
-            className="status-select"
-            value={status}
-            onChange={(e) => update({ status: e.target.value })}
-          >
-            {statuses.map((state) => (
-              <option key={state} value={state}>
-                {state} ({byStatus(state).length})
-              </option>
-            ))}
-          </select>
-          <button
-            className={
-              "filter-tools" + (q || filter || specific || more ? " on" : "")
-            }
-            aria-expanded={more}
-            onClick={() => setMore(!more)}
-          >
-            <SlidersHorizontal size={16} />
-            {!more && specific && (
-              <span className="exact-status">{status}</span>
-            )}
-            <span className={!more && specific ? "mobile-filter" : undefined}>
-              {!more && filter ? filter : "Filters"}
-            </span>
-            {q ? " •" : ""}
-          </button>
-          {!more && (filter || q || specific) && (
+      <div className="queue-head">
+        <h2>{cases ? page : hosts ? "Inventory" : "Intervals"}</h2>
+        <div className="case-filters" role="group" aria-label={tabLabel}>
+          {tabs.map((state) => (
             <button
-              className="remove-filter icon"
-              aria-label="Clear filters"
-              onClick={reset}
+              key={state}
+              aria-pressed={selected === state}
+              onClick={() => choose(state)}
             >
-              <X size={16} />
+              {state}
+              {!!count(state) && <span>{count(state)}</span>}
             </button>
-          )}
+          ))}
         </div>
-      )}
-      <div className={"toolbar" + (!cases || more ? "" : " compact-tools")}>
+        <select
+          aria-label={tabLabel}
+          className="status-select"
+          value={selected}
+          onChange={(e) => choose(e.target.value)}
+        >
+          {(cases ? statuses : tabs).map((state) => (
+            <option key={state} value={state}>
+              {state}
+              {count(state) !== undefined ? " (" + count(state) + ")" : ""}
+            </option>
+          ))}
+        </select>
+        <button
+          className={"filter-tools" + (hasFilters || more ? " on" : "")}
+          aria-expanded={more}
+          onClick={() => setMore(!more)}
+        >
+          <SlidersHorizontal size={16} />
+          {!more && specific && <span className="exact-status">{status}</span>}
+          <span className={!more && specific ? "mobile-filter" : undefined}>
+            {!more && cases && filter ? filter : "Filters"}
+          </span>
+          {q ? " •" : ""}
+        </button>
+        {!more && hasFilters && (
+          <button
+            className="remove-filter icon"
+            aria-label="Clear filters"
+            onClick={reset}
+          >
+            <X size={16} />
+          </button>
+        )}
+      </div>
+      <div className={"toolbar" + (more ? "" : " compact-tools")}>
         <label className="field">
           <Search size={17} />
           <input
@@ -198,21 +222,19 @@ export default function Explorer({
             ))}
           </select>
         )}
-        {cases || hosts ? (
+        {cases && (
           <select
-            aria-label={cases ? "Severity" : "Coverage"}
+            aria-label="Severity"
             value={filter}
             onChange={(e) => {
               update({ filter: e.target.value });
             }}
           >
-            <option value="">{cases ? "All severities" : "All states"}</option>
-            {(cases ? severity : coverage).map((s) => (
+            <option value="">All severities</option>
+            {severity.map((s) => (
               <option key={s}>{s}</option>
             ))}
           </select>
-        ) : (
-          <span>Bucket start · UTC</span>
         )}
         {cases && (
           <button
@@ -224,7 +246,7 @@ export default function Explorer({
             {currentSaved ? "Saved" : "Save filter"}
           </button>
         )}
-        {(filter || q || specific) && (
+        {hasFilters && (
           <button className="link clear-filter" onClick={reset}>
             Clear filters
           </button>
@@ -312,12 +334,13 @@ export default function Explorer({
           </tbody>
         </table>
       ) : (
-        <table>
+        <table className="intervals">
           <thead>
             <tr>
-              <th>Interval</th>
+              <th>Start · UTC</th>
               <th>All events</th>
               <th>Flagged</th>
+              <th>Share</th>
             </tr>
           </thead>
           <tbody>
@@ -326,6 +349,16 @@ export default function Explorer({
                 <td>{b.time}</td>
                 <td>{format(b.events)}</td>
                 <td>{format(b.flagged)}</td>
+                <td>
+                  <div className="flag-share">
+                    <span className="share-track">
+                      <i
+                        style={{ width: (100 * b.flagged) / b.events + "%" }}
+                      />
+                    </span>
+                    {Math.round((100 * b.flagged) / b.events)}%
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>

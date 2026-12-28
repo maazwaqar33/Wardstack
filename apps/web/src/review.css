@@ -335,7 +335,6 @@ select:focus-visible {
   outline: none;
 }
 .queue-head,
-.records-heading,
 .drawer-actions,
 .confirm-buttons {
   display: flex;
@@ -376,7 +375,7 @@ select:focus-visible {
 .compact-tools {
   display: none;
 }
-.queue .toolbar {
+.explorer .toolbar {
   border-top: 1px solid var(--border);
 }
 .case-list ul {
@@ -592,12 +591,80 @@ select:focus-visible {
   opacity: 0.62;
   cursor: not-allowed;
 }
-.records-heading {
-  justify-content: space-between;
-  margin-bottom: 12px;
+.linked-case {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "incident decision";
+  align-items: center;
+  gap: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  padding: 10px 0;
 }
-.records-view {
-  min-width: 0;
+.linked-case .result {
+  border: 0;
+  padding: 4px 0;
+  font-weight: 570;
+  color: var(--text);
+  line-height: 1.4;
+}
+.linked-case .result small {
+  font-weight: 450;
+}
+.linked-case .result:hover {
+  color: var(--link);
+}
+.linked-case .decision-options {
+  grid-column: 1/-1;
+}
+.linked-case .decision fieldset {
+  display: grid;
+  width: 100%;
+}
+.intervals :is(td, th):not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.flag-share {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: end;
+}
+.share-track {
+  display: block;
+  width: clamp(72px, 12vw, 180px);
+  height: 6px;
+  background: var(--soft);
+  border-radius: 6px;
+}
+.share-track i {
+  display: block;
+  height: 100%;
+  background: var(--violet);
+  border-radius: 6px;
+}
+@media (max-width: 620px) {
+  .share-track {
+    display: none;
+  }
+  .intervals :is(td, th) {
+    white-space: nowrap;
+    padding-inline: 5px;
+  }
+  .intervals :is(td, th):first-child {
+    padding-left: 10px;
+  }
+  .intervals :is(td, th):last-child {
+    padding-right: 10px;
+  }
+}
+@media (max-width: 365px) {
+  .linked-case {
+    gap: 6px;
+  }
+  .linked-case .result svg {
+    display: none;
+  }
 }
 .metrics {
   padding: 14px 0;

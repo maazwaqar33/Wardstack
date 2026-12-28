@@ -2,9 +2,21 @@
 
 From the repository root, change to `apps/web`. Use Node 24 and npm 11. Install the locked dependencies with `npm ci --ignore-scripts` and start `npm run dev`. The default port is 5173. To choose a different development port, set the shell variable `WARDSTACK_PREVIEW_PORT` before starting. No configuration file or credentials are required.
 
-The overview opens with the [incident list](incidents.md#try-the-preview). Select **Critical incidents** to narrow the list in place. **Assets** and **Event explorer** open a table below the queue. **Back to incidents** returns to the same filters and list position. Select the counts above the list to start a fresh view of that data.
+The [incident list](incidents.md#try-the-preview), **Assets** and **Event explorer** each open directly below the workspace totals. Use the sidebar or the bottom shortcuts on a phone to switch views. Your filters and list position stay with each view during the session. The totals above the list start a fresh view of the selected data.
 
-On a phone, use the bottom shortcuts to jump to incidents, events or assets. The menu also provides settings and the guided tour.
+| View | Try it with sample data |
+| --- | --- |
+| [Incidents](http://127.0.0.1:5173/#incidents) | Select **Critical incidents**. Choose **Open** on a row to review or dismiss it. |
+| [Assets](http://127.0.0.1:5173/#assets) | Select **Unknown** and open **db-replica-02**. Start a review directly beside the linked incident. |
+| [Event explorer](http://127.0.0.1:5173/#events) | Choose **Most flagged** to see the intervals with the most flagged events. **Share** is the percentage of events flagged within that interval. |
+
+Search, notifications, system health, settings and the tour open in a side panel. Close the panel to return to your work. Decisions in search, notifications and related incidents update the same sample case. Reloading resets the decisions.
+
+## Interface conventions
+
+Use the same workspace navigation, summary totals, list header, typography and focus styles for new views. Put the selected list first and the most useful filters in its header. Keep secondary controls under **Filters**. Provide one decision control per incident and show only the next valid choices. Keep confirmation and reasons beside the affected item. Use the shared details panel for evidence and history. Preserve keyboard access, mobile controls and the originating list when opening and closing details.
+
+## Keyboard navigation
 
 | Keyboard shortcut | Action |
 | --- | --- |

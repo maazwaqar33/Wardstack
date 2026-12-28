@@ -225,6 +225,7 @@ export function CaseActions({
         <button
           className="decision-trigger"
           data-state={state}
+          data-decision-id={id}
           ref={trigger}
           aria-label={state + ", decision for " + id}
           aria-expanded={expanded}
