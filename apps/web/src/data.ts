@@ -27,9 +27,9 @@ const rows: [
     "Critical",
     "2 min",
     "Identity",
-    "A service account received administrator privileges outside the change window.",
+    "A service account gained admin access outside the change window.",
     "The account can change access and settings on the production API.",
-    "Compare its role history with approved changes.",
+    "Check the approved changes.",
   ],
   [
     "Unusual outbound traffic",
@@ -37,9 +37,9 @@ const rows: [
     "Critical",
     "8 min",
     "Network",
-    "Outbound traffic rose to four times its usual volume for this hour.",
+    "Outbound traffic reached 4× its usual volume.",
     "The spike could slow other transfers or indicate data leaving the network.",
-    "Review the scheduled transfers.",
+    "Check scheduled transfers.",
   ],
   [
     "Repeated sign-in failures",

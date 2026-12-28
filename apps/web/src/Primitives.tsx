@@ -66,7 +66,16 @@ export function Modal({
           aria-describedby={undefined}
           onCloseAutoFocus={(e) => e.preventDefault()}
           onOpenAutoFocus={(e) => {
-            if (variant === "detail") {
+            const search =
+              e.currentTarget instanceof HTMLElement
+                ? e.currentTarget.querySelector<HTMLInputElement>(
+                    ".field input",
+                  )
+                : null;
+            if (search) {
+              e.preventDefault();
+              search.focus({ preventScroll: true });
+            } else if (variant === "detail") {
               e.preventDefault();
               heading.current?.focus({ preventScroll: true });
             }

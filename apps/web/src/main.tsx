@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import {
@@ -12,7 +12,8 @@ import {
   CircleHelp,
   Command,
   Database,
-  LayoutDashboard,
+  Undo2,
+  X,
   Menu,
   Moon,
   Radar,
@@ -26,8 +27,13 @@ import {
   Activity as Pulse,
 } from "lucide-react";
 import { Activity, Coverage, Metrics } from "./Charts";
-import { Badge, IncidentRows } from "./Rows";
-import { CaseActions, activeCase, type CaseLog } from "./CaseActions";
+import { Badge } from "./Rows";
+import {
+  CaseActions,
+  activeCase,
+  type CaseLog,
+  type Decision,
+} from "./CaseActions";
 import { Modal, Tip, Skeleton } from "./Primitives";
 import {
   assets,
@@ -40,11 +46,9 @@ import {
 import "./style.css";
 import "./responsive.css";
 import "./review.css";
-import type { View } from "./Explorer";
+import Explorer, { type View } from "./Explorer";
 
-const Explorer = lazy(() => import("./Explorer"));
 const nav = [
-  { name: "Overview", icon: LayoutDashboard },
   { name: "Incidents", icon: ShieldAlert },
   { name: "Event explorer", icon: Pulse },
   { name: "Assets", icon: Server },
@@ -52,7 +56,7 @@ const nav = [
 const steps = [
   [
     "Start with critical incidents",
-    "Open a critical case and inspect the signal. Start an investigation to take ownership. You can find closed cases with the status filter.",
+    "Use Assign to me to start work directly in the list. Choose an assignee with the arrow, or select the title for evidence and history.",
     "Incidents",
     "Critical",
   ],
@@ -83,7 +87,7 @@ function App() {
   const [dark, setDark] = useState(
     () => localStorage.getItem("theme") === "dark",
   );
-  const [page, setPage] = useState("Overview");
+  const [page, setPage] = useState("Incidents");
   const [saved, save] = useState<View[]>(() => {
     try {
       const filters = JSON.parse(
@@ -151,7 +155,53 @@ function App() {
   const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
   const data = series(period);
-  const home = page === "Overview";
+  const [recent, setRecent] = useState<{
+    id: string;
+    decision: Decision;
+    previous?: Decision;
+  } | null>(null);
+  function decide(id: string, decision: Decision) {
+    const previous = log[id]?.[0];
+    const inList = !panel;
+    const row = document.querySelector<HTMLElement>(
+      'li[data-case-id="' + id + '"]',
+    );
+    const before = Array.from(
+      document.querySelectorAll(".case-list li"),
+    ).findIndex((el) => el === row);
+    setLog((prev) => ({ ...prev, [id]: [decision, ...(prev[id] ?? [])] }));
+    setRecent({ id, decision, previous });
+    announce(id + " · " + decision.state + " · " + decision.reason);
+    requestAnimationFrame(() => {
+      if (!inList) {
+        document
+          .querySelector<HTMLElement>(".case-review .state-label")
+          ?.focus();
+        return;
+      }
+      const buttons = document.querySelectorAll<HTMLElement>(".case-open");
+      const next = row?.isConnected
+        ? (row.querySelector<HTMLElement>(".choose-owner select,.take-case") ??
+          row.querySelector<HTMLElement>(".case-open"))
+        : buttons[Math.min(before, buttons.length - 1)];
+      (next ?? document.getElementById("cases"))?.focus({
+        preventScroll: true,
+      });
+    });
+  }
+  function undoAssignment() {
+    if (!recent) return;
+    const { id, previous } = recent;
+    const entry: Decision = {
+      state: previous?.state ?? "Open",
+      owner: previous?.owner,
+      reason: previous?.owner
+        ? "Restored assignment to " + previous.owner
+        : "Assignment undone",
+    };
+    decide(id, entry);
+    setRecent(null);
+  }
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     localStorage.setItem("theme", dark ? "dark" : "light");
@@ -163,11 +213,14 @@ function App() {
     return () => clearTimeout(t);
   }, [reload]);
   useEffect(() => {
-    document.title = "Wardstack · " + (home ? "Security overview" : page);
-  }, [page, home]);
+    document.title = "Wardstack · Security overview";
+  }, []);
   const rowIndex = useRef(-1);
+  const returnFocus = useRef(0);
   const [sequence, setSequence] = useState<Incident[]>([]);
   function show(next: Panel, visible: Incident[] = []) {
+    // A new panel can open before the previous one has returned focus.
+    cancelAnimationFrame(returnFocus.current);
     if (!panel) {
       setSequence(visible);
       trigger.current = document.activeElement as HTMLElement;
@@ -199,7 +252,7 @@ function App() {
   }
   function close() {
     setPanel(null);
-    requestAnimationFrame(() => {
+    returnFocus.current = requestAnimationFrame(() => {
       const rows = document.querySelectorAll<HTMLButtonElement>(".case-open");
       const fallback =
         rows[Math.min(rowIndex.current, rows.length - 1)] ??
@@ -215,6 +268,7 @@ function App() {
   }
   function go(destination: string, selected?: string) {
     setPage(destination);
+    setRecent(null);
     if (selected !== undefined) {
       setViews((prev) => ({
         ...prev,
@@ -223,8 +277,17 @@ function App() {
     }
     setPanel(null);
     requestAnimationFrame(() => {
-      window.scrollTo(0, 0);
-      heading.current?.focus({ preventScroll: true });
+      const target =
+        document.getElementById(
+          destination === "Incidents" ? "cases" : "records",
+        ) ?? heading.current;
+      target?.focus({ preventScroll: true });
+      if (destination === "Incidents" && selected === undefined)
+        window.scrollTo(0, 0);
+      else
+        (target?.closest(".records-view") ?? target)?.scrollIntoView({
+          block: "start",
+        });
     });
   }
   useEffect(() => {
@@ -233,18 +296,22 @@ function App() {
         e.preventDefault();
         if (!panel && !empty && !disconnected) show("search");
       } else if (!panel && (e.ctrlKey || e.metaKey) && e.key === "/") {
-        const field =
-          document.querySelector<HTMLInputElement>(".toolbar input");
-        if (field) {
-          e.preventDefault();
-          field.focus();
-          field.select();
-        }
+        e.preventDefault();
+        const root = document.getElementById(
+          page === "Incidents" ? "cases" : "records",
+        );
+        const field = root?.querySelector<HTMLInputElement>(".toolbar input");
+        if (field && !field.offsetWidth)
+          root?.querySelector<HTMLButtonElement>(".filter-tools")?.click();
+        requestAnimationFrame(() => {
+          field?.focus();
+          field?.select();
+        });
       }
     }
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
-  }, [panel, empty, disconnected]);
+  }, [panel, empty, disconnected, page]);
   const results = [...incidents, ...assets]
     .filter((v) =>
       ("title" in v ? [v.id, v.title, v.asset].join(" ") : v.name)
@@ -347,15 +414,11 @@ function App() {
             </div>
           </div>
           <CaseActions
-            key={item.id}
+            id={item.id}
+            key={item.id + (log[item.id]?.length ?? 0)}
             history={log[item.id] ?? []}
             reviewed={done}
-            update={(entry) =>
-              setLog((prev) => ({
-                ...prev,
-                [item.id]: [entry, ...(prev[item.id] ?? [])],
-              }))
-            }
+            update={decide}
             toggle={() => toggle(item.id)}
           />
         </>
@@ -545,43 +608,75 @@ function App() {
         );
     }
   }
-  const priority = (
-    <section className="panel queue">
-      <div className="panel-title">
-        <h2>Priority incidents</h2>
-        <span className="count">{active.length}</span>
-        <button className="link end" onClick={() => go("Incidents", "")}>
-          View all
-          <ArrowRight size={16} />
+  const feedback = recent && (
+    <div className="case-feedback">
+      <span>
+        <strong>{recent.id}</strong> ·{" "}
+        {recent.decision.state === "Resolved" ||
+        recent.decision.state === "Dismissed"
+          ? recent.decision.state
+          : recent.decision.reason}
+      </span>
+      {recent.decision.state === "Resolved" ||
+      recent.decision.state === "Dismissed" ? (
+        <button
+          onClick={() => {
+            decide(recent.id, {
+              state: "Open",
+              reason: "Reopened for review",
+            });
+            setRecent(null);
+          }}
+        >
+          <Undo2 size={15} />
+          Reopen
         </button>
-      </div>
-      {active.length ? (
-        <IncidentRows
-          log={log}
-          items={active.slice(0, 5)}
-          reviewed={reviewed}
-          open={show}
-          toggle={toggle}
-        />
       ) : (
-        <div className="empty">
-          <h2>No active cases</h2>
-          <button
-            className="link"
-            onClick={() => {
-              setViews((prev) => ({
-                ...prev,
-                Incidents: { filter: "", status: "All", q: "", index: 0 },
-              }));
-              go("Incidents");
-            }}
-          >
-            Browse case history
+        (recent.decision.state === "Investigating" ||
+          recent.previous?.state === "Investigating") && (
+          <button onClick={undoAssignment}>
+            <Undo2 size={15} />
+            Undo
           </button>
-        </div>
+        )
       )}
-    </section>
+      <button aria-label="Close update" onClick={() => setRecent(null)}>
+        <X size={16} />
+      </button>
+    </div>
   );
+  function explorer(list: string) {
+    return (
+      <Explorer
+        page={list}
+        feedback={feedback}
+        decide={decide}
+        saved={saved}
+        save={save}
+        view={
+          views[list] ?? {
+            filter: "",
+            q: "",
+            index: 0,
+            status: "Active",
+          }
+        }
+        change={(view) => setViews((prev) => ({ ...prev, [list]: view }))}
+        toggle={toggle}
+        reviewPage={reviewPage}
+        batchCount={batch.length}
+        undoBatch={() => {
+          setReviewed(reviewed.filter((id) => !batch.includes(id)));
+          setBatch([]);
+          announce("Page review undone");
+        }}
+        data={data}
+        log={log}
+        reviewed={reviewed}
+        select={show}
+      />
+    );
+  }
   return (
     <Tooltip.Provider delayDuration={250}>
       <a className="skip" href="#content">
@@ -610,7 +705,7 @@ function App() {
               Wardstack
             </span>
             <ChevronRight size={15} />
-            <b>{page}</b>
+            <b>Overview</b>
           </div>
           <button
             className="search"
@@ -654,7 +749,7 @@ function App() {
           <div className="titlebar">
             <div>
               <h1 ref={heading} tabIndex={-1}>
-                {home ? "Security overview" : page}
+                {compact ? "Overview" : "Security overview"}
               </h1>
               <div className="sub">
                 <span>Sample data</span>
@@ -663,34 +758,32 @@ function App() {
               </div>
             </div>
             <div className="controls">
-              {(home || page === "Event explorer") && (
-                <label className="time">
-                  <CalendarDays size={16} />
-                  <select
-                    value={period}
-                    onChange={(e) => {
-                      setPeriod(+e.target.value);
-                      setViews((prev) => ({
-                        ...prev,
-                        "Event explorer": {
-                          q: prev["Event explorer"]?.q ?? "",
-                          filter: "",
-                          status: "All",
-                          index: 0,
-                        },
-                      }));
-                    }}
-                    aria-label="Event time range"
-                  >
-                    {modes.map((m, i) => (
-                      <option key={m} value={i}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={14} />
-                </label>
-              )}
+              <label className="time">
+                <CalendarDays size={16} />
+                <select
+                  value={period}
+                  onChange={(e) => {
+                    setPeriod(+e.target.value);
+                    setViews((prev) => ({
+                      ...prev,
+                      "Event explorer": {
+                        q: prev["Event explorer"]?.q ?? "",
+                        filter: "",
+                        status: "All",
+                        index: 0,
+                      },
+                    }));
+                  }}
+                  aria-label="Event time range"
+                >
+                  {modes.map((m, i) => (
+                    <option key={m} value={i}>
+                      {compact ? ["24h", "7d", "30d"][i] : m}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={14} />
+              </label>
               <Tip label="Reload sample data">
                 <button
                   className="icon refresh"
@@ -726,53 +819,32 @@ function App() {
               </button>
             </section>
           ) : (
-            <div className="screen" key={page}>
-              {home ? (
-                <>
-                  <Metrics
-                    data={data}
-                    go={(name, value) => go(name, value ?? "")}
-                    active={active}
-                  />
-                  {compact && priority}
-                  <div className="charts">
-                    <Activity data={data} go={() => go("Event explorer")} />
-                    <Coverage open={(f) => go("Assets", f ?? "")} />
+            <div className="screen">
+              <Metrics
+                data={data}
+                go={(name, value) => go(name, value ?? "")}
+                active={active}
+              />
+              {explorer("Incidents")}
+              {page !== "Incidents" && (
+                <div className="records-view">
+                  <div className="records-heading">
+                    <h2>{page}</h2>
+                    <button className="link" onClick={() => go("Incidents")}>
+                      Back to incidents
+                    </button>
                   </div>
-                  {!compact && priority}
-                </>
-              ) : (
-                <Suspense fallback={<Skeleton />}>
-                  <Explorer
-                    page={page}
-                    saved={saved}
-                    save={save}
-                    view={
-                      views[page] ?? {
-                        filter: "",
-                        q: "",
-                        index: 0,
-                        status: active.length ? "Active" : "All",
-                      }
-                    }
-                    change={(view) =>
-                      setViews((prev) => ({ ...prev, [page]: view }))
-                    }
-                    toggle={toggle}
-                    reviewPage={reviewPage}
-                    batchCount={batch.length}
-                    undoBatch={() => {
-                      setReviewed(reviewed.filter((id) => !batch.includes(id)));
-                      setBatch([]);
-                      announce("Page review undone");
-                    }}
-                    data={data}
-                    log={log}
-                    reviewed={reviewed}
-                    select={show}
-                  />
-                </Suspense>
+                  {explorer(page)}
+                </div>
               )}
+              <div className="charts">
+                <Activity
+                  key={period}
+                  data={data}
+                  go={() => go("Event explorer")}
+                />
+                <Coverage open={(f) => go("Assets", f ?? "")} />
+              </div>
             </div>
           )}
         </main>

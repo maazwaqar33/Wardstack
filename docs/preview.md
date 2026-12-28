@@ -2,7 +2,9 @@
 
 From the repository root, change to `apps/web`. Use Node 24 and npm 11. Install the locked dependencies with `npm ci --ignore-scripts` and start `npm run dev`. The default port is 5173. To choose a different development port, set the shell variable `WARDSTACK_PREVIEW_PORT` before starting. No configuration file or credentials are required.
 
-On a phone, use the bottom navigation to switch between the overview, incidents, events and assets. The menu also provides settings and the guided tour. Returning through navigation keeps the filters and page for each list. Opening a dashboard metric starts a new filtered view.
+The overview opens with the [incident list](incidents.md#try-the-preview). Select **Critical incidents** to narrow the list in place. **Assets** and **Event explorer** open a table below the queue. **Back to incidents** returns to the same filters and list position. Select the counts above the list to start a fresh view of that data.
+
+On a phone, use the bottom shortcuts to jump to incidents, events or assets. The menu also provides settings and the guided tour.
 
 | Keyboard shortcut | Action |
 | --- | --- |

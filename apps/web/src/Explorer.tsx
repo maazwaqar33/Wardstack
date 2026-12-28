@@ -8,6 +8,7 @@ import {
   CheckCheck,
   Undo2,
   X,
+  SlidersHorizontal,
 } from "lucide-react";
 import {
   coverage,
@@ -21,10 +22,18 @@ import {
 } from "./data";
 import { Tip } from "./Primitives";
 import { Badge, IncidentRows } from "./Rows";
-import { activeCase, statusOf, type CaseLog } from "./CaseActions";
+import { useState, type ReactNode } from "react";
+import {
+  activeCase,
+  statusOf,
+  self,
+  type Update,
+  type CaseLog,
+} from "./CaseActions";
 export type View = { filter: string; status: string; q: string; index: number };
 const statuses = [
   "Active",
+  "Mine",
   "Open",
   "Investigating",
   "Resolved",
@@ -33,6 +42,8 @@ const statuses = [
 ];
 export default function Explorer({
   log,
+  decide,
+  feedback,
   page,
   view,
   change,
@@ -48,6 +59,8 @@ export default function Explorer({
 }: {
   page: string;
   log: CaseLog;
+  decide: Update;
+  feedback: ReactNode;
   view: View;
   change: (view: View) => void;
   saved: View[];
@@ -62,6 +75,7 @@ export default function Explorer({
 }) {
   const cases = page === "Incidents",
     hosts = page === "Assets";
+  const [more, setMore] = useState(false);
   const { filter, status, q, index } = view;
   const query = q.trim().toLowerCase();
   function update(values: Partial<View>) {
@@ -70,7 +84,7 @@ export default function Explorer({
   const matches = incidents.filter(
     (i) =>
       (!filter || i.level === filter) &&
-      [i.title, i.id, i.asset, i.source]
+      [i.title, i.id, i.asset, i.source, log[i.id]?.[0]?.owner]
         .join(" ")
         .toLowerCase()
         .includes(query),
@@ -79,6 +93,9 @@ export default function Explorer({
     matches.filter(
       (i) =>
         state === "All" ||
+        (state === "Mine" &&
+          activeCase(log, i.id) &&
+          log[i.id]?.[0]?.owner === self) ||
         (state === "Active"
           ? activeCase(log, i.id)
           : statusOf(log, i.id) === state),
@@ -90,9 +107,13 @@ export default function Explorer({
           (a) => (!filter || a.state === filter) && a.name.includes(query),
         )
       : [...data].reverse().filter((b) => b.time.includes(query));
-  const current = Math.min(index, Math.max(0, Math.ceil(list.length / 10) - 1));
-  const start = current * 10;
-  const items = list.slice(start, start + 10);
+  const pageSize = cases ? 6 : 10;
+  const current = Math.min(
+    index,
+    Math.max(0, Math.ceil(list.length / pageSize) - 1),
+  );
+  const start = current * pageSize;
+  const items = list.slice(start, start + pageSize);
   const unreviewed = cases
     ? (items as Incident[])
         .map((i) => i.id)
@@ -108,29 +129,67 @@ export default function Explorer({
   }
   const currentSaved = saved.some((v) => label(v) === label(view));
   return (
-    <section className="panel explorer" aria-label={page + " results"}>
+    <section
+      className={"panel explorer" + (cases ? " queue" : "")}
+      aria-label={page + " results"}
+      id={cases ? "cases" : "records"}
+      tabIndex={-1}
+    >
       {cases && (
-        <div className="case-filters" role="group" aria-label="Case status">
-          {statuses.map((state) => (
+        <div className="queue-head">
+          <h2>Incidents</h2>
+          <div className="case-filters" role="group" aria-label="Case status">
+            {statuses.map((state) => (
+              <button
+                key={state}
+                aria-pressed={status === state}
+                onClick={() => update({ status: state })}
+              >
+                {state}
+                <span>{byStatus(state).length}</span>
+              </button>
+            ))}
+          </div>
+          <select
+            aria-label="Case status"
+            className="status-select"
+            value={status}
+            onChange={(e) => update({ status: e.target.value })}
+          >
+            {statuses.map((state) => (
+              <option key={state} value={state}>
+                {state} ({byStatus(state).length})
+              </option>
+            ))}
+          </select>
+          <button
+            className={"filter-tools" + (q || filter || more ? " on" : "")}
+            aria-expanded={more}
+            onClick={() => setMore(!more)}
+          >
+            <SlidersHorizontal size={16} />
+            {!more && filter ? filter : "Filters"}
+            {q ? " •" : ""}
+          </button>
+          {!more && (filter || q) && (
             <button
-              key={state}
-              aria-pressed={status === state}
-              onClick={() => update({ status: state })}
+              className="remove-filter icon"
+              aria-label="Clear filters"
+              onClick={reset}
             >
-              {state}
-              <span>{byStatus(state).length}</span>
+              <X size={16} />
             </button>
-          ))}
+          )}
         </div>
       )}
-      <div className="toolbar">
+      <div className={"toolbar" + (!cases || more ? "" : " compact-tools")}>
         <label className="field">
           <Search size={17} />
           <input
             aria-label={"Filter " + page}
             placeholder={
               cases
-                ? "Search by title, ID or asset"
+                ? "Find a case, asset or assignee"
                 : hosts
                   ? "Search by hostname"
                   : "Find an interval, e.g. 05-31"
@@ -177,7 +236,7 @@ export default function Explorer({
             {currentSaved ? "Saved" : "Save filter"}
           </button>
         )}
-        {items.length > 0 && (filter || q) && (
+        {(filter || q) && (
           <button className="link clear-filter" onClick={reset}>
             Clear filters
           </button>
@@ -203,6 +262,7 @@ export default function Explorer({
           ))}
         </div>
       )}
+      {cases && feedback}
       {!items.length ? (
         <div className="empty">
           <SearchX />
@@ -220,6 +280,7 @@ export default function Explorer({
           items={items as Incident[]}
           open={select}
           toggle={toggle}
+          update={decide}
           reviewed={reviewed}
         />
       ) : hosts ? (
@@ -234,7 +295,15 @@ export default function Explorer({
           </thead>
           <tbody>
             {(items as Asset[]).map((a) => (
-              <tr key={a.name} onClick={() => select(a)}>
+              <tr
+                key={a.name}
+                onClick={(e) => {
+                  e.currentTarget
+                    .querySelector("button")
+                    ?.focus({ preventScroll: true });
+                  select(a);
+                }}
+              >
                 <td>
                   <button
                     className="row-title"
@@ -301,7 +370,12 @@ export default function Explorer({
             className="icon"
             disabled={!current}
             aria-label="Previous page"
-            onClick={() => update({ index: current - 1 })}
+            onClick={(e) => {
+              update({ index: current - 1 });
+              e.currentTarget
+                .closest("section")
+                ?.scrollIntoView({ block: "start" });
+            }}
           >
             <ChevronLeft size={17} />
           </button>
@@ -309,9 +383,14 @@ export default function Explorer({
         <Tip label="Next page">
           <button
             className="icon"
-            disabled={start + 10 >= list.length}
+            disabled={start + pageSize >= list.length}
             aria-label="Next page"
-            onClick={() => update({ index: current + 1 })}
+            onClick={(e) => {
+              update({ index: current + 1 });
+              e.currentTarget
+                .closest("section")
+                ?.scrollIntoView({ block: "start" });
+            }}
           >
             <ChevronRight size={17} />
           </button>

@@ -4,11 +4,14 @@ Wardstack groups matching records into cases for one workspace and location. The
 
 ## Try the preview
 
-Open **Incidents** or choose a priority case on **Overview**. The first view shows the evidence, potential impact, last occurrence and a suggested next check. An incident notification opens the same evidence. Open the linked asset and use **Back** to return to the case. Use the previous and next arrows to move through the cases on the page you opened.
+Work directly in the **Incidents** list on the overview. Active critical rows show the latest signal and a suggested check. Select the asset for its reporting status or the incident title for impact, evidence and activity. Notifications open the same details.
 
+- **Assign to me** starts an investigation. The arrow beside it lets you choose a sample teammate. Select an existing assignee to transfer the case or choose **Unassigned** to return it to Open. **Undo** restores the last assignment. **Mine** shows your active investigations.
+- **Resolve** appears after assignment. **Dismiss** is available on open and investigating cases. Select a reason in the row and confirm, or cancel to leave the case unchanged. Reopen a closed case from the update message or the **Resolved** or **Dismissed** list.
 - **Review** marks a case for you alone. Use the check icon beside a row or **Mark page reviewed** below the list. Undo the latest batch without losing earlier marks. Neither action changes case status.
-- **Start investigation** assigns the case to you. To resolve or dismiss it, choose a reason and confirm the decision. The activity list shows each decision. Select **Resolved** or **Dismissed** in the list to find and reopen a case.
-- **Save filter** remembers the selected status, severity and search in this browser tab. Select a saved filter to reapply it or use its remove button to forget it. Reloading resets sample decisions and review marks. Saved filters last until you close the tab when session storage is available.
+- **Filters** lets you search by title, ID, asset or assignee and narrow by severity. **Save filter** stores the search, severity and status for this browser tab when session storage is available.
+
+Teammates and transfers are local examples. Reloading resets the decisions and personal marks. The owner API below supports only the installation owner.
 
 ## Run detection in an isolated installation
 
