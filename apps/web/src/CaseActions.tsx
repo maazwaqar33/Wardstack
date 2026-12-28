@@ -40,7 +40,13 @@ export function CaseActions({
   const active = current === "Open" || current === "Investigating";
   return (
     <section className="case-review" aria-label="Investigation">
-      <div className="case-state" ref={status} tabIndex={-1} role="status">
+      <div
+        className="case-state"
+        ref={status}
+        tabIndex={-1}
+        role="status"
+        aria-atomic="true"
+      >
         <CircleDot size={15} />
         {current}
         {current === "Investigating" && (
@@ -64,22 +70,26 @@ export function CaseActions({
             if (reason) decide(choice, reason);
           }}
         >
-          <label>
-            Reason
-            <select
-              required
-              autoFocus
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            >
-              <option value="" disabled>
-                Select a reason
-              </option>
-              {reasons.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </select>
-          </label>
+          <fieldset>
+            <legend>
+              {choice === "Resolved"
+                ? "Reason for resolution"
+                : "Reason for dismissal"}
+            </legend>
+            {reasons.map((item, i) => (
+              <label key={item}>
+                <input
+                  type="radio"
+                  name="reason"
+                  required
+                  autoFocus={i === 0}
+                  checked={reason === item}
+                  onChange={() => setReason(item)}
+                />
+                {item}
+              </label>
+            ))}
+          </fieldset>
           <div className="case-buttons">
             <button className="primary" disabled={!reason}>
               {choice === "Resolved"

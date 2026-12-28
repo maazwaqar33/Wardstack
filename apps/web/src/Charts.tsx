@@ -302,7 +302,10 @@ export function Coverage({ open }: { open: (filter?: string) => void }) {
       <div className="breakdown">
         <button
           className="ring"
-          aria-label="See reporting assets"
+          aria-label={
+            Math.round((100 * counts[0]) / assets.length) +
+            "% Reporting, view assets"
+          }
           onClick={() => open("Reporting")}
         >
           <svg viewBox="0 0 120 120" aria-hidden="true">

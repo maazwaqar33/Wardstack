@@ -4,7 +4,11 @@ Wardstack groups matching records into cases for one workspace and location. The
 
 ## Try the preview
 
-Open **Incidents**, choose a case and inspect the evidence. **Start investigation** assigns the case to you. Review the linked asset, then choose a resolution or dismissal reason. The activity list shows your decisions. Use **Case status** to find a closed case and reopen it. **Mark reviewed** is a separate personal marker. Reloading resets the sample workflow.
+Open **Incidents** or choose a priority case on **Overview**. The first view shows the evidence, potential impact, last occurrence and a suggested next check. An incident notification opens the same evidence. Open the linked asset and use **Back** to return to the case. Use the previous and next arrows to move through the cases on the page you opened.
+
+- **Review** marks a case for you alone. Use the check icon beside a row or **Mark page reviewed** below the list. Undo the latest batch without losing earlier marks. Neither action changes case status.
+- **Start investigation** assigns the case to you. To resolve or dismiss it, choose a reason and confirm the decision. The activity list shows each decision. Select **Resolved** or **Dismissed** in the list to find and reopen a case.
+- **Save filter** remembers the selected status, severity and search in this browser tab. Select a saved filter to reapply it or use its remove button to forget it. Reloading resets sample decisions and review marks. Saved filters last until you close the tab when session storage is available.
 
 ## Run detection in an isolated installation
 

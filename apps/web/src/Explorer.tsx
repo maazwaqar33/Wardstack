@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
 import {
   Search,
   ChevronLeft,
   ChevronRight,
   SearchX,
   ArrowRight,
+  Bookmark,
+  CheckCheck,
+  Undo2,
+  X,
 } from "lucide-react";
 import {
   coverage,
@@ -19,52 +22,69 @@ import {
 import { Tip } from "./Primitives";
 import { Badge, IncidentRows } from "./Rows";
 import { activeCase, statusOf, type CaseLog } from "./CaseActions";
+export type View = { filter: string; status: string; q: string; index: number };
+const statuses = [
+  "Active",
+  "Open",
+  "Investigating",
+  "Resolved",
+  "Dismissed",
+  "All",
+];
 export default function Explorer({
   log,
   page,
-  initial,
+  view,
+  change,
+  toggle,
+  reviewPage,
+  batchCount,
+  undoBatch,
+  saved,
+  save,
   data,
   reviewed,
   select,
 }: {
   page: string;
   log: CaseLog;
-  initial: string;
+  view: View;
+  change: (view: View) => void;
+  saved: View[];
+  save: (views: View[]) => void;
+  toggle: (id: string) => void;
+  reviewPage: (ids: string[]) => void;
+  batchCount: number;
+  undoBatch: () => void;
   data: Bucket[];
   reviewed: string[];
-  select: (item: Incident | Asset) => void;
+  select: (item: Incident | Asset, items?: Incident[]) => void;
 }) {
   const cases = page === "Incidents",
     hosts = page === "Assets";
-  const [filter, setFilter] = useState(initial);
-  const [status, setStatus] = useState(() =>
-    cases && !incidents.some((item) => activeCase(log, item.id))
-      ? "All"
-      : "Active",
+  const { filter, status, q, index } = view;
+  const query = q.trim().toLowerCase();
+  function update(values: Partial<View>) {
+    change({ ...view, index: 0, ...values });
+  }
+  const matches = incidents.filter(
+    (i) =>
+      (!filter || i.level === filter) &&
+      [i.title, i.id, i.asset, i.source]
+        .join(" ")
+        .toLowerCase()
+        .includes(query),
   );
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
-  const [index, setIndex] = useState(0);
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setQuery(q.trim().toLowerCase());
-      setIndex(0);
-    }, 180);
-    return () => clearTimeout(t);
-  }, [q]);
+  const byStatus = (state: string) =>
+    matches.filter(
+      (i) =>
+        state === "All" ||
+        (state === "Active"
+          ? activeCase(log, i.id)
+          : statusOf(log, i.id) === state),
+    );
   const list = cases
-    ? incidents.filter(
-        (i) =>
-          (status === "All" ||
-            (status === "Active"
-              ? activeCase(log, i.id)
-              : statusOf(log, i.id) === status)) &&
-          (!filter || i.level === filter) &&
-          [i.title, i.id, i.asset, i.source]
-            .join(" ")
-            .toLowerCase()
-            .includes(query),
-      )
+    ? byStatus(status)
     : hosts
       ? assets.filter(
           (a) => (!filter || a.state === filter) && a.name.includes(query),
@@ -73,15 +93,36 @@ export default function Explorer({
   const current = Math.min(index, Math.max(0, Math.ceil(list.length / 10) - 1));
   const start = current * 10;
   const items = list.slice(start, start + 10);
+  const unreviewed = cases
+    ? (items as Incident[])
+        .map((i) => i.id)
+        .filter((id) => !reviewed.includes(id))
+    : [];
   function reset() {
-    setStatus("All");
-    setQ("");
-    setFilter("");
-    setQuery("");
-    setIndex(0);
+    update({ status: "Active", q: "", filter: "" });
   }
+  function label(v: View) {
+    return [v.status, v.filter, v.q.trim() && "“" + v.q.trim() + "”"]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  const currentSaved = saved.some((v) => label(v) === label(view));
   return (
-    <section className="panel explorer">
+    <section className="panel explorer" aria-label={page + " results"}>
+      {cases && (
+        <div className="case-filters" role="group" aria-label="Case status">
+          {statuses.map((state) => (
+            <button
+              key={state}
+              aria-pressed={status === state}
+              onClick={() => update({ status: state })}
+            >
+              {state}
+              <span>{byStatus(state).length}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="toolbar">
         <label className="field">
           <Search size={17} />
@@ -95,16 +136,27 @@ export default function Explorer({
                   : "Find an interval, e.g. 05-31"
             }
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            type="search"
+            aria-keyshortcuts="Control+/ Meta+/"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (cases || hosts) && items.length)
+                select(
+                  items[0] as Asset | Incident,
+                  cases ? (items as Incident[]) : undefined,
+                );
+            }}
+            onChange={(e) => update({ q: e.target.value })}
           />
+          <kbd aria-hidden="true">
+            {navigator.platform.includes("Mac") ? "⌘" : "Ctrl"} /
+          </kbd>
         </label>
         {cases || hosts ? (
           <select
             aria-label={cases ? "Severity" : "Coverage"}
             value={filter}
             onChange={(e) => {
-              setFilter(e.target.value);
-              setIndex(0);
+              update({ filter: e.target.value });
             }}
           >
             <option value="">{cases ? "All severities" : "All states"}</option>
@@ -116,28 +168,50 @@ export default function Explorer({
           <span>Bucket start · UTC</span>
         )}
         {cases && (
-          <select
-            aria-label="Case status"
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              setIndex(0);
-            }}
+          <button
+            className="save-filter"
+            disabled={currentSaved}
+            onClick={() => save([...saved, { ...view, index: 0 }])}
           >
-            <option value="Active">Active cases</option>
-            <option value="All">All statuses</option>
-            {["Open", "Investigating", "Resolved", "Dismissed"].map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
+            <Bookmark size={16} />
+            {currentSaved ? "Saved" : "Save filter"}
+          </button>
+        )}
+        {items.length > 0 && (filter || q) && (
+          <button className="link clear-filter" onClick={reset}>
+            Clear filters
+          </button>
         )}
       </div>
+      {cases && saved.length > 0 && (
+        <div className="saved" role="group" aria-label="Saved filters">
+          {saved.map((v, i) => (
+            <div key={label(v)}>
+              <button
+                aria-pressed={label(v) === label(view)}
+                onClick={() => change(v)}
+              >
+                {label(v)}
+              </button>
+              <button
+                aria-label={"Remove filter " + label(v)}
+                onClick={() => save(saved.filter((_, n) => n !== i))}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       {!items.length ? (
         <div className="empty">
           <SearchX />
           <h2>No matching results</h2>
-          <button className="primary" onClick={reset}>
-            Clear filters
+          <button
+            className="primary"
+            onClick={() => update({ status: "All", q: "", filter: "" })}
+          >
+            {cases ? "Show all cases" : "Clear filters"}
           </button>
         </div>
       ) : cases ? (
@@ -145,6 +219,7 @@ export default function Explorer({
           log={log}
           items={items as Incident[]}
           open={select}
+          toggle={toggle}
           reviewed={reviewed}
         />
       ) : hosts ? (
@@ -206,12 +281,27 @@ export default function Explorer({
         <span aria-live="polite">
           {list.length ? start + 1 : 0}–{start + items.length} of {list.length}
         </span>
+        {cases && batchCount > 0 && (
+          <button className="link review-page" onClick={undoBatch}>
+            <Undo2 size={16} />
+            Undo {batchCount} {batchCount === 1 ? "review" : "reviews"}
+          </button>
+        )}
+        {cases && unreviewed.length > 0 && (
+          <button
+            className="link review-page"
+            onClick={() => reviewPage(unreviewed)}
+          >
+            <CheckCheck size={16} />
+            Mark page reviewed ({unreviewed.length})
+          </button>
+        )}
         <Tip label="Previous page">
           <button
             className="icon"
             disabled={!current}
             aria-label="Previous page"
-            onClick={() => setIndex(current - 1)}
+            onClick={() => update({ index: current - 1 })}
           >
             <ChevronLeft size={17} />
           </button>
@@ -221,7 +311,7 @@ export default function Explorer({
             className="icon"
             disabled={start + 10 >= list.length}
             aria-label="Next page"
-            onClick={() => setIndex(current + 1)}
+            onClick={() => update({ index: current + 1 })}
           >
             <ChevronRight size={17} />
           </button>

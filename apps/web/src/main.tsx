@@ -3,9 +3,11 @@ import { createRoot } from "react-dom/client";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import {
   ArrowRight,
+  Lightbulb,
   Bell,
   CalendarDays,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   CircleHelp,
   Command,
@@ -37,6 +39,8 @@ import {
 } from "./data";
 import "./style.css";
 import "./responsive.css";
+import "./review.css";
+import type { View } from "./Explorer";
 
 const Explorer = lazy(() => import("./Explorer"));
 const nav = [
@@ -80,15 +84,66 @@ function App() {
     () => localStorage.getItem("theme") === "dark",
   );
   const [page, setPage] = useState("Overview");
-  const [filter, setFilter] = useState("");
+  const [saved, save] = useState<View[]>(() => {
+    try {
+      const filters = JSON.parse(
+        sessionStorage.getItem("savedIncidentFilters") ?? "[]",
+      );
+      return Array.isArray(filters)
+        ? filters.filter(
+            (v) =>
+              v &&
+              typeof v.q === "string" &&
+              typeof v.status === "string" &&
+              typeof v.filter === "string" &&
+              v.index === 0,
+          )
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem("savedIncidentFilters", JSON.stringify(saved));
+    } catch {
+      /* Keep filters in memory when browser storage is unavailable. */
+    }
+  }, [saved]);
+  const [views, setViews] = useState<Record<string, View>>({});
+  const [compact, setCompact] = useState(
+    () => matchMedia("(max-width: 710px)").matches,
+  );
+  useEffect(() => {
+    const media = matchMedia("(max-width: 710px)");
+    const change = () => setCompact(media.matches);
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, []);
   const [period, setPeriod] = useState(0);
   const [panel, setPanel] = useState<Panel>(null);
   const [query, setQuery] = useState("");
   const [step, setStep] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [reload, setReload] = useState(0);
   const [seen, setSeen] = useState(false);
   const [reviewed, setReviewed] = useState<string[]>([]);
+  const [trail, setTrail] = useState<Panel[]>([]);
+  const [batch, setBatch] = useState<string[]>([]);
+  const [announcement, announce] = useState("");
+  function toggle(id: string) {
+    const done = reviewed.includes(id);
+    setReviewed(
+      done ? reviewed.filter((key) => key !== id) : [...reviewed, id],
+    );
+    setBatch((prev) => prev.filter((key) => key !== id));
+    announce(id + (done ? " review removed" : " marked reviewed"));
+  }
+  function reviewPage(ids: string[]) {
+    setBatch(ids);
+    setReviewed([...reviewed, ...ids]);
+    announce(ids.length + " marked reviewed. Case statuses unchanged.");
+  }
   const [log, setLog] = useState<CaseLog>({});
   const active = incidents.filter((i) => activeCase(log, i.id));
   const [empty, setEmpty] = useState(false);
@@ -102,6 +157,7 @@ function App() {
     localStorage.setItem("theme", dark ? "dark" : "light");
   }, [dark]);
   useEffect(() => {
+    if (!reload) return;
     setLoading(true);
     const t = setTimeout(() => setLoading(false), 450);
     return () => clearTimeout(t);
@@ -109,22 +165,62 @@ function App() {
   useEffect(() => {
     document.title = "Wardstack · " + (home ? "Security overview" : page);
   }, [page, home]);
-  function show(next: Panel) {
-    if (!panel) trigger.current = document.activeElement as HTMLElement;
-    setQuery("");
+  const rowIndex = useRef(-1);
+  const [sequence, setSequence] = useState<Incident[]>([]);
+  function show(next: Panel, visible: Incident[] = []) {
+    if (!panel) {
+      setSequence(visible);
+      trigger.current = document.activeElement as HTMLElement;
+      rowIndex.current = Array.from(
+        document.querySelectorAll(".case-open"),
+      ).indexOf(trigger.current);
+      setQuery("");
+      setTrail([]);
+    } else {
+      const index = trail.indexOf(next);
+      setTrail(index < 0 ? [...trail, panel] : trail.slice(0, index));
+    }
     setStep(0);
+    setPanel(next);
+  }
+  const position =
+    panel && typeof panel === "object" && "title" in panel && trail.length === 0
+      ? sequence.indexOf(panel)
+      : -1;
+  function stepCase(offset: number) {
+    const next = sequence[position + offset];
+    const rows = Array.from(
+      document.querySelectorAll<HTMLElement>(".case-open"),
+    );
+    const index = rows.findIndex((row) => row.dataset.caseId === next.id);
+    if (index >= 0) rowIndex.current = index;
+    trigger.current = rows[index] ?? null;
     setPanel(next);
   }
   function close() {
     setPanel(null);
     requestAnimationFrame(() => {
-      if (trigger.current?.isConnected) trigger.current.focus();
-      else heading.current?.focus();
+      const rows = document.querySelectorAll<HTMLButtonElement>(".case-open");
+      const fallback =
+        rows[Math.min(rowIndex.current, rows.length - 1)] ??
+        document.querySelector<HTMLElement>(
+          ".case-filters [aria-pressed=true]",
+        ) ??
+        heading.current;
+      if (trigger.current?.isConnected && trigger.current !== document.body) {
+        trigger.current.focus({ preventScroll: true });
+        trigger.current.scrollIntoView({ block: "nearest" });
+      } else fallback?.focus();
     });
   }
-  function go(destination: string, selected = "") {
+  function go(destination: string, selected?: string) {
     setPage(destination);
-    setFilter(selected);
+    if (selected !== undefined) {
+      setViews((prev) => ({
+        ...prev,
+        [destination]: { filter: selected, status: "Active", q: "", index: 0 },
+      }));
+    }
     setPanel(null);
     requestAnimationFrame(() => {
       window.scrollTo(0, 0);
@@ -135,12 +231,20 @@ function App() {
     function keys(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (!panel) show("search");
+        if (!panel && !empty && !disconnected) show("search");
+      } else if (!panel && (e.ctrlKey || e.metaKey) && e.key === "/") {
+        const field =
+          document.querySelector<HTMLInputElement>(".toolbar input");
+        if (field) {
+          e.preventDefault();
+          field.focus();
+          field.select();
+        }
       }
     }
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
-  }, [panel]);
+  }, [panel, empty, disconnected]);
   const results = [...incidents, ...assets]
     .filter((v) =>
       ("title" in v ? [v.id, v.title, v.asset].join(" ") : v.name)
@@ -216,25 +320,32 @@ function App() {
       const done = reviewed.includes(item.id);
       return (
         <>
-          <Badge label={item.level} />
-          <h2>{item.title}</h2>
-          <p>{item.evidence}</p>
-          <dl>
-            <dt>Source</dt>
-            <dd>{item.source}</dd>
-            <dt>Detected</dt>
-            <dd>{item.age} ago</dd>
-            <dt>Mitigation</dt>
-            <dd>Monitor only</dd>
-          </dl>
-          <button
-            className="result"
-            onClick={() => show(assets.find((a) => a.name === item.asset)!)}
-          >
-            <Server />
-            {item.asset}
-            <ChevronRight />
-          </button>
+          <div className="case-summary">
+            <div className="signal-meta">
+              <Badge label={item.level} />
+              {item.source} · Last seen {item.age} ago
+            </div>
+            <h2>{item.title}</h2>
+            <button
+              className="asset-jump"
+              onClick={() => show(assets.find((a) => a.name === item.asset)!)}
+            >
+              <Server size={15} />
+              {item.asset}
+              <ChevronRight size={15} />
+            </button>
+            <h3>Evidence</h3>
+            <p>{item.evidence}</p>
+            <h3>Potential impact</h3>
+            <p>{item.impact}</p>
+            <div className="next-step">
+              <Lightbulb size={18} />
+              <div>
+                <h3>Next step</h3>
+                <p>{item.next}</p>
+              </div>
+            </div>
+          </div>
           <CaseActions
             key={item.id}
             history={log[item.id] ?? []}
@@ -245,13 +356,7 @@ function App() {
                 [item.id]: [entry, ...(prev[item.id] ?? [])],
               }))
             }
-            toggle={() =>
-              setReviewed(
-                done
-                  ? reviewed.filter((id) => id !== item.id)
-                  : [...reviewed, item.id],
-              )
-            }
+            toggle={() => toggle(item.id)}
           />
         </>
       );
@@ -384,7 +489,12 @@ function App() {
             {incidents.slice(0, 2).map((i) => (
               <button className="result" key={i.id} onClick={() => show(i)}>
                 <ShieldAlert />
-                {i.title}
+                <span>
+                  {i.title}
+                  <small>
+                    {i.asset} · {i.age} ago
+                  </small>
+                </span>
                 <ChevronRight />
               </button>
             ))}
@@ -435,11 +545,51 @@ function App() {
         );
     }
   }
+  const priority = (
+    <section className="panel queue">
+      <div className="panel-title">
+        <h2>Priority incidents</h2>
+        <span className="count">{active.length}</span>
+        <button className="link end" onClick={() => go("Incidents", "")}>
+          View all
+          <ArrowRight size={16} />
+        </button>
+      </div>
+      {active.length ? (
+        <IncidentRows
+          log={log}
+          items={active.slice(0, 5)}
+          reviewed={reviewed}
+          open={show}
+          toggle={toggle}
+        />
+      ) : (
+        <div className="empty">
+          <h2>No active cases</h2>
+          <button
+            className="link"
+            onClick={() => {
+              setViews((prev) => ({
+                ...prev,
+                Incidents: { filter: "", status: "All", q: "", index: 0 },
+              }));
+              go("Incidents");
+            }}
+          >
+            Browse case history
+          </button>
+        </div>
+      )}
+    </section>
+  );
   return (
     <Tooltip.Provider delayDuration={250}>
       <a className="skip" href="#content">
         Skip to content
       </a>
+      <div className="sr-only" role="status">
+        {announcement}
+      </div>
       <aside>{sidebar}</aside>
       <div className="workspace">
         <header>
@@ -464,12 +614,14 @@ function App() {
           </div>
           <button
             className="search"
-            aria-label="Search workspace"
+            aria-label={compact ? "Search workspace" : undefined}
+            aria-keyshortcuts="Control+k Meta+k"
+            disabled={empty || disconnected}
             onClick={() => show("search")}
           >
             <Search size={16} />
             <span>Search workspace</span>
-            <kbd>
+            <kbd aria-hidden="true">
               {navigator.platform.includes("Mac") ? (
                 <Command size={12} />
               ) : (
@@ -516,7 +668,18 @@ function App() {
                   <CalendarDays size={16} />
                   <select
                     value={period}
-                    onChange={(e) => setPeriod(+e.target.value)}
+                    onChange={(e) => {
+                      setPeriod(+e.target.value);
+                      setViews((prev) => ({
+                        ...prev,
+                        "Event explorer": {
+                          q: prev["Event explorer"]?.q ?? "",
+                          filter: "",
+                          status: "All",
+                          index: 0,
+                        },
+                      }));
+                    }}
                     aria-label="Event time range"
                   >
                     {modes.map((m, i) => (
@@ -563,51 +726,46 @@ function App() {
               </button>
             </section>
           ) : (
-            <div className="screen" key={page + filter + period}>
+            <div className="screen" key={page}>
               {home ? (
                 <>
-                  <Metrics data={data} go={go} active={active} />
+                  <Metrics
+                    data={data}
+                    go={(name, value) => go(name, value ?? "")}
+                    active={active}
+                  />
+                  {compact && priority}
                   <div className="charts">
                     <Activity data={data} go={() => go("Event explorer")} />
-                    <Coverage open={(f) => go("Assets", f)} />
+                    <Coverage open={(f) => go("Assets", f ?? "")} />
                   </div>
-                  <section className="panel queue">
-                    <div className="panel-title">
-                      <h2>Priority incidents</h2>
-                      <span className="count">{active.length}</span>
-                      <button
-                        className="link end"
-                        onClick={() => go("Incidents")}
-                      >
-                        View all
-                        <ArrowRight size={16} />
-                      </button>
-                    </div>
-                    {active.length ? (
-                      <IncidentRows
-                        log={log}
-                        items={active.slice(0, 5)}
-                        reviewed={reviewed}
-                        open={show}
-                      />
-                    ) : (
-                      <div className="empty">
-                        <h2>No active cases</h2>
-                        <button
-                          className="link"
-                          onClick={() => go("Incidents")}
-                        >
-                          Browse case history
-                        </button>
-                      </div>
-                    )}
-                  </section>
+                  {!compact && priority}
                 </>
               ) : (
                 <Suspense fallback={<Skeleton />}>
                   <Explorer
                     page={page}
-                    initial={filter}
+                    saved={saved}
+                    save={save}
+                    view={
+                      views[page] ?? {
+                        filter: "",
+                        q: "",
+                        index: 0,
+                        status: active.length ? "Active" : "All",
+                      }
+                    }
+                    change={(view) =>
+                      setViews((prev) => ({ ...prev, [page]: view }))
+                    }
+                    toggle={toggle}
+                    reviewPage={reviewPage}
+                    batchCount={batch.length}
+                    undoBatch={() => {
+                      setReviewed(reviewed.filter((id) => !batch.includes(id)));
+                      setBatch([]);
+                      announce("Page review undone");
+                    }}
                     data={data}
                     log={log}
                     reviewed={reviewed}
@@ -619,9 +777,61 @@ function App() {
           )}
         </main>
       </div>
+      {compact && (
+        <nav className="quick-nav" aria-label="Quick access">
+          {nav.map(({ name, icon: Icon }) => (
+            <button
+              key={name}
+              aria-current={page === name ? "page" : undefined}
+              onClick={() => go(name)}
+            >
+              <Icon size={19} />
+              {name === "Event explorer" ? "Events" : name}
+            </button>
+          ))}
+        </nav>
+      )}
       {panel && (
         <Modal
           title={title}
+          controls={
+            position >= 0 &&
+            sequence.length > 1 && (
+              <div className="step-cases">
+                <span>
+                  {position + 1} of {sequence.length}
+                </span>
+                <Tip label="Previous incident">
+                  <button
+                    className="icon"
+                    aria-label="Previous incident"
+                    disabled={position === 0}
+                    onClick={() => stepCase(-1)}
+                  >
+                    <ChevronLeft size={18} />
+                  </button>
+                </Tip>
+                <Tip label="Next incident">
+                  <button
+                    className="icon"
+                    aria-label="Next incident"
+                    disabled={position === sequence.length - 1}
+                    onClick={() => stepCase(1)}
+                  >
+                    <ChevronRight size={18} />
+                  </button>
+                </Tip>
+              </div>
+            )
+          }
+          back={
+            trail.length
+              ? () => {
+                  setPanel(trail[trail.length - 1]);
+                  setTrail(trail.slice(0, -1));
+                }
+              : undefined
+          }
           close={close}
           variant={
             panel === "menu"

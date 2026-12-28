@@ -8,15 +8,28 @@ export type Incident = {
   age: string;
   source: string;
   evidence: string;
+  impact: string;
+  next: string;
 };
-const rows: [string, string, Severity, string, string, string][] = [
+const rows: [
+  string,
+  string,
+  Severity,
+  string,
+  string,
+  string,
+  string,
+  string,
+][] = [
   [
     "Suspicious privilege escalation",
     "prod-api-01",
     "Critical",
     "2 min",
     "Identity",
-    "A service account received administrator privileges outside the change window. Compare its role history with approved changes.",
+    "A service account received administrator privileges outside the change window.",
+    "The account can change access and settings on the production API.",
+    "Compare its role history with approved changes.",
   ],
   [
     "Unusual outbound traffic",
@@ -24,7 +37,9 @@ const rows: [string, string, Severity, string, string, string][] = [
     "Critical",
     "8 min",
     "Network",
-    "Outbound traffic rose to four times its usual volume for this hour. Review the scheduled transfers.",
+    "Outbound traffic rose to four times its usual volume for this hour.",
+    "The spike could slow other transfers or indicate data leaving the network.",
+    "Review the scheduled transfers.",
   ],
   [
     "Repeated sign-in failures",
@@ -32,7 +47,9 @@ const rows: [string, string, Severity, string, string, string][] = [
     "High",
     "14 min",
     "Identity",
-    "Multiple rejected sign-ins appeared in a short interval. Check for an expired application credential.",
+    "Multiple rejected sign-ins appeared in a short interval.",
+    "Clients may be locked out of the sign-in service.",
+    "Check for an expired application credential.",
   ],
   [
     "File integrity change",
@@ -40,7 +57,9 @@ const rows: [string, string, Severity, string, string, string][] = [
     "High",
     "26 min",
     "Host",
-    "The configuration fingerprint changed after the last baseline. Check the deployment record.",
+    "The configuration fingerprint changed after the last baseline.",
+    "The web server may be running an unapproved configuration.",
+    "Check the deployment record.",
   ],
   [
     "Agent heartbeat missed",
@@ -48,7 +67,9 @@ const rows: [string, string, Severity, string, string, string][] = [
     "High",
     "38 min",
     "Host",
-    "Two scheduled heartbeats are missing. Confirm connectivity before assessing coverage.",
+    "Two scheduled heartbeats are missing.",
+    "Recent changes on the replica may have gone unobserved.",
+    "Confirm connectivity before assessing coverage.",
   ],
   [
     "New administrator account",
@@ -56,7 +77,9 @@ const rows: [string, string, Severity, string, string, string][] = [
     "Medium",
     "49 min",
     "Identity",
-    "An additional administrator appeared in the latest snapshot. Confirm the owner.",
+    "An additional administrator appeared in the latest snapshot.",
+    "The new account has elevated access to the sign-in service.",
+    "Confirm the owner.",
   ],
   [
     "Unexpected service restart",
@@ -64,7 +87,9 @@ const rows: [string, string, Severity, string, string, string][] = [
     "Medium",
     "1 hr",
     "Host",
-    "A restart was observed outside the service window. Review the maintenance schedule.",
+    "A restart was observed outside the service window.",
+    "API requests may have failed during the restart.",
+    "Review the maintenance schedule.",
   ],
   [
     "Certificate renewal due",
@@ -72,7 +97,9 @@ const rows: [string, string, Severity, string, string, string][] = [
     "Medium",
     "2 hr",
     "Network",
-    "The certificate expires in seven days. Confirm the renewal job is scheduled.",
+    "The certificate expires in seven days.",
+    "An expired certificate would interrupt secure connections.",
+    "Confirm the renewal job is scheduled.",
   ],
   [
     "Delayed log delivery",
@@ -80,7 +107,9 @@ const rows: [string, string, Severity, string, string, string][] = [
     "Medium",
     "3 hr",
     "Host",
-    "Delivery is delayed by eleven minutes. Check queue capacity.",
+    "Delivery is delayed by eleven minutes.",
+    "Recent activity may be missing from search and detection.",
+    "Check queue capacity.",
   ],
   [
     "Backup check overdue",
@@ -88,7 +117,9 @@ const rows: [string, string, Severity, string, string, string][] = [
     "Low",
     "3 hr",
     "Host",
-    "The backup check has no recent result. Verify the scheduled job.",
+    "The backup check has no recent result.",
+    "Recovery from the most recent backup is unverified.",
+    "Verify the scheduled job.",
   ],
   [
     "Clock drift detected",
@@ -96,7 +127,9 @@ const rows: [string, string, Severity, string, string, string][] = [
     "Low",
     "5 hr",
     "Host",
-    "The latest event timestamp differs from the collector clock. Review time synchronization.",
+    "The latest event timestamp differs from the collector clock.",
+    "Events may appear out of order during an investigation.",
+    "Review time synchronization.",
   ],
   [
     "New service observed",
@@ -104,17 +137,21 @@ const rows: [string, string, Severity, string, string, string][] = [
     "Low",
     "6 hr",
     "Host",
-    "A new service appeared in inventory. Verify the change request.",
+    "A new service appeared in inventory.",
+    "The new service may expose an unexpected network endpoint.",
+    "Verify the change request.",
   ],
 ];
 export const incidents: Incident[] = rows.map(
-  ([title, asset, level, age, source, evidence], i) => ({
+  ([title, asset, level, age, source, evidence, impact, next], i) => ({
     title,
     asset,
     level,
     age,
     source,
     evidence,
+    impact,
+    next,
     id: "INC-" + (1048 - i),
   }),
 );
