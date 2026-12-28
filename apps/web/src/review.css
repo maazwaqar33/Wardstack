@@ -75,9 +75,6 @@ select:focus-visible {
   letter-spacing: 0.02em;
 }
 .signal-meta,
-.case-columns,
-.host-column,
-.state-label,
 .next-step,
 .saved,
 .saved > div,
@@ -132,13 +129,11 @@ select:focus-visible {
 }
 /* Case status and saved views */
 .case-filters {
-  padding: 0 20px;
-  gap: 22px;
-  border-bottom: 1px solid var(--border);
+  gap: 18px;
 }
 .case-filters button {
   color: var(--body);
-  min-height: 53px;
+  min-height: 58px;
   font-size: 13px;
   font-weight: 550;
   border-bottom: 3px solid transparent;
@@ -216,10 +211,6 @@ select:focus-visible {
 .saved button + button {
   border-left: 1px solid var(--border);
   border-radius: 0 7px 7px 0;
-}
-.review-page {
-  min-height: 40px;
-  margin-right: 8px;
 }
 
 @media (max-width: 710px) {
@@ -338,92 +329,69 @@ select:focus-visible {
   }
 }
 
-/* Inline incident work */
+/* Incident queue */
 .explorer {
   scroll-margin-top: 12px;
   outline: none;
 }
 .queue-head,
 .records-heading,
-.case-context,
-.assignment,
-.decisions,
-.choose-owner,
-.confirm-buttons,
 .drawer-actions,
-.case-feedback {
+.confirm-buttons {
   display: flex;
   align-items: center;
 }
 .queue-head {
   padding: 0 20px;
   gap: 24px;
-  min-height: 62px;
+  min-height: 58px;
 }
 .queue-head h2 {
   font-size: 17px;
   letter-spacing: -0.45px;
 }
-.case-filters {
-  padding: 0;
-  gap: 16px;
-  border: none;
-}
-.case-filters button {
-  min-height: 62px;
-}
 .filter-tools,
-.take-case,
-.choose-owner,
-.resolve,
-.dismiss,
-.review-toggle {
+.decision-trigger {
+  border: 1px solid var(--control);
+  background: var(--surface);
+  color: var(--body);
   border-radius: 8px;
   font-size: 13px;
   font-weight: 550;
   padding: 0 10px;
   min-height: 36px;
   gap: 6px;
-  color: var(--body);
 }
 .filter-tools {
   margin-left: auto;
-  border: 1px solid var(--control);
 }
 .filter-tools.on,
 .filter-tools:hover,
-.resolve:hover,
-.take-case:hover,
-.choose-owner:hover,
-.review-toggle:hover,
-.review-toggle[data-reviewed="true"] {
+.decision-options button:is(:hover, :focus-visible) {
   background: var(--tint);
   color: var(--link);
 }
-.mobile-state,
+.mobile-filter,
 .status-select,
-.compact-tools,
-.review-toggle span {
+.compact-tools {
   display: none;
 }
 .queue .toolbar {
   border-top: 1px solid var(--border);
 }
-.case-list {
-  --cols: minmax(255px, 1fr) 130px 178px 162px 60px;
-}
 .case-list ul {
   list-style: none;
-  margin: 0;
   padding: 0;
+  margin: 0;
 }
 .case-columns,
 .case-list li {
   display: grid;
-  grid-template-columns: var(--cols);
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 18%) 100px 125px;
+  grid-template-areas: "incident asset time decision";
   align-items: center;
-  gap: 10px;
-  padding: 10px 18px;
+  gap: 0 12px;
+  padding: 10px 20px;
   border-top: 1px solid var(--border);
 }
 .case-columns {
@@ -435,30 +403,26 @@ select:focus-visible {
 .case-columns span:last-child {
   text-align: center;
 }
-.case-list li {
-  padding-block: 12px;
-}
-.case-list li.urgent {
-  box-shadow: inset 3px 0 #e14c61;
-}
 .case-list li:is(:hover, :focus-within) {
   background: color-mix(in srgb, var(--soft) 60%, var(--surface));
 }
-.case-identity {
-  min-width: 0;
-}
 .case-open {
-  gap: 6px;
+  grid-area: incident;
+  display: grid;
+  grid-template-columns: 76px auto 16px;
   justify-content: start;
+  justify-items: start;
   text-align: left;
-  min-height: 26px;
+  gap: 8px;
+  min-height: 38px;
 }
 .case-open .row-title {
-  font-weight: 625;
+  font-weight: 590;
   font-size: 14px;
-  line-height: 1.35;
+  line-height: 1.4;
 }
-.case-open svg {
+.case-open svg,
+.case-age {
   color: var(--muted);
 }
 .case-open:hover .row-title,
@@ -466,124 +430,102 @@ select:focus-visible {
   color: var(--link);
   text-decoration: underline;
 }
-.case-context {
-  gap: 10px;
-  font-size: 12px;
-  flex-wrap: wrap;
-  row-gap: 3px;
-  margin-top: 3px;
-  color: var(--muted);
-}
 .inline-asset {
-  gap: 5px;
-  min-height: 26px;
-  font-size: 12px;
+  grid-area: asset;
+  justify-self: start;
+  gap: 6px;
   color: var(--body);
+  font-size: 13px;
+  min-height: 36px;
+}
+.case-age {
+  grid-area: time;
+  font-size: 13px;
 }
 .next-check {
+  grid-column: 1;
+  grid-row: 2;
   font-size: 13px;
-  line-height: 1.45;
-  margin: 5px 0 1px;
+  line-height: 1.5;
+  margin: 0 0 4px 84px;
   color: var(--body);
-}
-.state-label {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--body);
-}
-.state-label i {
-  background: var(--muted);
-  flex: none;
-}
-.Open i {
-  background: var(--violet);
-}
-.Investigating i {
-  background: #d68518;
-}
-.Resolved i {
-  background: var(--aqua);
-}
-.assignment {
-  width: max-content;
-  color: var(--link);
-  border-radius: 8px;
-  background: var(--tint);
-}
-.assignment:focus-within {
-  outline: 2px solid var(--link);
-  outline-offset: 2px;
-}
-.take-case {
-  color: var(--link);
-  border-radius: 8px 0 0 8px;
-}
-.take-case:focus-visible {
-  outline: none;
-}
-.choose-owner {
-  position: relative;
-  color: var(--link);
-  padding: 0 7px;
-  gap: 7px;
-  cursor: pointer;
-}
-.take-case + .choose-owner {
-  border-left: 1px solid color-mix(in srgb, var(--link) 20%, transparent);
-  border-radius: 0 8px 8px 0;
-}
-.choose-owner select {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-}
-.choose-owner.assigned {
-  background: var(--surface);
-  border: 1px solid var(--control);
-  color: var(--body);
-}
-.initials {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  color: var(--link);
-  background: var(--tint);
-  font-size: 11px;
-  font-weight: 650;
-}
-.closed-owner {
-  font-size: 13px;
-  color: var(--muted);
-}
-.decisions {
-  gap: 4px;
-}
-.resolve {
-  color: var(--link);
-  border: 1px solid var(--control);
-  background: var(--surface);
-}
-.dismiss:hover {
-  background: var(--soft);
-  text-decoration: underline;
-}
-.review-toggle {
-  justify-self: center;
-  min-width: 40px;
-  color: var(--muted);
 }
 .drawer-actions {
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px;
-  margin: 14px 0 8px;
+  gap: 12px;
+  margin-bottom: 10px;
 }
-.case-review .state-label:focus-visible {
-  outline: 2px solid var(--link);
+.case-log .undo-review {
+  margin-left: auto;
+  min-height: 44px;
+}
+.drawer-actions h3 {
+  margin: 0;
+}
+.case-decision {
+  display: contents;
+}
+.decision-trigger {
+  grid-area: decision;
+  justify-self: end;
+  width: 125px;
+  justify-content: start;
+}
+.decision-trigger svg:last-child {
+  margin-left: auto;
+}
+.decision-trigger[data-state="In review"] {
+  background: var(--tint);
+  color: var(--link);
+}
+.decision-trigger[data-state="Blocked"] {
+  background: #fff4d9;
+  color: #875400;
+}
+.decision-trigger[data-state="Resolved"] {
+  background: #def7ed;
+  color: #087054;
+}
+[data-theme="dark"] .decision-trigger[data-state="Blocked"] {
+  background: #48381f;
+  color: #ffda89;
+}
+[data-theme="dark"] .decision-trigger[data-state="Resolved"] {
+  background: #164239;
+  color: #a3f6d8;
+}
+.decision-trigger:is(:hover, [aria-expanded="true"]) {
+  border-color: var(--link);
+}
+.decision-trigger[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.decision-options {
+  display: flex;
+  grid-column: 2/-1;
+  justify-self: end;
+  margin: 4px 0 0 auto;
+  gap: 6px;
+}
+.drawer-actions .decision-options {
+  flex-basis: 100%;
+  justify-content: end;
+  margin: 0;
+}
+.decision-options button {
+  min-height: 40px;
+  background: var(--surface);
+  color: var(--body);
+  border: 1px solid var(--control);
+  padding: 0 12px;
+  gap: 7px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.case-list .decision {
+  margin: 10px 0 4px;
 }
 .decision {
   grid-column: 1/-1;
@@ -637,63 +579,19 @@ select:focus-visible {
   gap: 16px;
   flex-wrap: wrap;
 }
-.confirm-buttons button {
+.decision .confirm-buttons button {
   min-height: 42px;
   margin: 0;
 }
-.case-feedback {
-  padding: 4px 16px;
-  background: var(--tint);
-  color: var(--body);
-  border-top: 1px solid var(--border);
-  gap: 10px;
-  font-size: 13px;
-}
-.case-feedback > span {
-  margin-right: auto;
-}
-.case-feedback button {
-  color: var(--link);
-  font-weight: 600;
-  min-height: 38px;
-  min-width: 36px;
-  padding: 0 4px;
-}
-.drawer-actions .choose-owner {
-  display: flex;
-  flex-direction: row;
-  margin: 0;
-  align-items: center;
-  gap: 6px;
-}
-.drawer-actions .choose-owner select {
-  min-height: 0;
-}
-.drawer-actions .review-toggle {
-  width: auto;
-  min-width: 42px;
-}
-.drawer-actions .review-toggle span {
-  display: block;
-}
-.drawer-actions .decision label {
-  margin: 0;
-}
-.drawer-actions .primary {
-  margin: 0;
-}
+
 .drawer-actions .decision fieldset {
   display: grid;
   width: 100%;
 }
-.drawer-actions .decision label {
-  display: flex;
-  align-items: center;
+.confirm-buttons .primary:disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
 }
-.drawer-actions .decision label input {
-  flex-shrink: 0;
-}
-
 .records-heading {
   justify-content: space-between;
   margin-bottom: 12px;
@@ -708,55 +606,32 @@ select:focus-visible {
   font-size: 26px;
   margin: 6px 0 2px;
 }
-@media (max-width: 1340px) {
-  .case-list {
-    --cols: minmax(250px, 1fr) 112px 158px 148px 50px;
-  }
-  .case-columns,
-  .case-list li {
-    padding-inline: 14px;
-    gap: 6px;
-  }
+
+@media (max-width: 1180px) {
   .case-filters {
-    gap: 10px;
+    gap: 12px;
   }
   .case-filters button {
     gap: 4px;
   }
   .queue-head {
     gap: 16px;
-    padding-inline: 15px;
+    padding-inline: 14px;
   }
-  .case-context {
-    gap: 6px;
-  }
-}
-@media (max-width: 1180px) {
-  .case-list {
-    --cols: minmax(224px, 1fr) 104px 148px 136px 46px;
-  }
-  .dismiss,
-  .resolve,
-  .take-case {
-    padding-inline: 7px;
-  }
-  .case-id {
-    display: none;
-  }
-  .case-filters button {
-    font-size: 12px;
-  }
-  .case-filters span {
-    padding-inline: 4px;
+  .case-columns,
+  .case-list li {
+    padding-inline: 14px;
+    grid-template-columns: minmax(0, 1fr) 124px 84px 125px;
   }
 }
-
 @media (max-width: 900px) {
-  .case-list {
-    --cols: minmax(190px, 1fr) 108px 150px 128px 42px;
-  }
-  .case-filters {
+  .case-filters,
+  .decision-filter,
+  .exact-status {
     display: none;
+  }
+  .mobile-filter {
+    display: inline;
   }
   .status-select {
     display: block;
@@ -765,71 +640,50 @@ select:focus-visible {
   .filter-tools {
     margin-left: 0;
   }
-  .case-columns,
-  .case-list li {
-    padding-inline: 12px;
-  }
-  .state-label,
-  .take-case,
-  .resolve,
-  .dismiss {
-    font-size: 12px;
-  }
 }
 @media (max-width: 760px) {
   .case-columns {
     display: none;
   }
   .case-list li {
-    grid-template-columns: 1fr auto auto;
-    gap: 10px 6px;
-    padding: 12px 14px;
-  }
-  .case-identity {
-    grid-column: 1/-1;
-  }
-  .case-list .state-label {
-    display: none;
-  }
-  .mobile-state {
-    display: inline;
-    color: var(--body);
-    font-weight: 550;
-  }
-  .case-list .assignee {
-    grid-column: 1;
-  }
-  .review-toggle {
-    width: 42px;
-    padding: 0;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .review-toggle span {
-    display: block;
-    font-size: 10px;
-  }
-  .take-case,
-  .choose-owner,
-  .resolve,
-  .dismiss,
-  .review-toggle {
-    min-height: 42px;
-  }
-  .choose-owner select {
-    font-size: 16px;
-  }
-  .choose-owner {
-    padding-inline: 10px;
-  }
-  .case-context {
-    gap: 8px;
-  }
-  .case-id {
-    display: none;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: "incident incident incident" "asset time decision";
+    padding: 8px 13px;
+    gap: 2px 10px;
   }
   .case-open {
-    min-height: 30px;
+    grid-template-columns: auto 1fr 16px;
+    min-height: 44px;
+  }
+  .inline-asset,
+  .case-age {
+    font-size: 12px;
+  }
+  .next-check {
+    grid-column: 1/-1;
+    grid-row: auto;
+    margin: 5px 0 6px;
+  }
+  .decision-options {
+    grid-column: 1/-1;
+    grid-row: 3;
+    margin: 5px 0;
+    width: 100%;
+  }
+  .decision-options button {
+    flex: 1;
+  }
+  .inline-asset,
+  .decision-trigger,
+  .decision-options button,
+  .filter-tools,
+  .status-select,
+  .decision label {
+    min-height: 44px;
+  }
+  .decision-trigger {
+    width: 117px;
+    padding-inline: 7px;
   }
   .queue-head {
     min-height: 56px;
@@ -856,7 +710,6 @@ select:focus-visible {
   }
   .filter-tools {
     padding-inline: 8px;
-    min-height: 40px;
   }
 }
 @media (max-width: 710px) {
@@ -888,14 +741,6 @@ select:focus-visible {
   }
   .metric-note {
     font-size: 11px;
-  }
-  .case-feedback {
-    font-size: 12px;
-    padding-inline: 12px;
-    gap: 5px;
-  }
-  .case-feedback button {
-    min-height: 44px;
   }
   .decision {
     padding: 12px;
@@ -932,53 +777,13 @@ select:focus-visible {
     flex-wrap: wrap;
     gap: 8px;
   }
-  .review-page {
-    order: 1;
-    flex-basis: 100%;
-    min-height: 44px;
-    margin: 0;
-    background: var(--soft);
-    border-radius: 8px;
-  }
-}
-@media (max-width: 420px) {
-  .case-id {
-    display: none;
-  }
-  .case-list li {
-    padding-inline: 12px;
-  }
-  .assigned {
-    font-size: 12px;
-    gap: 4px;
-    padding-inline: 5px;
-  }
-  .case-context {
-    gap: 7px;
-  }
 }
 @media (max-width: 365px) {
   .case-list li {
-    gap: 6px 2px;
+    gap: 2px 5px;
     padding-inline: 9px;
   }
-  .take-case svg,
-  .assigned .initials,
-  .inline-asset svg {
-    display: none;
-  }
-  .choose-owner.assigned {
-    max-width: 100px;
-    gap: 2px;
-  }
-  .case-list .review-toggle {
-    width: 36px;
-    min-width: 36px;
-  }
-  .case-context {
-    gap: 5px;
-    font-size: 11px;
-  }
+  .inline-asset svg,
   .titlebar .time svg:first-child {
     display: none;
   }

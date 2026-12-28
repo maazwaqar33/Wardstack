@@ -1,16 +1,25 @@
-import { useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
+  Ban,
+  Check,
   ChevronDown,
+  Circle,
+  CircleCheck,
+  CircleDashed,
+  CircleX,
   History,
   RotateCcw,
-  UserPlus,
-  Check,
-  CheckCheck,
-  CircleCheck,
 } from "lucide-react";
-import { Tip } from "./Primitives";
-export type CaseState = "Open" | "Investigating" | "Resolved" | "Dismissed";
-export type Decision = { state: CaseState; reason: string; owner?: string };
+
+const icons = {
+  Open: Circle,
+  "In review": CircleDashed,
+  Blocked: Ban,
+  Resolved: CircleCheck,
+  Dismissed: CircleX,
+};
+export type CaseState = keyof typeof icons;
+export type Decision = { state: CaseState; reason: string };
 export type CaseLog = Record<string, Decision[]>;
 export type Update = (id: string, entry: Decision) => void;
 export function statusOf(log: CaseLog, id: string): CaseState {
@@ -18,226 +27,274 @@ export function statusOf(log: CaseLog, id: string): CaseState {
 }
 export function activeCase(log: CaseLog, id: string) {
   const state = statusOf(log, id);
-  return state === "Open" || state === "Investigating";
+  return state !== "Dismissed" && state !== "Resolved";
 }
 
-// Only the bundled preview offers sample teammates. No account or API grants are changed.
-export const self = "Jordan Davis";
-const team = [self, "Sam Rivera", "Mina Chen"];
-type Choice = "Resolved" | "Dismissed";
+const transitions = {
+  Open: ["In review", "Dismissed"],
+  "In review": ["Resolved", "Blocked"],
+  Blocked: ["In review"],
+  Resolved: ["Open"],
+  Dismissed: ["Open"],
+} as const satisfies Record<CaseState, readonly CaseState[]>;
+const labels = {
+  Open: "Reopen",
+  "In review": "Review",
+  Resolved: "Resolve",
+  Blocked: "Blocked",
+  Dismissed: "Dismiss",
+};
+const reasons = {
+  Resolved: ["Signal recovered", "Cause corrected"],
+  Dismissed: ["Expected activity", "Duplicate", "False positive"],
+};
+type Closing = keyof typeof reasons;
+
+function Confirmation({
+  id,
+  choice,
+  confirm,
+  cancel,
+}: {
+  id: string;
+  choice: Closing;
+  confirm: (reason: string) => void;
+  cancel: () => void;
+}) {
+  const form = useRef<HTMLFormElement>(null);
+  const [reason, setReason] = useState("");
+  const noun = choice === "Resolved" ? "resolution" : "dismissal";
+  useLayoutEffect(() => {
+    form.current?.querySelector("input")?.focus({ preventScroll: true });
+    form.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+  return (
+    <form
+      className="decision"
+      ref={form}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          cancel();
+        }
+      }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (reason) confirm(reason);
+      }}
+    >
+      <fieldset>
+        <legend>
+          Reason for {noun} · {id}
+        </legend>
+        {reasons[choice].map((item) => (
+          <label key={item}>
+            <input
+              type="radio"
+              name="reason"
+              required
+              checked={reason === item}
+              onChange={() => setReason(item)}
+            />
+            {item}
+          </label>
+        ))}
+      </fieldset>
+      <div className="confirm-buttons">
+        <button type="submit" disabled={!reason} className="primary">
+          <Check size={15} />
+          Confirm {noun}
+        </button>
+        <button type="button" className="link" onClick={cancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
 
 export function CaseActions({
   id,
   history,
   update,
-  reviewed,
-  toggle,
   inline = false,
 }: {
   id: string;
   history: Decision[];
   update: Update;
-  reviewed: boolean;
-  toggle: () => void;
   inline?: boolean;
 }) {
-  const current = history[0]?.state ?? "Open";
-  const owner = history[0]?.owner;
-  const active = current === "Open" || current === "Investigating";
-  const [choice, choose] = useState<Choice | null>(null);
-  const [reason, setReason] = useState("");
-  const action = useRef<HTMLButtonElement | null>(null);
-  const reasons =
-    choice === "Resolved"
-      ? ["Signal recovered", "Cause corrected"]
-      : ["Expected activity", "Duplicate", "False positive"];
-  function assign(person: string) {
-    if (person === owner) return;
-    update(
-      id,
-      person
-        ? {
-            state: "Investigating",
-            owner: person,
-            reason: "Assigned to " + person,
-          }
-        : { state: "Open", reason: "Assignment removed" },
-    );
+  const state = history[0]?.state ?? "Open";
+  const Icon = icons[state];
+  const canUndoReview =
+    state === "In review" && history[1]?.state !== "Blocked";
+  function undoReview() {
+    if (canUndoReview) update(id, { state: "Open", reason: "Review undone" });
   }
-  function propose(state: Choice, button: HTMLButtonElement) {
-    requestAnimationFrame(() =>
-      button
-        .closest("li, .drawer-actions")
-        ?.querySelector("form")
-        ?.scrollIntoView({ block: "nearest" }),
-    );
-    action.current = button;
-    setReason("");
-    choose(state);
-  }
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const [choice, choose] = useState<Closing | null>(null);
+
+  const startAtEnd = useRef(false);
+  useLayoutEffect(() => {
+    if (!expanded || !menu.current) return;
+    const option = startAtEnd.current ? "button:last-child" : "button";
+    menu.current
+      .querySelector<HTMLButtonElement>(option)
+      ?.focus({ preventScroll: true });
+    menu.current.scrollIntoView({ block: "nearest" });
+  }, [expanded]);
+
+  useEffect(() => {
+    if (!expanded && !choice) return;
+    // Let an adjacent row receive the click before collapsing this row.
+    function outside(event: MouseEvent) {
+      const target = event.target;
+      if (
+        !(target instanceof Element) ||
+        target.closest(".case-decision")?.contains(trigger.current)
+      )
+        return;
+      setExpanded(false);
+      if (target.closest(".decision-trigger")) choose(null);
+    }
+    document.addEventListener("click", outside, true);
+    return () => document.removeEventListener("click", outside, true);
+  }, [expanded, choice]);
+
   function cancel() {
+    setExpanded(false);
     choose(null);
-    action.current?.focus();
+    trigger.current?.focus({ preventScroll: true });
   }
-  const controls = (
+  function select(next: CaseState) {
+    setExpanded(false);
+    if (next === "Resolved" || next === "Dismissed") {
+      choose(next);
+      return;
+    }
+    const reason =
+      next === "Blocked"
+        ? "Review paused"
+        : next === "Open"
+          ? "Reopened"
+          : state === "Blocked"
+            ? "Review resumed"
+            : "Review started";
+    update(id, { state: next, reason });
+  }
+  const control = (
     <>
-      <div className="assignee">
-        {active ? (
-          <div className="assignment">
-            {!owner && (
-              <button
-                className="take-case"
-                onClick={() => assign(self)}
-                aria-label={"Assign to me, " + id}
-              >
-                <UserPlus size={15} />
-                Assign to me
-              </button>
-            )}
-            <label className={"choose-owner" + (owner ? " assigned" : "")}>
-              {owner && (
-                <>
-                  <span className="initials" aria-hidden="true">
-                    {owner
-                      .split(" ")
-                      .map((part) => part[0])
-                      .join("")}
-                  </span>
-                  {owner === self ? "You" : owner}
-                </>
-              )}
-              <ChevronDown size={15} />
-              <select
-                aria-label={"Assignee for " + id}
-                value={owner ?? ""}
-                onChange={(e) => assign(e.target.value)}
-              >
-                <option value="">Unassigned</option>
-                {team.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                    {name === self ? " (you)" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        ) : (
-          <span className="closed-owner">
-            {owner === self ? "You" : (owner ?? "Unassigned")}
-          </span>
-        )}
-      </div>
-      <div className="decisions">
-        {active ? (
-          <>
-            {current === "Investigating" && (
-              <button
-                className="resolve"
-                onClick={(e) => propose("Resolved", e.currentTarget)}
-              >
-                Resolve
-              </button>
-            )}
-            <button
-              className="dismiss"
-              onClick={(e) => propose("Dismissed", e.currentTarget)}
-            >
-              Dismiss
-            </button>
-          </>
-        ) : (
-          <button
-            className="resolve"
-            onClick={() =>
-              update(id, { state: "Open", reason: "Reopened for review" })
-            }
-          >
-            <RotateCcw size={14} />
-            Reopen
-          </button>
-        )}
-      </div>
-      <Tip
-        label={
-          reviewed ? "Undo review" : "Mark reviewed without changing status"
-        }
+      <div
+        className="case-decision"
+        onBlur={(e) => {
+          if (
+            !e.currentTarget.contains(e.relatedTarget) &&
+            e.relatedTarget?.matches(":focus-visible")
+          )
+            setExpanded(false);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            cancel();
+            return;
+          }
+          const forward = e.key === "ArrowDown" || e.key === "ArrowRight";
+          if (!forward && e.key !== "ArrowUp" && e.key !== "ArrowLeft") return;
+          e.preventDefault();
+          const options = Array.from(
+            menu.current?.querySelectorAll("button") ?? [],
+          );
+          if (!options.length) {
+            startAtEnd.current = !forward;
+            choose(null);
+            setExpanded(true);
+            return;
+          }
+          const current = options.indexOf(
+            document.activeElement as HTMLButtonElement,
+          );
+          options[
+            (current + (forward ? 1 : -1) + options.length) % options.length
+          ].focus();
+        }}
       >
         <button
-          className="review-toggle"
-          aria-label={(reviewed ? "Undo review for " : "Review ") + id}
-          data-reviewed={reviewed}
-          onClick={toggle}
-        >
-          {reviewed ? <CheckCheck size={18} /> : <CircleCheck size={18} />}
-          <span>{reviewed ? "Undo" : "Review"}</span>
-        </button>
-      </Tip>
-      {choice && (
-        <form
-          className="decision"
+          className="decision-trigger"
+          data-state={state}
+          ref={trigger}
+          aria-label={state + ", decision for " + id}
+          aria-expanded={expanded}
+          aria-keyshortcuts={canUndoReview ? "Control+z Meta+z" : undefined}
           onKeyDown={(e) => {
-            if (e.key === "Escape") {
+            if (
+              canUndoReview &&
+              (e.ctrlKey || e.metaKey) &&
+              !e.shiftKey &&
+              e.key.toLowerCase() === "z"
+            ) {
               e.preventDefault();
-              cancel();
+              undoReview();
             }
           }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!reason) return;
-            update(id, { state: choice, reason, owner });
+          aria-controls={expanded ? menuId : undefined}
+          onClick={() => {
             choose(null);
+            startAtEnd.current = false;
+            setExpanded(!expanded);
           }}
         >
-          <fieldset>
-            <legend>
-              {choice === "Resolved"
-                ? "Reason for resolution"
-                : "Reason for dismissal"}{" "}
-              · {id}
-            </legend>
-            {reasons.map((item, i) => (
-              <label key={item}>
-                <input
-                  type="radio"
-                  name="reason"
-                  autoFocus={i === 0}
-                  required
-                  checked={reason === item}
-                  onChange={() => setReason(item)}
-                />
-                {item}
-              </label>
-            ))}
-          </fieldset>
-          <div className="confirm-buttons">
-            <button type="submit" disabled={!reason} className="primary">
-              <Check size={15} />
-              {choice === "Resolved"
-                ? "Confirm resolution"
-                : "Confirm dismissal"}
-            </button>
-            <button type="button" className="link" onClick={cancel}>
-              Cancel
-            </button>
+          <Icon size={15} />
+          {state}
+          <ChevronDown size={14} />
+        </button>
+        {expanded && (
+          <div
+            className="decision-options"
+            role="group"
+            aria-label={"Decision for " + id}
+            id={menuId}
+            ref={menu}
+          >
+            {transitions[state].map((next) => {
+              const Action = next === "Open" ? RotateCcw : icons[next];
+              return (
+                <button key={next} onClick={() => select(next)}>
+                  <Action size={16} />
+                  {state === "Blocked" ? "Resume review" : labels[next]}
+                </button>
+              );
+            })}
           </div>
-        </form>
+        )}
+      </div>
+      {choice && (
+        <Confirmation
+          id={id}
+          choice={choice}
+          cancel={cancel}
+          confirm={(reason) => update(id, { state: choice, reason })}
+        />
       )}
     </>
   );
-  if (inline) return controls;
+  if (inline) return control;
   return (
-    <section className="case-review" aria-label="Investigation">
-      <div className={"state-label " + current} tabIndex={-1} role="status">
-        <i />
-        {current}
+    <section className="case-review" aria-label="Incident decision">
+      <div className="drawer-actions">
+        <h3>Decision</h3>
+        {control}
       </div>
-      <div className="drawer-actions">{controls}</div>
-      <small>Sample assignments only · No asset changes</small>
+      {state === "Blocked" && (
+        <p>Review is paused. The incident remains active.</p>
+      )}
       {history.length > 0 && (
         <div className="case-log">
           <h3>
-            <History size={16} />
+            <History size={15} />
             Activity
           </h3>
           <ol>
@@ -245,6 +302,11 @@ export function CaseActions({
               <li key={history.length - index}>
                 <strong>{state}</strong>
                 <span>{reason}</span>
+                {index === 0 && canUndoReview && (
+                  <button className="link undo-review" onClick={undoReview}>
+                    Undo review
+                  </button>
+                )}
               </li>
             ))}
           </ol>

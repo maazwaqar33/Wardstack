@@ -64,6 +64,10 @@ export function Modal({
         <Dialog.Content
           className={"modal " + variant}
           aria-describedby={undefined}
+          onEscapeKeyDown={(e) => {
+            if (document.activeElement?.closest(".decision-options, .decision"))
+              e.preventDefault();
+          }}
           onCloseAutoFocus={(e) => e.preventDefault()}
           onOpenAutoFocus={(e) => {
             const search =

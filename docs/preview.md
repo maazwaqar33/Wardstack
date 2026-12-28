@@ -11,7 +11,9 @@ On a phone, use the bottom shortcuts to jump to incidents, events or assets. The
 | Ctrl K or ⌘ K | Search the sample workspace |
 | Ctrl / or ⌘ / | Focus the filter in the current list |
 | Enter in search | Open the first matching incident or asset |
-| Escape | Close details and return to the list or control that opened them |
+| Arrow keys on a decision | Open the choices and move between them |
+| Ctrl Z or ⌘ Z on a newly started review | Undo the review while its decision control has focus |
+| Escape | Cancel the current choice or confirmation. Press again to close the details panel. |
 
 For an offline demonstration, prepare the build on a connected development machine with `npm run build`. Transfer only the generated `dist` directory including its notices. Serve it at the root of an existing loopback HTTP server. Opening the HTML file directly can prevent modules from loading. The application needs no external assets. A server using precompressed files must negotiate Brotli and send the correct content type, Content-Encoding and Vary headers.
 

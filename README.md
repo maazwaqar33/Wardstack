@@ -14,11 +14,11 @@ npm ci --ignore-scripts
 npm run dev
 ```
 
-Open [the local preview](http://127.0.0.1:5173). Select **Guided tour** in the navigation or press **Ctrl K** or **⌘ K** to find an incident or asset. Review marks reset on a full browser reload. The theme stays in browser storage.
+Open [the local preview](http://127.0.0.1:5173). Select **Guided tour** in the navigation or press **Ctrl K** or **⌘ K** to find an incident or asset. Sample decisions reset on a full browser reload. The theme stays in browser storage.
 
 ## What to explore
 
-- Select **Critical incidents**, inspect the evidence and undo a review.
+- Select **Critical incidents** and use the **Open** control on a row to start a review or dismiss the case.
 - Open **Unknown** in asset coverage to see which signals need verification.
 - Change the activity window and use the chart arrow keys or open **Event explorer** for the table.
 - Try **Settings** to see empty and disconnected states. Restore sample data from either state.

@@ -1043,62 +1043,12 @@ dd {
 .case-review {
   padding-top: 20px;
 }
-.case-state,
-.case-state span,
-.case-buttons,
-.case-meta,
 .case-log h3,
 .case-log li {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-}
-.case-state {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--link);
-  border-radius: 6px;
-}
-.case-state span {
-  margin-left: auto;
-  color: var(--body);
-  font-size: 12px;
-  font-weight: 500;
-}
-.case-review label {
-  display: grid;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 550;
-  margin-bottom: 12px;
-}
-.case-review select {
-  width: 100%;
-  min-height: 40px;
-}
-.case-buttons {
-  gap: 20px;
-}
-.case-buttons .primary {
-  margin: 0;
-  gap: 8px;
-  min-height: 42px;
-}
-.case-buttons .primary:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
-}
-.case-meta {
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--muted);
-  font-size: 12px;
-  padding: 18px 0;
-  border-bottom: 1px solid var(--border);
-}
-.case-meta .link {
-  gap: 6px;
 }
 .case-log h3 {
   font-size: 13px;

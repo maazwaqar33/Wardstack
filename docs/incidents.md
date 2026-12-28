@@ -6,12 +6,20 @@ Wardstack groups matching records into cases for one workspace and location. The
 
 Work directly in the **Incidents** list on the overview. Active critical rows show the latest signal and a suggested check. Select the asset for its reporting status or the incident title for impact, evidence and activity. Notifications open the same details.
 
-- **Assign to me** starts an investigation. The arrow beside it lets you choose a sample teammate. Select an existing assignee to transfer the case or choose **Unassigned** to return it to Open. **Undo** restores the last assignment. **Mine** shows your active investigations.
-- **Resolve** appears after assignment. **Dismiss** is available on open and investigating cases. Select a reason in the row and confirm, or cancel to leave the case unchanged. Reopen a closed case from the update message or the **Resolved** or **Dismissed** list.
-- **Review** marks a case for you alone. Use the check icon beside a row or **Mark page reviewed** below the list. Undo the latest batch without losing earlier marks. Neither action changes case status.
-- **Filters** lets you search by title, ID, asset or assignee and narrow by severity. **Save filter** stores the search, severity and status for this browser tab when session storage is available.
+The **Decision** control shows the current state. Select it to see the next choices in the same row. The incident details use the same control.
 
-Teammates and transfers are local examples. Reloading resets the decisions and personal marks. The owner API below supports only the installation owner.
+| Current state | Available choices |
+| --- | --- |
+| Open | **Review** starts a review. **Dismiss** closes a case that needs no further work. |
+| In review | **Resolve** closes a completed case. **Blocked** pauses work and keeps the incident active. |
+| Blocked | **Resume review** returns the case to In review. |
+| Resolved or Dismissed | Select **Reopen** in the **Closed** list to return the case to Open. |
+
+If you started a review by mistake, select the incident title and choose **Undo review** under **Activity**. For **Resolve** and **Dismiss**, choose a reason and confirm in the row. **Cancel** or Escape leaves the state unchanged.
+
+Use **Filters** to search by title, ID, source or asset and narrow by severity or state. **Save filter** stores the search, severity and state for this browser tab when session storage is available.
+
+Reloading resets sample decisions. **Blocked** describes the review only and has no effect on an asset or network traffic. The preview runs separately from the owner API below.
 
 ## Run detection in an isolated installation
 

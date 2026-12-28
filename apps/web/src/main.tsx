@@ -12,8 +12,6 @@ import {
   CircleHelp,
   Command,
   Database,
-  Undo2,
-  X,
   Menu,
   Moon,
   Radar,
@@ -56,7 +54,7 @@ const nav = [
 const steps = [
   [
     "Start with critical incidents",
-    "Use Assign to me to start work directly in the list. Choose an assignee with the arrow, or select the title for evidence and history.",
+    "Use the decision menu on a row to review or dismiss a case. Select the title for evidence and history.",
     "Incidents",
     "Critical",
   ],
@@ -94,14 +92,24 @@ function App() {
         sessionStorage.getItem("savedIncidentFilters") ?? "[]",
       );
       return Array.isArray(filters)
-        ? filters.filter(
-            (v) =>
-              v &&
-              typeof v.q === "string" &&
-              typeof v.status === "string" &&
-              typeof v.filter === "string" &&
-              v.index === 0,
-          )
+        ? filters
+            .filter(
+              (v) =>
+                v &&
+                typeof v.q === "string" &&
+                typeof v.status === "string" &&
+                typeof v.filter === "string" &&
+                v.index === 0,
+            )
+            .map((v) => ({
+              ...v,
+              status:
+                v.status === "Investigating"
+                  ? "In review"
+                  : v.status === "Mine"
+                    ? "Active"
+                    : v.status,
+            }))
         : [];
     } catch {
       return [];
@@ -131,23 +139,8 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [reload, setReload] = useState(0);
   const [seen, setSeen] = useState(false);
-  const [reviewed, setReviewed] = useState<string[]>([]);
   const [trail, setTrail] = useState<Panel[]>([]);
-  const [batch, setBatch] = useState<string[]>([]);
   const [announcement, announce] = useState("");
-  function toggle(id: string) {
-    const done = reviewed.includes(id);
-    setReviewed(
-      done ? reviewed.filter((key) => key !== id) : [...reviewed, id],
-    );
-    setBatch((prev) => prev.filter((key) => key !== id));
-    announce(id + (done ? " review removed" : " marked reviewed"));
-  }
-  function reviewPage(ids: string[]) {
-    setBatch(ids);
-    setReviewed([...reviewed, ...ids]);
-    announce(ids.length + " marked reviewed. Case statuses unchanged.");
-  }
   const [log, setLog] = useState<CaseLog>({});
   const active = incidents.filter((i) => activeCase(log, i.id));
   const [empty, setEmpty] = useState(false);
@@ -155,13 +148,7 @@ function App() {
   const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
   const data = series(period);
-  const [recent, setRecent] = useState<{
-    id: string;
-    decision: Decision;
-    previous?: Decision;
-  } | null>(null);
   function decide(id: string, decision: Decision) {
-    const previous = log[id]?.[0];
     const inList = !panel;
     const row = document.querySelector<HTMLElement>(
       'li[data-case-id="' + id + '"]',
@@ -170,37 +157,25 @@ function App() {
       document.querySelectorAll(".case-list li"),
     ).findIndex((el) => el === row);
     setLog((prev) => ({ ...prev, [id]: [decision, ...(prev[id] ?? [])] }));
-    setRecent({ id, decision, previous });
     announce(id + " · " + decision.state + " · " + decision.reason);
     requestAnimationFrame(() => {
       if (!inList) {
         document
-          .querySelector<HTMLElement>(".case-review .state-label")
+          .querySelector<HTMLElement>(".case-review .decision-trigger")
           ?.focus();
         return;
       }
       const buttons = document.querySelectorAll<HTMLElement>(".case-open");
       const next = row?.isConnected
-        ? (row.querySelector<HTMLElement>(".choose-owner select,.take-case") ??
-          row.querySelector<HTMLElement>(".case-open"))
+        ? row.querySelector<HTMLElement>(".decision-trigger")
         : buttons[Math.min(before, buttons.length - 1)];
-      (next ?? document.getElementById("cases"))?.focus({
-        preventScroll: true,
-      });
+      const focusTarget =
+        next ??
+        document.querySelector<HTMLElement>("#cases .empty button") ??
+        document.getElementById("cases");
+      focusTarget?.focus({ preventScroll: true });
+      focusTarget?.scrollIntoView({ block: "nearest" });
     });
-  }
-  function undoAssignment() {
-    if (!recent) return;
-    const { id, previous } = recent;
-    const entry: Decision = {
-      state: previous?.state ?? "Open",
-      owner: previous?.owner,
-      reason: previous?.owner
-        ? "Restored assignment to " + previous.owner
-        : "Assignment undone",
-    };
-    decide(id, entry);
-    setRecent(null);
   }
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -257,7 +232,9 @@ function App() {
       const fallback =
         rows[Math.min(rowIndex.current, rows.length - 1)] ??
         document.querySelector<HTMLElement>(
-          ".case-filters [aria-pressed=true]",
+          matchMedia("(max-width: 900px)").matches
+            ? ".status-select"
+            : ".case-filters [aria-pressed=true]",
         ) ??
         heading.current;
       if (trigger.current?.isConnected && trigger.current !== document.body) {
@@ -268,7 +245,6 @@ function App() {
   }
   function go(destination: string, selected?: string) {
     setPage(destination);
-    setRecent(null);
     if (selected !== undefined) {
       setViews((prev) => ({
         ...prev,
@@ -384,7 +360,6 @@ function App() {
         }[panel ?? "menu"];
   function details(item: Incident | Asset) {
     if ("title" in item) {
-      const done = reviewed.includes(item.id);
       return (
         <>
           <div className="case-summary">
@@ -417,9 +392,7 @@ function App() {
             id={item.id}
             key={item.id + (log[item.id]?.length ?? 0)}
             history={log[item.id] ?? []}
-            reviewed={done}
             update={decide}
-            toggle={() => toggle(item.id)}
           />
         </>
       );
@@ -608,48 +581,10 @@ function App() {
         );
     }
   }
-  const feedback = recent && (
-    <div className="case-feedback">
-      <span>
-        <strong>{recent.id}</strong> ·{" "}
-        {recent.decision.state === "Resolved" ||
-        recent.decision.state === "Dismissed"
-          ? recent.decision.state
-          : recent.decision.reason}
-      </span>
-      {recent.decision.state === "Resolved" ||
-      recent.decision.state === "Dismissed" ? (
-        <button
-          onClick={() => {
-            decide(recent.id, {
-              state: "Open",
-              reason: "Reopened for review",
-            });
-            setRecent(null);
-          }}
-        >
-          <Undo2 size={15} />
-          Reopen
-        </button>
-      ) : (
-        (recent.decision.state === "Investigating" ||
-          recent.previous?.state === "Investigating") && (
-          <button onClick={undoAssignment}>
-            <Undo2 size={15} />
-            Undo
-          </button>
-        )
-      )}
-      <button aria-label="Close update" onClick={() => setRecent(null)}>
-        <X size={16} />
-      </button>
-    </div>
-  );
   function explorer(list: string) {
     return (
       <Explorer
         page={list}
-        feedback={feedback}
         decide={decide}
         saved={saved}
         save={save}
@@ -662,17 +597,8 @@ function App() {
           }
         }
         change={(view) => setViews((prev) => ({ ...prev, [list]: view }))}
-        toggle={toggle}
-        reviewPage={reviewPage}
-        batchCount={batch.length}
-        undoBatch={() => {
-          setReviewed(reviewed.filter((id) => !batch.includes(id)));
-          setBatch([]);
-          announce("Page review undone");
-        }}
         data={data}
         log={log}
-        reviewed={reviewed}
         select={show}
       />
     );
