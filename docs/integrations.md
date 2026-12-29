@@ -18,7 +18,7 @@ This is an experimental single-owner installation for an isolated Linux environm
 
 ### Prepare an installation
 
-Build the web bundle as described in the README. From the repository root, use Go 1.27 to build the commands with `go build -o bin/ ./cmd/...`. Set up an empty MySQL Community 8.4 database named `wardstack` on a private address with verified TLS. Configure private DNS and a trusted certificate covering the owner hostname and enrollment IP. Use a separate trusted issuer for agent certificates.
+For packaged installations follow [Package and install on Linux](#package-and-install-on-linux). For a source build, prepare the web bundle as described in the README. From the repository root, use Go 1.27 to build the commands with `go build -o bin/ ./cmd/...`. Set up an empty MySQL Community 8.4 database named `wardstack` on a private address with verified TLS. Configure private DNS and a trusted certificate covering the owner hostname and enrollment IP. Use a separate trusted issuer for agent certificates.
 
 Each command that uses MySQL takes `WARDSTACK_DB_ADDR` (private IP and port), `WARDSTACK_DB_CA` and its own `WARDSTACK_DB_PASSWORD_FILE`. The database certificate must cover the IP. Keep secrets in restricted files outside the checkout. Use dedicated database accounts restricted to the appropriate host and encrypted transport.
 
@@ -135,3 +135,90 @@ The read-only assessment marks a fresh reading **Low** when less than 10% is ava
 Each version includes the first and last observation times, sample count, first `revision` and `latest_revision`. Capacity figures come from the last observation. Use `/v1/events` for individual readings. Either the sample limit or the 50-version limit sets `partial` when data is omitted. The version limit alone leaves the newest reading intact.
 
 See [local notification delivery](notifications.md) for the optional SMTP worker and owner status report. See [detection and incident review](incidents.md) for detector and owner grants. See [retention, exports and recovery](recovery.md) for dedicated accounts, hold controls and the restore drill. Retention runs on demand. Monitor database growth. Production installation, external identity providers, a distributed session store and tamper-resistant audit evidence remain future work.
+
+## Package and install on Linux
+
+This experimental amd64 package targets Debian-family systems with systemd or Linux Docker Engine and Compose. It includes the nine commands, owner web assets, notices, five service units and a versioned Compose file. MySQL Community 8.4, DNS, certificates, system accounts and private configuration are managed separately. Use an isolated installation. The package contains no customer data, signing key or dashboard entry point. Installation does not initialize MySQL, start services or enable response execution.
+
+### Build and sign
+
+Use a clean build host with Go 1.27, Node 24, npm 11, Bash, binutils, OpenSSL 3, coreutils and dpkg. Build from reviewed source with the pinned dependencies available. The preparation step may need the package registries. Run the following from the checkout and choose a new version for each build.
+
+```sh
+version=0.1.1
+mkdir -p out
+(cd apps/web && npm ci --ignore-scripts && npm run build)
+go mod download
+node deploy/stage.mjs "out/stage-$version"
+bash deploy/package.sh "$version" "out/stage-$version" out
+deb="out/wardstack_${version}_amd64.deb"
+dpkg-deb --contents "$deb"
+```
+
+Review the artifact, notices, source availability obligations and release provenance before signing. Keep the signing key on a separate trusted signing system. The following example uses an externally provisioned P-256 key. Transfer the package and detached signature together. Never take the trusted public key, expected version or verifier from untrusted release media.
+
+```sh
+openssl dgst -sha256 -sign "$SIGNING_KEY" -out "$deb.sig" "$deb"
+bash deploy/release.sh verify "$version" "$deb" "$TRUSTED_PUBLIC_KEY"
+```
+
+Use a reviewed, locally protected copy of `deploy/release.sh` on the offline host. Set `version`, `deb` and `TRUSTED_PUBLIC_KEY` to the approved version, local package and independently provisioned public key. The verifier checks the signature over a private copy before reading package metadata. It also checks the name, architecture and expected version. The signature authenticates the package. Approval of a release version and key rotation remain operator responsibilities. See the [OpenSSL signature reference](https://docs.openssl.org/3.5/man1/openssl-dgst/).
+
+### Native services
+
+Run the following on the authorized target with administrative privileges. Prepare or update the configuration before starting any service.
+
+```sh
+bash deploy/release.sh install "$version" "$deb" "$TRUSTED_PUBLIC_KEY"
+systemd-sysusers /usr/lib/sysusers.d/wardstack.conf
+systemctl daemon-reload
+systemd-analyze verify /usr/lib/systemd/system/wardstack-*.service
+```
+
+Commands are in `/usr/lib/wardstack/bin`. Each daemon runs as `wardstack-<role>`. Give each role its own `/etc/wardstack/<role>/service.env` and only the files it needs. Keep the directory root-managed with traverse access for that role. Keep credential files regular, owned by the role and mode 0600. Use plain `NAME=value` lines with absolute paths, no inline secrets, shell expansion or quotes. The agent needs a persistent private directory at `/var/lib/wardstack-agent` with mode 0700. Store the spool key separately.
+
+| Role | Profile | Container UID and GID | Memory and CPU ceiling | Configuration |
+| --- | --- | --- | --- | --- |
+| access | core | 65001 | 512 MiB, 1 CPU | [Owner settings](#start-the-owner-console) and access database role. The web directory is supplied. |
+| control-plane | core | 65002 | 256 MiB, 1 CPU | Ingestion database role, listener, server certificate and key, agent CA and approved agent network |
+| detect | core | 65003 | 128 MiB, half a CPU | [Detector grants](incidents.md#run-detection-in-an-isolated-installation) and scope IDs |
+| notify | mail | 65004 | 128 MiB, half a CPU | [Relay settings and grants](notifications.md), scope IDs and approved test recipient |
+| agent | agent | 65005 | 128 MiB, quarter CPU | [Enrolled agent](#enroll-an-agent), controller address and [queue settings](#buffer-samples-on-linux) |
+| migrate | maintenance | 65006 | 128 MiB, half a CPU in Compose | Dedicated migration role. Run explicitly, never as a daemon. |
+
+Native service units and Compose profiles set a 64-task limit, 1,024 file descriptors and no core dumps per service. These are initial limits for rehearsal. Measure CPU, queue growth, memory pressure, latencies and restart counts before selecting production values. Budget for MySQL separately.
+
+1. Prepare the database and [role grants](#prepare-an-installation). Back up an existing installation before migrating. Run `/usr/lib/wardstack/bin/migrate` with only its dedicated settings.
+2. Initialize vault and setup files as the access identity using the [owner procedure](#start-the-owner-console). Set `WARDSTACK_WORKSPACE` and `WARDSTACK_LOCATION` consistently in access, detect and notify environments. Start `systemctl start wardstack-access wardstack-control-plane wardstack-detect` and verify the owner origin and enrollment listener.
+3. Enroll the agent and initialize its spool key as the agent identity. Start `systemctl start wardstack-agent`. The default collects a minute heartbeat. Add only approved inventory flags through an agent unit override replacing `ExecStart`. Start `wardstack-notify` separately after the relay drill. Enable boot startup only after validation.
+
+### Compose services
+
+For Compose, extract the same verified package into a new directory. Use a private, trusted Docker host. Each service uses a numeric non-root identity, read-only root, dropped capabilities, bounded logs and one private configuration mount. The agent also mounts writable state. Verify that the listed IDs are suitable on the host and adapt ownership to any user namespace mapping. Host networking preserves private listener addresses and the source networks used by Wardstack. It shares the host network namespace. Restrict host interfaces and egress independently. See [Compose service settings](https://docs.docker.com/reference/compose-file/services/).
+
+```sh
+bash deploy/release.sh extract "$version" "$deb" "$TRUSTED_PUBLIC_KEY"
+cd "wardstack-$version/usr/lib/wardstack"
+docker build --pull=false --network=none -t "wardstack:$version" .
+export WARDSTACK_WORKSPACE=1 WARDSTACK_LOCATION=2
+docker compose --profile core config --quiet
+```
+
+Use the approved scope IDs in the invoking environment. Compose uses these for the access service and worker arguments. Each service reads its own `service.env` from the role directory. Compose must support raw env files and non-creating bind mounts. Set `WARDSTACK_CONFIG` and `WARDSTACK_AGENT_STATE` to change the host roots. Paths inside containers stay under `/etc/wardstack/<role>` and `/var/lib/wardstack-agent`. Missing directories must be provisioned before startup. Use the extracted commands under the matching identities for initial key creation, setup and enrollment. Only the selected profiles need credentials.
+
+```sh
+docker compose --profile maintenance run --rm --no-deps migrate
+docker compose --profile core up -d --pull never
+# After enrollment and queue initialization on the agent host
+docker compose --profile agent up -d --pull never
+```
+
+Use `--profile mail` only with an approved relay. Avoid starting all profiles at once. Build solely from the extracted application directory. The image starts from scratch and contains the packaged output. The repository root is excluded from Docker builds. Protect the local image store and record the built image ID.
+
+### Verify, upgrade and roll back
+
+Check service logs for startup failures and repeated restarts. Verify the HTTPS name and certificate with the configured trust root. Confirm access setup or sign-in, the enrolled source ID, a fresh heartbeat and a successful detector pass. Use the [coverage reader](#enroll-an-agent) or owner inventory to confirm receipt. With the agent stopped, verify pending, quarantined and refused counts using `agent -status`. Preserve state across restarts. A running process alone is insufficient evidence of delivery.
+
+Before upgrading, verify both packages and preserve the previous image ID, configuration, encrypted backup, vault key, certificates and queue. Stop affected services, including the optional mail worker, before changing binaries. Drain queues where possible. Use the new package and migrate once with the dedicated account. Start the controller and owner service before newer agents. Repeat the checks above before enabling mail.
+
+If verification fails, stop the affected services. With a compatible schema, use `bash deploy/release.sh rollback "$previous_version" "$previous_deb" "$TRUSTED_PUBLIC_KEY"`, reload systemd and restore matching configuration. Compose operators can extract and rebuild the previous signed package or select the retained verified image with its matching Compose file. Recreate only the selected services. A package downgrade cannot reverse schema changes. If the schema changed, use the [matching backup and empty-target recovery procedure](recovery.md) before restarting the earlier version. Reconcile pending notifications, queue state and any events since the backup before resuming delivery.

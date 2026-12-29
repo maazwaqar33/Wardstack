@@ -4,6 +4,8 @@ A self-hosted security and observability workspace in development. Wardstack bri
 
 **Development status** — the dashboard uses synthetic data. A separate [owner console and Linux agent](docs/integrations.md#owner-console-and-linux-agent) support passkey onboarding, certificate enrollment, buffered heartbeat delivery and reporting gap history in an isolated environment. The [incident guide](docs/incidents.md) covers detection rules and investigation. The [operator guide](docs/recovery.md) covers retention, encrypted exports and backup recovery. No enforcement engine is enabled.
 
+The [Linux deployment guide](docs/integrations.md#package-and-install-on-linux) covers building a Debian amd64 package, verifying signed offline releases, systemd and optional Compose profiles. Use these in an isolated environment while deployment acceptance is in progress.
+
 ## Try it locally
 
 Use Node.js 24 and npm. From the repository root, run

@@ -1,0 +1,110 @@
+name: wardstack
+x-runtime: &runtime
+  image: wardstack:@VERSION@
+  platform: linux/amd64
+  pull_policy: never
+  network_mode: host
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 64
+  mem_limit: 128m
+  cpus: 0.50
+  stop_grace_period: 30s
+  restart: "on-failure:3"
+  logging:
+    driver: local
+    options: { max-size: "10m", max-file: "3" }
+  ulimits:
+    core: 0
+    nofile: 1024
+
+x-private: &private
+  type: bind
+  read_only: true
+  bind: { create_host_path: false }
+
+services:
+  access:
+    <<: *runtime
+    profiles: [core]
+    user: "65001:65001"
+    entrypoint: ["/usr/lib/wardstack/bin/access"]
+    cpus: 1.0
+    mem_limit: 512m
+    environment:
+      WARDSTACK_WEB_DIR: /usr/lib/wardstack/web
+      WARDSTACK_WORKSPACE: "${WARDSTACK_WORKSPACE:-0}"
+      WARDSTACK_LOCATION: "${WARDSTACK_LOCATION:-0}"
+    env_file:
+      - { path: "${WARDSTACK_CONFIG:-/etc/wardstack}/access/service.env", required: false, format: raw }
+    volumes:
+      - <<: *private
+        source: ${WARDSTACK_CONFIG:-/etc/wardstack}/access
+        target: /etc/wardstack/access
+  control-plane:
+    <<: *runtime
+    profiles: [core]
+    user: "65002:65002"
+    entrypoint: ["/usr/lib/wardstack/bin/control-plane"]
+    cpus: 1.0
+    mem_limit: 256m
+    env_file:
+      - { path: "${WARDSTACK_CONFIG:-/etc/wardstack}/control-plane/service.env", required: false, format: raw }
+    volumes:
+      - <<: *private
+        source: ${WARDSTACK_CONFIG:-/etc/wardstack}/control-plane
+        target: /etc/wardstack/control-plane
+  detect:
+    <<: *runtime
+    profiles: [core]
+    user: "65003:65003"
+    entrypoint: ["/usr/lib/wardstack/bin/detect"]
+    command: ["-watch", "-workspace", "${WARDSTACK_WORKSPACE:-0}", "-location", "${WARDSTACK_LOCATION:-0}"]
+    env_file:
+      - { path: "${WARDSTACK_CONFIG:-/etc/wardstack}/detect/service.env", required: false, format: raw }
+    volumes:
+      - <<: *private
+        source: ${WARDSTACK_CONFIG:-/etc/wardstack}/detect
+        target: /etc/wardstack/detect
+  notify:
+    <<: *runtime
+    profiles: [mail]
+    user: "65004:65004"
+    entrypoint: ["/usr/lib/wardstack/bin/notify"]
+    command: ["-watch", "-workspace", "${WARDSTACK_WORKSPACE:-0}", "-location", "${WARDSTACK_LOCATION:-0}"]
+    env_file:
+      - { path: "${WARDSTACK_CONFIG:-/etc/wardstack}/notify/service.env", required: false, format: raw }
+    volumes:
+      - <<: *private
+        source: ${WARDSTACK_CONFIG:-/etc/wardstack}/notify
+        target: /etc/wardstack/notify
+  agent:
+    <<: *runtime
+    profiles: [agent]
+    user: "65005:65005"
+    entrypoint: ["/usr/lib/wardstack/bin/agent"]
+    command: ["-watch"]
+    cpus: 0.25
+    env_file:
+      - { path: "${WARDSTACK_CONFIG:-/etc/wardstack}/agent/service.env", required: false, format: raw }
+    volumes:
+      - <<: *private
+        source: ${WARDSTACK_CONFIG:-/etc/wardstack}/agent
+        target: /etc/wardstack/agent
+      - type: bind
+        source: ${WARDSTACK_AGENT_STATE:-/var/lib/wardstack-agent}
+        target: /var/lib/wardstack-agent
+        bind: { create_host_path: false }
+  migrate:
+    <<: *runtime
+    profiles: [maintenance]
+    user: "65006:65006"
+    entrypoint: ["/usr/lib/wardstack/bin/migrate"]
+    restart: "no"
+    env_file:
+      - { path: "${WARDSTACK_CONFIG:-/etc/wardstack}/migrate/service.env", required: false, format: raw }
+    volumes:
+      - <<: *private
+        source: ${WARDSTACK_CONFIG:-/etc/wardstack}/migrate
+        target: /etc/wardstack/migrate
