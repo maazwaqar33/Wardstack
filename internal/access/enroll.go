@@ -98,7 +98,9 @@ func (s *Server) redeem(ctx context.Context, token, cert []byte) error {
   VALUES(?,?,?,?)`, cert, s.workspace, s.location, id)
 	} else {
 		var result sql.Result
-		result, err = tx.ExecContext(ctx, `UPDATE sources SET cert_sha256=?,last_seen=NULL,revoked_at=NULL
+		result, err = tx.ExecContext(ctx, `UPDATE sources SET cert_sha256=?,last_seen=NULL,revoked_at=NULL,
+  review_version=review_version+1,review_due_at=IF(review_days=0,NULL,UTC_TIMESTAMP(6)),
+  review_captured_at=NULL,review_signal_at=NULL,review_outcome=IF(review_outcome='flag','flag',NULL)
   WHERE workspace_id=? AND location_id=? AND source_id=? AND cert_sha256=?`, cert, s.workspace, s.location, id, previous)
 		if err == nil {
 			if n, _ := result.RowsAffected(); n != 1 {

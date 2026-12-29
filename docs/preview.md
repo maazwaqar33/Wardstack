@@ -14,6 +14,12 @@ The inventory comparison covers the latest two snapshots in a fixed 24-hour rece
 
 Use the search field in a list header to narrow the current results. On phones, tap its magnifying glass to start typing. Workspace search, notifications, system health, settings and the tour open in a side panel. Close the panel to return to your work. Decisions in search, notifications and related incidents update the same sample case. Reloading resets the decisions.
 
+### Review agent access
+
+Open **Access reviews** in the sidebar or phone menu. The sample starts with two due agents. Source 12 has no captured heartbeat. Flag it for missing evidence and open **Flagged → History** to see the recorded decision. **Review again** captures a new example without waiting for the next interval. In **All agents**, choose a schedule for source 24 and select **Start review**.
+
+The preview keeps changes in memory until reload. It does not contact agents or the owner API. Recurring capture runs in the separate [owner installation](integrations.md#schedule-access-reviews).
+
 ### Try a delayed notification
 
 Open the bell or **System health**. The sample relay shows a retry scheduled for INC-1048. Choose **Retry now** or wait one minute. Both views show **Relay accepted** after the simulated retry. Closing the incident pauses pending attempts. Marking notifications read does not change delivery. Reload to repeat the example. No message leaves the preview. The [owner delivery report](notifications.md) uses a separate installation.

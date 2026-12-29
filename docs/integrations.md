@@ -25,7 +25,7 @@ Each command that uses MySQL takes `WARDSTACK_DB_ADDR` (private IP and port), `W
 | Command and database account | Required access |
 | --- | --- |
 | migrate · wardstack_migrate | CREATE and REFERENCES on the schema. Grant CREATE, ALTER and INSERT together on sources, heartbeats, signal_gaps and incidents, including when pre-granting before table creation. SELECT, INSERT and UPDATE on wardstack_schema. |
-| access · wardstack_access | SELECT, INSERT, UPDATE on installation_owner. SELECT, INSERT, DELETE on enrollment_grants. SELECT and INSERT on access_audit. SELECT and INSERT on sources with UPDATE limited to cert_sha256, revoked_at and last_seen. SELECT on signal_clock and heartbeats. |
+| access · wardstack_access | SELECT, INSERT, UPDATE on installation_owner. SELECT, INSERT, DELETE on enrollment_grants. SELECT and INSERT on access_audit. SELECT and INSERT on sources with UPDATE limited to cert_sha256, revoked_at, last_seen, review_days, review_version, review_due_at, review_captured_at, review_signal_at and review_outcome. SELECT and INSERT on review_history. SELECT on signal_clock and heartbeats. |
 | control-plane · wardstack_ingest | SELECT on sources and UPDATE on last_seen. SELECT and INSERT on heartbeats, signal_clock and signal_gaps. UPDATE on signal_clock.revision and the id, closed_at and resolution columns of signal_gaps. |
 | coverage · wardstack_reader | SELECT on workspace_id, location_id, source_id, last_seen and revoked_at in sources. SELECT on id, workspace_id, location_id, source_id, last_seen, opened_at, closed_at, resolution and rule_version in signal_gaps. This account can read all lab locations. |
 
@@ -59,6 +59,36 @@ Use an independently issued client certificate. On the agent, set WARDSTACK_CERT
 Transfer the five-minute single-use code privately to an owner-only file named by WARDSTACK_ENROLL_TOKEN_FILE. Set WARDSTACK_SERVER_CA and WARDSTACK_ENROLL_ADDR, run `bin/enroll`, then remove the code file. Rotation follows the same procedure with the replacement certificate. Revoking the source cancels pending grants and stops future accepted heartbeats.
 
 Start `bin/control-plane` with the server certificate and key, agent CA, agent network, ingest database settings and a separate WARDSTACK_LISTEN address. Set WARDSTACK_CONTROLLER on the agent to that listener and run `bin/agent` to send one heartbeat. The trusted local reader can use `bin/coverage -workspace 1 -location 1` with the configured IDs. A signal older than two minutes is marked missed. Freshness alone cannot establish host integrity.
+
+### Schedule access reviews
+
+The signed-in owner reviews an enrolled agent’s permission to submit signals in the configured workspace and location. This workflow records assessments only. It never issues, revokes or rotates certificates. Linux user, group and application grants are outside this scope.
+
+Back up with the current build before upgrading. Apply migrations 015 and 016, update the grants above and deploy the matching access service and web bundle. Existing sources start with scheduling off.
+
+1. Open **Access reviews → All agents**. Choose an active source by numeric ID. Choose daily, weekly, monthly or a custom interval of 1–365 days. **Start review** captures the first snapshot immediately.
+2. In **Due**, compare the snapshot time and the most recent heartbeat at that point against the expected source. A signal at least two minutes old is delayed. Missing evidence stays unknown. A current heartbeat alone cannot establish ownership or justify access.
+3. Choose **Access expected** and record a confirmation, or flag unknown ownership, unexpected access or missing evidence. The owner decision, reason, snapshot and audit entry commit together. Review the evidence again if the source changed before saving.
+4. In **Flagged**, use **Review again** to take a new snapshot before the next scheduled check. A confirmation clears the flag. **History** shows the latest 20 entries for that source. A paused schedule must be restarted to resume reviews.
+5. To change a future interval or pause it, use **All agents**. Complete a due review first. Changing a future interval starts a new interval at save time. Pausing leaves prior decisions intact.
+
+The access service checks up to 100 due agents at startup and each minute. Overdue entries display **Awaiting snapshot** until captured. Refresh to see newly captured entries. A pending snapshot stays fixed across later heartbeats. After downtime, one overdue review covers the missed interval. The scheduler records when it obtained evidence and does not reconstruct missed snapshots. The next UTC due time is measured from the decision. Monthly scheduling clamps to the last day of a shorter month. Times in the interface use the browser's local zone.
+
+Revoked sources leave the active list. Redeeming a replacement certificate invalidates old review forms, preserves unresolved flags and makes enabled schedules due for a new snapshot. History remains associated with the source ID across rotations. Review history follows the [retention and backup policy](recovery.md).
+
+#### Owner review API
+
+- `GET /v1/reviews?view=due` returns up to 25 active sources ordered by source ID. Other views are `all` and `flagged`. To continue, supply the returned `next` ID as `after` with the same view. Refresh from the first page when the list changes.
+- `GET /v1/reviews?source=12` retrieves one active source. `GET /v1/reviews?history=12` returns retained history for the scoped source, newest first. The `more` flag indicates older records. Use either lookup parameter alone.
+- `POST /v1/reviews` requires the exact owner origin, active session, JSON content type and `X-Wardstack: 1`. Send four strings, `id`, `version`, `action` and `reason`. Use the current source review version. HTTP 409 means a stale version or an invalid transition. Refresh the source before deciding again.
+
+| Action | Reason |
+| --- | --- |
+| schedule | Number of days as a string, or `-1` for a calendar month |
+| pause | `paused` |
+| confirm | `expected` |
+| flag | `unknown_owner`, `unexpected` or `missing_evidence` |
+| recheck | `follow_up` for an active flagged schedule |
 
 ### Buffer samples on Linux
 

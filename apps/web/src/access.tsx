@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Copy,
   Cpu,
+  ClipboardCheck,
   Bell,
   Fingerprint,
   KeyRound,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import "./access.css";
 import { DeliveryReport } from "./Delivery";
+import { AccessReviews } from "./AccessReviews";
 import { SourceInventory } from "./SourceInventory";
 
 type Mode =
@@ -27,6 +29,7 @@ type Mode =
   | "recover"
   | "manage"
   | "inventory"
+  | "reviews"
   | "delivery"
   | "replace"
   | "enroll"
@@ -47,6 +50,12 @@ type State = {
   location?: string;
 };
 const actions = [
+  [
+    "reviews",
+    ClipboardCheck,
+    "Access reviews",
+    "Schedule reviews and record agent access decisions.",
+  ],
   [
     "inventory",
     Cpu,
@@ -87,6 +96,7 @@ const titles: Record<Mode, string> = {
   recover: "Reset your password",
   manage: "Manage access",
   inventory: "Inventory history",
+  reviews: "Access reviews",
   delivery: "Notification delivery",
   replace: "Replace a passkey",
   enroll: "Enroll an agent",
@@ -376,12 +386,18 @@ function App() {
                   : "Verify passkey"}
             </button>
           </>
-        ) : mode === "inventory" || mode === "delivery" ? (
+        ) : mode === "inventory" ||
+          mode === "delivery" ||
+          mode === "reviews" ? (
           <>
             <p>
               Workspace {scope.workspace} · Location {scope.location}
             </p>
-            {mode === "delivery" ? (
+            {mode === "reviews" ? (
+              <AccessReviews
+                expired={() => void refresh("Sign in to review access.")}
+              />
+            ) : mode === "delivery" ? (
               <DeliveryReport
                 expired={() => void refresh("Sign in to view delivery status.")}
               />
@@ -539,7 +555,9 @@ function App() {
           <button className="back" disabled={busy} onClick={() => refresh()}>
             {token
               ? "Done"
-              : mode === "inventory" || mode === "delivery"
+              : mode === "inventory" ||
+                  mode === "delivery" ||
+                  mode === "reviews"
                 ? "Back to access"
                 : "Start over"}
           </button>

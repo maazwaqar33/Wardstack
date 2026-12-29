@@ -10,18 +10,19 @@ Last updated 29 December 2026. Phase 1 is in progress. Implementation and operat
 | [Inventory history](integrations.md#compare-linux-inventory) | Read-only Linux CPU comparisons, missing data indicators and sample change filter | Check query plans and late events on MySQL. Broader inventory and assessment remain open |
 | [Local notifications](notifications.md) | Opt-in SMTP worker, persistent retry state, owner status report and interactive sample | Verify migration 014, competing workers, recovery and acceptance by an approved lab relay |
 | [Retention and recovery](recovery.md) | Manual holds, expiry, exports, encrypted backups and empty-target restore | Rehearse restore with delivery state and reconcile pending mail before resuming |
-| Scheduled access reviews | Planned next | Define authorized evidence, review schedule, findings, owner decisions and audit history |
+| [Scheduled access reviews](integrations.md#schedule-access-reviews) | Per-agent recurring schedules, heartbeat evidence, follow-up flags and owner decision history | Verify migrations 015 and 016, scheduler restart, concurrent decisions, rotation and restore on MySQL. OS account and group reviews remain separate |
+| Expanded inventory and assessment | Planned next | Define additional opt-in inventory fields, coverage indicators and evidence-backed assessments |
 | Response previews | Planned | Dry runs, impact and protected account checks, cancellation and rollback review |
 | Deployment | Planned | Native Linux and Compose packaging, resource budgets, upgrades, rollback and signed offline distribution |
 
 ## Latest change
 
-Open **Notifications** in the sample dashboard to try a delayed alert and see it recover. The owner console lists delivery failures first under **Notification delivery**. Starting the separate worker is an explicit operator decision.
+Open **Access reviews** from the sample workspace or owner console. Review an enrolled agent’s permission to report signals, confirm expected access or flag missing evidence, unknown ownership or unexpected access. The owner service captures due snapshots and stores decisions. The sample uses local examples and resets on reload. Neither workflow changes permissions.
 
-The web build, browser checks with synthetic responses, Linux cross-build, Go checks and a loopback TLS relay exercise passed. Queue and report checks used simulated SQL results. Live MySQL and customer relay acceptance remain open. No live action engine is enabled.
+The web build, automated browser checks, Linux cross-build, Go vet, schedule calculations and simulated database checks passed. Live MySQL verification remains open. Earlier notification checks used a loopback TLS relay. Customer relay acceptance remains open.
 
 ## Next milestone
 
-Scheduled access reviews should show when a review is due, which records support a finding and where evidence is missing. Start with a single authorized scope. Keep decisions separate from changes to accounts or permissions.
+Expand the Linux inventory with individually approved fields and show which observations are missing or stale. Start with a read-only assessment based on documented evidence and show the reason for each result. Keep unsupported sources visibly unknown.
 
 Update this tracker with each milestone. Link the operator guide, identify the evidence checked and keep unresolved acceptance items visible.

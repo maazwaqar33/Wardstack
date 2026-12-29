@@ -20,6 +20,7 @@ var rules = []expiry{
 	{"heartbeats", "received_at", "received_at,source_id,event_id", 14},
 	{"signal_gaps", "closed_at", "closed_at,id", 90},
 	{"incidents", "closed_at", "closed_at,id", 90},
+	{"review_history", "changed_at", "changed_at,source_id,version", 180},
 	{"access_audit", "occurred_at", "occurred_at,id", 180},
 }
 

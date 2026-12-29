@@ -63,6 +63,7 @@ func exportRows(ctx context.Context, tx *sql.Tx, enc *json.Encoder, w window) (m
 			case "authentication.started", "access.denied", "enrollment.accepted", "enrollment.denied",
 				"login", "logout", "recover", "setup", "replace", "revoke", "rotate", "enroll",
 				"export.audit", "export.events", "retention.hold.on", "retention.hold.off", "retention.delete",
+				"review.schedule", "review.pause", "review.confirm", "review.flag", "review.recheck",
 				"incident.investigate", "incident.resolve", "incident.dismiss", "incident.reopen":
 			default:
 				row.Operation = "other"

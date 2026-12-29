@@ -168,6 +168,24 @@ func run() error {
 			WriteTimeout: 12 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192,
 			TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert}}}
 	}
+	reviewCtx, stopReviews := context.WithCancel(ctx)
+	reviewsDone := make(chan struct{})
+	go func() {
+		defer close(reviewsDone)
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		for {
+			if err := app.CaptureReviews(reviewCtx); err != nil && reviewCtx.Err() == nil {
+				log.Print("access review capture failed, retrying next minute")
+			}
+			select {
+			case <-reviewCtx.Done():
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+	defer func() { stopReviews(); <-reviewsDone }()
 	console := server(app)
 	entry := server(http.HandlerFunc(app.Enroll))
 	entry.TLSConfig.ClientAuth = tls.RequireAndVerifyClientCert

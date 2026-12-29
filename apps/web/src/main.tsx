@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import {
   ArrowRight,
+  ClipboardCheck,
   Lightbulb,
   Bell,
   CalendarDays,
@@ -30,6 +31,8 @@ import {
 } from "lucide-react";
 import { Activity, Coverage, Metrics } from "./Charts";
 import { useSampleDelivery } from "./Delivery";
+import { AccessReviews } from "./AccessReviews";
+import { sampleReviews, matches } from "./reviewData";
 import { Inventory } from "./Inventory";
 import { Badge } from "./Rows";
 import {
@@ -88,6 +91,7 @@ type Panel =
   | "tour"
   | "settings"
   | "health"
+  | "reviews"
   | "alerts"
   | Incident
   | Asset
@@ -174,6 +178,8 @@ function App() {
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
   const [reload, setReload] = useState(0);
+  const [reviews, setReviews] = useState(sampleReviews);
+  const dueReviews = reviews.agents.filter((a) => matches(a, "due")).length;
   const [seen, setSeen] = useState(false);
   const [trail, setTrail] = useState<Panel[]>([]);
   const [closed, setClosed] = useState<{
@@ -384,6 +390,11 @@ function App() {
             )}
           </button>
         ))}
+        <button onClick={() => show("reviews")}>
+          <ClipboardCheck />
+          Access reviews
+          {!!dueReviews && <span className="nav-count">{dueReviews}</span>}
+        </button>
         <h3>System</h3>
         <button onClick={() => show("health")}>
           <Radar />
@@ -418,6 +429,7 @@ function App() {
           menu: "Navigation",
           tour: "Guided tour",
           health: "System health",
+          reviews: "Access reviews",
           alerts: "Notifications",
           settings: "Preview settings",
           search: "Search workspace",
@@ -581,6 +593,8 @@ function App() {
             </button>
           </>
         );
+      case "reviews":
+        return <AccessReviews sample={reviews} change={setReviews} />;
       case "health":
         return (
           <>

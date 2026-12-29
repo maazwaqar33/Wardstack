@@ -28,7 +28,8 @@ type section struct {
 var sections = []section{
 	{"retention_state", "workspace_id,location_id,held,last_run,events_removed,gaps_removed,audits_removed"},
 	{"installation_owner", "singleton,revision,protected_record"},
-	{"sources", "cert_sha256,workspace_id,location_id,source_id,revoked_at,last_seen"},
+	{"sources", "cert_sha256,workspace_id,location_id,source_id,revoked_at,last_seen,review_days,review_version,review_due_at,review_captured_at,review_signal_at,review_outcome"},
+	{"review_history", "workspace_id,location_id,source_id,version,changed_at,action,reason,review_days,due_at,captured_at,signal_at"},
 	{"signal_clock", "workspace_id,location_id,revision"},
 	{"heartbeats", "workspace_id,location_id,source_id,event_id,observed_at,received_at,revision,linux_arch,logical_cpus,pending,quarantined,refused"},
 	{"signal_gaps", "id,workspace_id,location_id,source_id,cert_sha256,last_seen,opened_at,closed_at,resolution,rule_version"},
