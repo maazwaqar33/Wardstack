@@ -33,6 +33,7 @@ import { Activity, Coverage, Metrics } from "./Charts";
 import { useSampleDelivery } from "./Delivery";
 import { AccessReviews } from "./AccessReviews";
 import { sampleReviews, matches } from "./reviewData";
+import { SampleResponse } from "./ResponsePreview";
 import { Inventory } from "./Inventory";
 import { Badge } from "./Rows";
 import {
@@ -173,6 +174,12 @@ function App() {
     }
   }, [charts]);
   const [period, setPeriod] = useState(0);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const previewButton = useRef<HTMLButtonElement>(null);
+  function togglePreview() {
+    if (previewOpen) previewButton.current?.focus();
+    setPreviewOpen(!previewOpen);
+  }
   const [panel, setPanel] = useState<Panel>(null);
   const [query, setQuery] = useState("");
   const [step, setStep] = useState(0);
@@ -208,6 +215,7 @@ function App() {
   const trigger = useRef<HTMLElement | null>(null);
   const data = series(period);
   function decide(id: string, decision: Decision) {
+    setPreviewOpen(false);
     const inList = !panel;
     pause(false);
     setClosed(
@@ -265,7 +273,8 @@ function App() {
   const rowIndex = useRef(-1);
   const returnFocus = useRef(0);
   const [sequence, setSequence] = useState<Incident[]>([]);
-  function show(next: Panel, visible: Incident[] = []) {
+  function show(next: Panel, visible: Incident[] = [], preview = false) {
+    setPreviewOpen(preview);
     // A new panel can open before the previous one has returned focus.
     cancelAnimationFrame(returnFocus.current);
     if (!panel) {
@@ -288,6 +297,7 @@ function App() {
       ? sequence.indexOf(panel)
       : -1;
   function stepCase(offset: number) {
+    setPreviewOpen(false);
     const next = sequence[position + offset];
     const rows = Array.from(
       document.querySelectorAll<HTMLElement>(".case-open"),
@@ -487,6 +497,14 @@ function App() {
               </div>
             </div>
           </div>
+          {activeCase(log, item.id) && (
+            <SampleResponse
+              item={item}
+              open={previewOpen}
+              toggle={togglePreview}
+              trigger={previewButton}
+            />
+          )}
           <CaseActions
             incident={item}
             key={item.id + (log[item.id]?.length ?? 0)}
@@ -919,6 +937,7 @@ function App() {
       {panel && (
         <Modal
           title={title}
+          escape={previewOpen ? togglePreview : undefined}
           controls={
             position >= 0 &&
             sequence.length > 1 && (
@@ -952,6 +971,7 @@ function App() {
           back={
             trail.length
               ? () => {
+                  setPreviewOpen(false);
                   setPanel(trail[trail.length - 1]);
                   setTrail(trail.slice(0, -1));
                 }

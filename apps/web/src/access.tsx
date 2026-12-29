@@ -7,6 +7,7 @@ import {
   Copy,
   Cpu,
   ClipboardCheck,
+  Eye,
   Bell,
   Fingerprint,
   KeyRound,
@@ -19,6 +20,7 @@ import {
 import "./access.css";
 import { DeliveryReport } from "./Delivery";
 import { AccessReviews } from "./AccessReviews";
+import { OwnerResponses } from "./OwnerResponses";
 import { SourceInventory } from "./SourceInventory";
 
 type Mode =
@@ -29,6 +31,7 @@ type Mode =
   | "recover"
   | "manage"
   | "inventory"
+  | "responses"
   | "reviews"
   | "delivery"
   | "replace"
@@ -50,6 +53,12 @@ type State = {
   location?: string;
 };
 const actions = [
+  [
+    "responses",
+    Eye,
+    "Response previews",
+    "Review incident impact, safeguards and rollback.",
+  ],
   [
     "reviews",
     ClipboardCheck,
@@ -96,6 +105,7 @@ const titles: Record<Mode, string> = {
   recover: "Reset your password",
   manage: "Manage access",
   inventory: "Inventory history",
+  responses: "Response previews",
   reviews: "Access reviews",
   delivery: "Notification delivery",
   replace: "Replace a passkey",
@@ -386,14 +396,19 @@ function App() {
                   : "Verify passkey"}
             </button>
           </>
-        ) : mode === "inventory" ||
+        ) : mode === "responses" ||
+          mode === "inventory" ||
           mode === "delivery" ||
           mode === "reviews" ? (
           <>
             <p>
               Workspace {scope.workspace} · Location {scope.location}
             </p>
-            {mode === "reviews" ? (
+            {mode === "responses" ? (
+              <OwnerResponses
+                expired={() => void refresh("Sign in to preview a response.")}
+              />
+            ) : mode === "reviews" ? (
               <AccessReviews
                 expired={() => void refresh("Sign in to review access.")}
               />
@@ -555,7 +570,8 @@ function App() {
           <button className="back" disabled={busy} onClick={() => refresh()}>
             {token
               ? "Done"
-              : mode === "inventory" ||
+              : mode === "responses" ||
+                  mode === "inventory" ||
                   mode === "delivery" ||
                   mode === "reviews"
                 ? "Back to access"

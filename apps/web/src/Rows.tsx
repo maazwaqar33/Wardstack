@@ -1,4 +1,4 @@
-import { ChevronRight, Server } from "lucide-react";
+import { ChevronRight, Server, Eye } from "lucide-react";
 import { assets, type Incident, type Asset } from "./data";
 import {
   CaseActions,
@@ -23,7 +23,7 @@ export function IncidentRows({
 }: {
   items: Incident[];
   log: CaseLog;
-  open: (item: Incident | Asset, items?: Incident[]) => void;
+  open: (item: Incident | Asset, items?: Incident[], preview?: boolean) => void;
   update: Update;
 }) {
   return (
@@ -66,7 +66,21 @@ export function IncidentRows({
               </span>
               {urgent && (
                 <p className="next-check">
-                  {item.evidence} <strong>{item.next}</strong>
+                  <span>
+                    {item.evidence} <strong>{item.next}</strong>
+                  </span>
+                  <button
+                    className="preview-link"
+                    aria-label={"Preview response for " + item.id}
+                    aria-haspopup="dialog"
+                    onClick={(e) => {
+                      e.currentTarget.focus({ preventScroll: true });
+                      open(item, items, true);
+                    }}
+                  >
+                    <Eye size={14} />
+                    Preview response
+                  </button>
                 </p>
               )}
               <CaseActions

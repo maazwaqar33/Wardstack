@@ -12,17 +12,17 @@ Last updated 29 December 2026. Phase 1 is in progress. Implementation and operat
 | [Retention and recovery](recovery.md) | Manual holds, expiry, exports, encrypted backups and empty-target restore | Rehearse restore with delivery state and reconcile pending mail before resuming |
 | [Scheduled access reviews](integrations.md#schedule-access-reviews) | Per-agent recurring schedules, heartbeat evidence, follow-up flags and owner decision history | Verify migrations 015 and 016, scheduler restart, concurrent decisions, rotation and restore on MySQL. OS account and group reviews remain separate |
 | [Capacity assessment](integrations.md#compare-linux-inventory) | Independent Linux memory and queue filesystem readings, freshness checks, read-only warnings and sample filter | Rehearse upgrade with existing agents and verify thresholds against representative workloads |
-| Response previews | Planned next | Dry runs, impact and protected account checks, cancellation and rollback review |
-| Deployment | Planned | Native Linux and Compose packaging, resource budgets, upgrades, rollback and signed offline distribution |
+| [Response previews](incidents.md#preview-a-response) | Read-only incident proposals, owner protection, impact and rollback guidance, cancellation and verification | Rehearse with representative operators. Execution remains disabled pending independent review and approval |
+| Deployment | Planned next | Native Linux and Compose packaging, resource budgets, upgrades, rollback and signed offline distribution |
 
 ## Latest change
 
-In [Assets](preview.md), choose **Low capacity** to see which sample machines have low memory or disk space. Select an asset to see the available amount, total and observation time. The owner console assesses one enrolled source at a time. Migration 017 adds optional fields. Both readings default to off.
+Select **Preview response** on a critical row or expand **Response preview** inside an active sample incident. The [owner console](incidents.md#preview-a-response) uses its existing incident read API to check reporting gaps, queue backlogs and access denials. Each preview describes the proposed scope, possible impact, rollback limits and what to verify. Cancelling makes no changes.
 
-The Linux collector ran in Ubuntu. An isolated MySQL 8.4 instance exercised migrations through 017, duplicate and delayed samples, scoped history and event reads, the 2,048-sample limit and snapshot restore into a fresh schema. The query plan used the source window index. The web build and automated desktop and mobile checks used synthetic examples. A complete deployment and encrypted recovery rehearsal remain open.
+An isolated MySQL 8.4 fixture covered scoped incident reads, protected owner access, changed source and evidence conditions, closed cases and unchanged case history. Browser checks used sample data and simulated owner responses. They covered delayed reads, cancellation, keyboard focus, dark mode and mobile layouts. No live action was performed.
 
 ## Next milestone
 
-Show a read-only response preview with the proposed scope, expected impact, protected account checks, cancellation and rollback information. Keep execution disabled.
+Prepare native Linux and Compose deployment packages for an isolated installation. Document resource limits, startup checks, upgrade and rollback steps, and verification of signed offline releases. Keep deployment rehearsal and operational acceptance separately tracked.
 
 Update this tracker with each milestone. Link the operator guide, identify the evidence checked and keep unresolved acceptance items visible.

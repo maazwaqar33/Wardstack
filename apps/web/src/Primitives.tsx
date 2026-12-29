@@ -30,6 +30,7 @@ export function Tip({
 export function Modal({
   title,
   close,
+  escape,
   children,
   variant = "",
   back,
@@ -37,6 +38,7 @@ export function Modal({
 }: {
   title: string;
   close: () => void;
+  escape?: () => void;
   children: ReactNode;
   variant?: string;
   controls?: ReactNode;
@@ -64,6 +66,14 @@ export function Modal({
         <Dialog.Content
           className={"modal " + variant}
           aria-describedby={undefined}
+          onEscapeKeyDown={
+            escape
+              ? (e) => {
+                  e.preventDefault();
+                  escape();
+                }
+              : undefined
+          }
           onCloseAutoFocus={(e) => e.preventDefault()}
           onOpenAutoFocus={(e) => {
             const search =

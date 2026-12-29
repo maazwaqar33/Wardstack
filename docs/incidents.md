@@ -23,6 +23,22 @@ Search by title, ID, source or asset directly in the list header. Use **Filters*
 
 Reloading resets sample decisions. **Blocked** describes the review only and has no effect on an asset or network traffic. The preview runs separately from the owner API below.
 
+## Preview a response
+
+On the sample overview select **Preview response** on a critical row. Other active cases offer **Response preview** inside incident details. Try the first two rows to compare a protected service account with a hypothetical 15-minute watch. The sample illustrates potential workflows using local examples only.
+
+In the owner console, open **Response previews**, choose **Open** or **In review**, then select an incident. Review the source or location, case version, policy version, check time, impact, rollback limits and verification steps. **Cancel preview** or Escape discards the preview and returns focus to the originating control. Changing cases also cancels a pending read. Refresh the list if the incident changes.
+
+Policy version 1 evaluates the same read-only database snapshot as the incident detail. Each result describes the evidence at lookup time. The console has no response execution, approval or rollback endpoint. Opening and cancelling previews leave case state, history, notifications, accounts and agents unchanged. No new database grants or migrations are required.
+
+| Evidence | Proposed response | Safeguards and limits |
+| --- | --- | --- |
+| Reporting gap | Request a single check-in | Requires the same active enrollment and a gap still open for that source. A received heartbeat would remain in history. |
+| Queue backlog | Retry one batch | Requires a fresh qualifying observation matching the active source’s last signal. The estimate is capped at the lower of 64 attempts and the reported pending count. Accepted events could not be recalled. |
+| Location-wide access denials | A sign-in restriction is marked **Protected** | Denials cannot identify a single account. The installation’s sole owner and recovery access must remain available. |
+
+Closed cases and ended gaps return **Inactive**. Unsupported rule versions, incomplete source evidence, changed enrollment for an open gap, and stale or superseded queue readings return **Unavailable**. A queue reading is stale after two minutes. A group with more than 25 matches exceeds the detail evidence limit. Account protection remains in force even when denial evidence has expired.
+
 ## Run detection in an isolated installation
 
 Build the [Linux commands](integrations.md#prepare-an-installation), back up the installation and run the matching migrations. Use the same verified TLS settings as the other services. Keep database credentials separate.
@@ -51,7 +67,7 @@ Repeated evaluation keeps a single case per scope, source, rule version and time
 Use the exact console origin and an active owner session. The service supplies the workspace and location. The list is live. Reload the first page after a change.
 
 - `GET /v1/incidents` returns open cases ordered by priority then descending ID. Priority 1 is high and 2 is medium. Optional `state` values are `open`, `investigating`, `resolved` and `dismissed`. Use `limit` from 1 to 100, default 25. Continue with the returned `next` token as the only `cursor` parameter.
-- `GET /v1/incidents?id=42` returns the case summary, up to 25 supporting observations and the last 50 owner decisions. An absent source indicates a location-wide rule. A partial evidence flag can mean that records aged out or exceeded the response limit. A partial history flag indicates older decisions exist.
+- `GET /v1/incidents?id=42` returns the case summary, up to 25 supporting observations and the last 50 owner decisions. The `response_preview` field contains the [policy result](#preview-a-response) with `execution_enabled` fixed to false. An absent source indicates a location-wide rule. A partial evidence flag can mean that records aged out or exceeded the response limit. A partial history flag indicates older decisions exist.
 - `POST /v1/incidents` accepts a JSON object with string fields `id`, `version`, `action` and `reason`. Use the current version, `Content-Type: application/json`, matching Origin and `X-Wardstack: 1`. A 409 means the version or transition is invalid. Reload the detail before deciding again. Each successful change commits the case, owner decision and audit entry together.
 
 | Action | Current state | Accepted reason | Result |

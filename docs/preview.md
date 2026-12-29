@@ -6,9 +6,11 @@ The overview shows workspace totals, **Event activity** and **Asset coverage** a
 
 | View | Try it with sample data |
 | --- | --- |
-| [Incidents](http://127.0.0.1:5173/#incidents) | Select **Critical incidents**. Choose **Open** on a row to review or dismiss it. |
+| [Incidents](http://127.0.0.1:5173/#incidents) | Choose **Preview response** on a critical row to check impact and rollback. Press Escape to return to the incident. Use **Open** to review or dismiss it. |
 | [Assets](http://127.0.0.1:5173/#assets) | Select **Low capacity** to see **prod-api-01** with low memory and **edge-gw-02** with low disk space. Select **CPU changes** and open **prod-api-01**. Expand **Snapshot history** to compare four and eight logical CPUs. Choose **Unknown** and open **db-replica-02** to review a reporting gap. |
 | [Event explorer](http://127.0.0.1:5173/#events) | Choose **Most flagged** to see the intervals with the most flagged events. **Share** is the percentage of events flagged within that interval. |
+
+[Response previews](incidents.md#preview-a-response) are read-only. Try **Suspicious privilege escalation** for a protected account and **Agent heartbeat missed** for a proposed check-in. Cancelling does not affect the decision or activity history.
 
 The inventory comparison covers the latest two snapshots in a fixed 24-hour receipt window. **CPU changes** includes architecture and logical CPU count changes. **web-prod-03** has a current signal with missing CPU and memory data. **queue-04** has a stale reading. The low capacity filter includes only fresh readings with less than 10% available. All examples use a fixed sample clock until reload. Changing the event chart period leaves the inventory window unchanged. The [owner console](integrations.md#compare-linux-inventory) reads a single enrolled source separately.
 

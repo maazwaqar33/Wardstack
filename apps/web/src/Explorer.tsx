@@ -54,7 +54,11 @@ export default function Explorer({
   saved: View[];
   save: (views: View[]) => void;
   data: Bucket[];
-  select: (item: Incident | Asset, items?: Incident[]) => void;
+  select: (
+    item: Incident | Asset,
+    items?: Incident[],
+    preview?: boolean,
+  ) => void;
 }) {
   const cases = page === "Incidents",
     hosts = page === "Assets";

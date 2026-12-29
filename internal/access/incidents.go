@@ -244,7 +244,11 @@ func (s *Server) investigation(ctx context.Context, id uint64) (any, error) {
 	if err = records.Err(); err != nil {
 		return nil, err
 	}
-	return map[string]any{"incident": c, "evidence": items, "evidence_partial": uint64(len(items)) < c.Hits,
+	preview, err := s.previewResponse(ctx, tx, c, items)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"incident": c, "response_preview": preview, "evidence": items, "evidence_partial": uint64(len(items)) < c.Hits,
 		"history": history[:min(len(history), 50)], "history_partial": len(history) > 50}, tx.Commit()
 }
 
