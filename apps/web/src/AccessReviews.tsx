@@ -177,27 +177,32 @@ export function AccessReviews(props: Source) {
   const [ledger, setLedger] = useState<Ledger | null>(null);
   const [error, fail] = useState("");
   const [message, announce] = useState("");
+  const [followUp, setFollowUp] = useState("");
   const [saving, busy] = useState(false);
-  const [revision, reload] = useState(0);
+  const [revision, reload] = useState({ typed: false });
   const note = useRef<HTMLDivElement>(null);
+  const allAgents = useRef<HTMLButtonElement>(null);
   const sending = useRef(false);
   const request = useRef<AbortController | null>(null);
   const after = cursor.at(-1);
-  function reset() {
+  function reset(typed = false) {
     fail("");
     setLedger(null);
     select("");
     setResult(null);
     announce("");
-    reload((n) => n + 1);
+    setFollowUp("");
+    reload({ typed });
   }
-  function switchView(next: View) {
+  function switchView(next: View, id = "") {
     setView(next);
-    search("");
+    search(id);
     page([]);
     reset();
+    if (id) allAgents.current?.focus();
   }
   function history(id: string) {
+    reload({ typed: false });
     fail("");
     setLedger(null);
     select(selected === id ? "" : id);
@@ -234,8 +239,14 @@ export function AccessReviews(props: Source) {
           fail("Couldn’t load access reviews. Refresh to try again.");
       }
     }
-    void load();
-    return () => controller.abort();
+    // Only delay typed lookups. History, refresh and post-save reads are immediate.
+    let timer: number | undefined;
+    if (revision.typed) timer = window.setTimeout(load, 250);
+    else void load();
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [sample, selected, source, view, after, revision]);
   useEffect(() => () => request.current?.abort(), []);
   async function save(agent: Agent, choice: Choice) {
@@ -244,6 +255,7 @@ export function AccessReviews(props: Source) {
     busy(true);
     fail("");
     announce("");
+    setFollowUp("");
     const controller = new AbortController();
     request.current = controller;
     try {
@@ -283,6 +295,7 @@ export function AccessReviews(props: Source) {
         schedule: agent.days ? "Schedule updated" : "First review due now",
       };
       announce(summary[choice.action] + " · Source " + agent.id);
+      if (choice.action === "flag" && view === "due") setFollowUp(agent.id);
     } catch {
       if (!controller.signal.aborted)
         fail("Couldn’t verify the update. Refresh and check history.");
@@ -311,6 +324,7 @@ export function AccessReviews(props: Source) {
         {tabs.map((v) => (
           <button
             key={v}
+            ref={v === "all" ? allAgents : undefined}
             disabled={saving}
             aria-pressed={view === v}
             onClick={() => switchView(v)}
@@ -322,7 +336,8 @@ export function AccessReviews(props: Source) {
           <button
             disabled={saving}
             aria-label="Refresh reviews"
-            onClick={reset}
+            title="Refresh reviews"
+            onClick={() => reset()}
           >
             <RefreshCw size={16} />
           </button>
@@ -341,15 +356,22 @@ export function AccessReviews(props: Source) {
             if (!/^([1-9][0-9]*)?$/.test(e.target.value)) return;
             page([]);
             search(e.target.value);
-            reset();
+            reset(true);
           }}
         />
       )}
       <div className="review-feedback" ref={note} tabIndex={-1}>
         {error && <div role="alert">{error}</div>}
         {message && <div role="status">{message}</div>}
+        {followUp && (
+          <button onClick={() => switchView("all", followUp)}>
+            View flagged source
+          </button>
+        )}
       </div>
-      {!items && !error && <div role="status">Loading reviews…</div>}
+      {!items && !error && (
+        <div role="status" aria-label="Loading reviews" className="skeleton" />
+      )}
       {items?.length === 0 && (
         <div className="review-empty">
           {source
