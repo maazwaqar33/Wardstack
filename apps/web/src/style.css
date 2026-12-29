@@ -22,7 +22,7 @@
   --link: #5942c1;
   --rail: 228px;
   --space: clamp(22px, 2.6vw, 48px);
-  --gap: 20px;
+  --gap: 16px;
   --shadow: 0 2px 4px #1a264206;
 }
 [data-theme="dark"] {
@@ -160,8 +160,8 @@ nav button:hover,
   color: #fff;
 }
 nav button[aria-current] {
-  background: #34305b;
-  color: #eeeaff;
+  background: #403676;
+  color: #fff;
 }
 nav button[aria-current] svg {
   color: #b4a6ff;
@@ -202,8 +202,7 @@ i {
   font-weight: 550;
   margin-top: 12px;
 }
-.profile > span,
-.workspace-icon {
+.profile > span {
   display: grid;
   place-items: center;
   background: #e6e1ff;
@@ -224,7 +223,6 @@ i {
   margin-left: var(--rail);
 }
 header,
-.crumb,
 .search,
 kbd,
 .inline,
@@ -247,34 +245,15 @@ footer,
   align-items: center;
 }
 header {
-  height: 68px;
+  height: 84px;
   padding: 0 var(--space);
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   gap: 10px;
 }
-.crumb {
-  gap: 12px;
-  font-weight: 500;
-  color: var(--body);
-  font-size: 13px;
-}
-.crumb b {
-  font-weight: 500;
-  color: var(--muted);
-}
-.crumb > svg {
-  color: var(--muted);
-}
-.workspace-icon {
-  height: 29px;
-  width: 29px;
-  border-radius: 8px;
-}
 .search,
 .field,
 .time,
-.refresh,
 select,
 kbd {
   border: 1px solid var(--border);
@@ -332,7 +311,7 @@ tr:has(button):hover {
   display: none;
 }
 main {
-  padding: 28px var(--space) 48px;
+  padding: 20px var(--space) 48px;
   max-width: 1760px;
   margin: auto;
 }
@@ -346,7 +325,7 @@ main {
 h1 {
   font-weight: 675;
   letter-spacing: -0.95px;
-  font-size: 27px;
+  font-size: 24px;
   outline: 0;
 }
 .sub {
@@ -367,8 +346,33 @@ h1 {
 .controls {
   gap: 10px;
 }
+.chart-switch {
+  padding: 0 12px;
+  border-radius: 8px;
+  min-height: 40px;
+  border: 1px solid var(--control);
+  font-weight: 550;
+  font-size: 13px;
+  color: var(--body);
+  background: var(--surface);
+}
+.chart-switch:hover,
+.chart-switch[aria-expanded="false"] {
+  background: var(--tint);
+  color: var(--link);
+}
+header .controls {
+  padding-right: 16px;
+  border-right: 1px solid var(--border);
+}
+header .search {
+  min-height: 40px;
+}
+header h1 {
+  white-space: nowrap;
+}
+
 .time,
-.refresh,
 select,
 .field {
   height: 37px;
@@ -378,10 +382,6 @@ select,
   box-shadow: var(--shadow);
   color: var(--body);
   font-weight: 500;
-}
-.refresh {
-  width: 37px;
-  padding: 0;
 }
 .time {
   position: relative;
@@ -429,25 +429,45 @@ option {
 }
 .metrics button {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0;
-  padding: 2px clamp(16px, 1.7vw, 30px);
+  display: grid;
+  align-items: center;
+  justify-content: start;
+  justify-items: start;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto auto;
+  gap: 0 14px;
+  padding: 0 clamp(16px, 1.7vw, 30px);
 }
 .metrics button + button {
   border-left: 1px solid var(--border);
 }
 .metric-label {
-  gap: 9px;
   font-weight: 550;
   color: var(--body);
   font-size: 13px;
 }
-.metric-label svg,
-.spark {
+.metric-symbol {
+  grid-row: 1/4;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
   color: var(--accent);
-  stroke-width: 2;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+.metric-jump {
+  position: absolute;
+  right: 16px;
+  top: 2px;
+  color: var(--muted);
+  opacity: 0;
+}
+.metrics button:is(:hover, :focus-visible) .metric-jump {
+  opacity: 1;
+}
+.metrics button:is(:hover, :focus-visible) .metric-label {
+  color: var(--link);
 }
 .purple {
   --accent: var(--violet);
@@ -470,13 +490,6 @@ option {
 .metric-note {
   color: var(--muted);
   font-size: 12px;
-}
-.spark {
-  width: 30%;
-  max-width: 94px;
-  position: absolute;
-  bottom: 10px;
-  right: 8%;
 }
 .charts {
   display: grid;
@@ -685,11 +698,6 @@ h2 {
   height: 8px;
   width: 8px;
 }
-.queue .panel-title {
-  padding: 0 23px;
-  min-height: 60px;
-  gap: 10px;
-}
 .link {
   font-size: 13px;
   color: var(--link);
@@ -833,9 +841,6 @@ footer,
 }
 .field input::placeholder {
   color: var(--muted);
-}
-.toolbar .field {
-  width: 320px;
 }
 footer {
   font-size: 13px;

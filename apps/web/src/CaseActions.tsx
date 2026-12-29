@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import type { Incident } from "./data";
@@ -78,6 +78,7 @@ function Confirmation({
         <Dialog.Overlay className="overlay decision-overlay" />
         <Dialog.Content
           className="decision-popup"
+          data-outcome={choice}
           onCloseAutoFocus={(event) => event.preventDefault()}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
@@ -149,6 +150,7 @@ export function CaseActions({
   const { id } = incident;
   const state = history[0]?.state ?? "Open";
   const Icon = icons[state];
+  const canReview = state === "Open" || state === "Blocked";
   const canUndoReview =
     state === "In review" && history[1]?.state !== "Blocked";
   function undoReview() {
@@ -177,6 +179,22 @@ export function CaseActions({
             : "Review started";
     update(id, { state: next, reason });
   }
+  const reviewAction = useRef<HTMLDivElement>(null);
+  function reviewShortcut(e: KeyboardEvent<HTMLElement>) {
+    if (
+      canReview &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      !e.repeat &&
+      e.key.toLowerCase() === "r"
+    ) {
+      e.preventDefault();
+      // Let the menu handle selection and focus restoration when open.
+      if (reviewAction.current) reviewAction.current.click();
+      else select("In review");
+    }
+  }
   const control = (
     <>
       <Dropdown.Root modal={false}>
@@ -186,8 +204,11 @@ export function CaseActions({
           data-decision-id={id}
           ref={trigger}
           aria-label={state + ", decision for " + id}
-          aria-keyshortcuts={canUndoReview ? "Control+z Meta+z" : undefined}
+          aria-keyshortcuts={
+            canReview ? "R" : canUndoReview ? "Control+z Meta+z" : undefined
+          }
           onKeyDown={(e) => {
+            reviewShortcut(e);
             if (
               canUndoReview &&
               (e.ctrlKey || e.metaKey) &&
@@ -216,6 +237,7 @@ export function CaseActions({
               bottom: matchMedia("(max-width:710px)").matches ? 76 : 10,
             }}
             loop
+            onKeyDown={reviewShortcut}
             onCloseAutoFocus={(event) => {
               if (choice) event.preventDefault();
             }}
@@ -223,9 +245,15 @@ export function CaseActions({
             {transitions[state].map((next) => {
               const Action = next === "Open" ? RotateCcw : icons[next];
               return (
-                <Dropdown.Item key={next} onSelect={() => select(next)}>
+                <Dropdown.Item
+                  ref={next === "In review" ? reviewAction : undefined}
+                  data-outcome={next}
+                  key={next}
+                  onSelect={() => select(next)}
+                >
                   <Action size={16} />
                   {state === "Blocked" ? "Resume review" : labels[next]}
+                  {next === "In review" && <kbd aria-hidden="true">R</kbd>}
                 </Dropdown.Item>
               );
             })}

@@ -19,30 +19,6 @@ const compact = (n: number) =>
     : n >= 1000
       ? +(n / 1000).toFixed(1) + "k"
       : String(n);
-function Spark({ values }: { values: number[] }) {
-  const min = Math.min(...values),
-    max = Math.max(...values);
-  const points = values
-    .map(
-      (v, i) =>
-        (i * 84) / (values.length - 1) +
-        "," +
-        (28 - ((v - min) / (max - min || 1)) * 24),
-    )
-    .join(" ");
-  return (
-    <svg aria-hidden="true" className="spark" viewBox="0 0 84 34">
-      <polyline
-        points={points}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
 export function Metrics({
   active,
   data,
@@ -64,7 +40,6 @@ export function Metrics({
         : "Queue clear",
       color: "purple",
       page: "Incidents",
-      values: [4, 6, 6, 5, 8, 7, 9, 8, 6, 6, 9, 12, 10, 11, 10, 12],
     },
     {
       title: "Critical incidents",
@@ -76,7 +51,6 @@ export function Metrics({
       color: "red",
       page: "Incidents",
       filter: "Critical",
-      values: [0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2],
     },
     {
       title: "Total assets",
@@ -85,37 +59,32 @@ export function Metrics({
       note: counts[2] + " unverified",
       color: "blue",
       page: "Assets",
-      values: [
-        100, 102, 105, 103, 110, 110, 112, 110, 115, 120, 118, 122, 123, 123,
-        128, 128,
-      ],
     },
     {
       title: "Events analyzed",
       icon: ChartNoAxesCombined,
       value: format(total),
-      note: "Selected period",
+      note: format(data.reduce((sum, b) => sum + b.flagged, 0)) + " flagged",
       color: "teal",
       page: "Event explorer",
-      values: data.slice(-20).map((b) => b.events),
     },
   ];
   return (
     <div className="panel metrics">
       {metrics.map(
-        ({ title, icon: Icon, value, note, color, page, filter, values }) => (
+        ({ title, icon: Icon, value, note, color, page, filter }) => (
           <button
             key={title}
             className={color}
             onClick={() => go(page, filter)}
           >
-            <span className="metric-label">
-              <Icon size={17} />
-              {title}
+            <span className="metric-symbol">
+              <Icon size={21} />
             </span>
+            <span className="metric-label">{title}</span>
             <strong>{value}</strong>
             <span className="metric-note">{note}</span>
-            <Spark values={values} />
+            <ArrowUpRight className="metric-jump" size={15} />
           </button>
         ),
       )}

@@ -66,7 +66,7 @@ export function IncidentRows({
               </span>
               {urgent && (
                 <p className="next-check">
-                  {item.evidence} {item.next}
+                  {item.evidence} <strong>{item.next}</strong>
                 </p>
               )}
               <CaseActions

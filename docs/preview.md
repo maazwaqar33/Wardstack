@@ -2,7 +2,7 @@
 
 From the repository root, change to `apps/web`. Use Node 24 and npm 11. Install the locked dependencies with `npm ci --ignore-scripts` and start `npm run dev`. The default port is 5173. To choose a different development port, set the shell variable `WARDSTACK_PREVIEW_PORT` before starting. No configuration file or credentials are required.
 
-The overview shows workspace totals, **Event activity** and **Asset coverage** above the selected list. Select a total or coverage category to jump to the corresponding results. Use the sidebar or the bottom shortcuts on a phone to switch views. Your filters and list position stay with each view during the session. Select the current navigation item again to jump to the list.
+The overview shows workspace totals, **Event activity** and **Asset coverage** above the selected list. Use **Hide charts** to make room for more rows. **Show charts** restores both charts. The choice applies across views in this browser tab when session storage is available. Select a total or coverage category to jump to the corresponding results. Use the sidebar or the bottom shortcuts on a phone to switch views. Your filters and list position stay with each view during the session. Select the current navigation item again to jump to the list.
 
 | View | Try it with sample data |
 | --- | --- |
@@ -10,20 +10,21 @@ The overview shows workspace totals, **Event activity** and **Asset coverage** a
 | [Assets](http://127.0.0.1:5173/#assets) | Select **Unknown** and open **db-replica-02**. Start a review directly beside the linked incident. |
 | [Event explorer](http://127.0.0.1:5173/#events) | Choose **Most flagged** to see the intervals with the most flagged events. **Share** is the percentage of events flagged within that interval. |
 
-Search, notifications, system health, settings and the tour open in a side panel. Close the panel to return to your work. Decisions in search, notifications and related incidents update the same sample case. Reloading resets the decisions.
+Use the search field in a list header to narrow the current results. On phones, tap its magnifying glass to start typing. Workspace search, notifications, system health, settings and the tour open in a side panel. Close the panel to return to your work. Decisions in search, notifications and related incidents update the same sample case. Reloading resets the decisions.
 
 ## Interface conventions
 
-Use the same workspace navigation, summary totals, list header, typography and focus styles for new views. Place the list beneath the charts with its most useful filters in the header. Keep secondary controls under **Filters**. Use the shared decision dropdown for each incident. Keep its row stable while the menu is open. Show the incident name, ID and asset in a confirmation dialog for resolution and dismissal. Use the shared details panel for evidence and history. Preserve keyboard access, mobile controls and the originating list when opening and closing details.
+Use the same workspace navigation, summary totals, list header, typography and focus styles for new views. Place the list beneath the charts with its most useful filters in the header. Keep secondary controls under **Filters**. Use the shared decision dropdown for each incident. Pair each action color with an icon and a text label. Keep the row stable while the menu is open. Show the incident name, ID and asset in a confirmation dialog for resolution and dismissal. Use the shared details panel for evidence and history. Preserve keyboard access, mobile controls and the originating list when opening and closing details.
 
 ## Keyboard navigation
 
 | Keyboard shortcut | Action |
 | --- | --- |
 | Ctrl K or ⌘ K | Search the sample workspace |
-| Ctrl / or ⌘ / | Focus the filter in the current list |
+| Ctrl / or ⌘ / | Focus search in the current list |
 | Enter in search | Open the first matching incident or asset |
 | Enter or Down Arrow on a decision | Open the dropdown. Use Up and Down to select an action, then press Enter. |
+| R on an Open or Blocked decision | Start or resume review from the focused button or its open menu |
 | Ctrl Z or ⌘ Z on a newly started review | Undo the review while its decision control has focus |
 | Escape | Cancel the current choice or confirmation. Press again to close the details panel. |
 

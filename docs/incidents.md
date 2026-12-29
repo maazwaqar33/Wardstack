@@ -15,9 +15,11 @@ The **Decision** dropdown shows the current state. Open it to see the available 
 | Blocked | **Resume review** returns the case to In review. |
 | Resolved or Dismissed | Select **Reopen** in the **Closed** list to return the case to Open. |
 
-If you started a review by mistake, select the incident title and choose **Undo review** under **Activity**. For **Resolve** and **Dismiss**, check the incident and asset in the popup, choose a reason and confirm. **Cancel** or Escape leaves the state unchanged.
+With the **Open** or **Blocked** decision focused, press **R** to start or resume review. If you started a review by mistake, select the incident title and choose **Undo review** under **Activity**. For **Resolve** and **Dismiss**, check the incident and asset in the popup, choose a reason and confirm. **Cancel** or Escape leaves the state unchanged.
 
-Use **Filters** to search by title, ID, source or asset and narrow by severity or state. **Save filter** stores the search, severity and state for this browser tab when session storage is available.
+When you close an incident from the list, the confirmation message offers **Reopen** for ten seconds. You can also find it later under **Closed** and select **Reopen** from its decision menu.
+
+Search by title, ID, source or asset directly in the list header. Use **Filters** to narrow by severity or state. **Save filter** stores the search, severity and state for this browser tab when session storage is available.
 
 Reloading resets sample decisions. **Blocked** describes the review only and has no effect on an asset or network traffic. The preview runs separately from the owner API below.
 

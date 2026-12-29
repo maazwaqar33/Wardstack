@@ -4,6 +4,13 @@
     --gap: 16px;
     --space: 22px;
   }
+  .search {
+    width: 180px;
+    white-space: nowrap;
+  }
+  header .search kbd {
+    display: none;
+  }
   .charts {
     grid-template-columns: minmax(0, 1.7fr) minmax(310px, 1fr);
   }
@@ -11,13 +18,19 @@
     padding-inline: 5%;
     gap: 5%;
   }
-  .spark {
-    bottom: 20px;
-    width: 24%;
-  }
   .metric-label {
     font-size: 12px;
     gap: 6px;
+  }
+  .metrics button {
+    gap: 0 9px;
+  }
+  .metric-jump {
+    display: none;
+  }
+  .metric-symbol {
+    width: 34px;
+    height: 34px;
   }
   .metrics strong {
     font-size: 26px;
@@ -36,21 +49,42 @@
   .mobile {
     display: inline-flex;
   }
-  .crumb .workspace-icon {
-    display: none;
-  }
   .metrics button {
     padding-inline: 15px;
+  }
+}
+@media (min-width: 711px) and (max-width: 1000px),
+  (min-width: 1081px) and (max-width: 1170px) {
+  .chart-switch span {
+    display: none;
+  }
+  .chart-switch {
+    width: 40px;
+    padding: 0;
+  }
+}
+@media (min-width: 711px) and (max-width: 840px) {
+  header {
+    gap: 6px;
+  }
+  header .search {
+    width: 40px;
+    padding: 0;
+  }
+}
+@media (max-width: 840px) {
+  header .search span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
   }
 }
 @media (max-width: 860px) {
   :root {
     --space: 16px;
     --gap: 14px;
-  }
-  .crumb b,
-  .crumb > svg {
-    display: none;
   }
   .charts {
     grid-template-columns: minmax(0, 1fr) 270px;
@@ -68,8 +102,13 @@
   .legend + .end {
     margin-left: 0;
   }
-  .spark {
-    display: none;
+  .metrics .metric-symbol {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+  .metric-symbol svg {
+    width: 16px;
   }
   .metrics button {
     padding-inline: 12px;
@@ -82,9 +121,6 @@
   }
   td small span {
     display: inline;
-  }
-  .queue .panel-title {
-    padding-inline: 16px;
   }
   th:first-child,
   td:first-child {
@@ -105,7 +141,6 @@
     border: 0;
     margin-right: 0;
   }
-  .search span,
   kbd {
     display: none;
   }
@@ -113,9 +148,6 @@
     height: 56px;
     gap: 4px;
     padding-inline: 10px;
-  }
-  .crumb {
-    margin-left: 5px;
   }
   main {
     padding-top: 20px;
@@ -129,6 +161,14 @@
   }
   .metrics {
     grid-template-columns: repeat(2, 1fr);
+    padding: 0;
+  }
+  .chart-switch span {
+    display: none;
+  }
+  .chart-switch {
+    width: 42px;
+    min-height: 44px;
     padding: 0;
   }
   .metrics button {
@@ -146,10 +186,6 @@
   }
   .metric-note {
     font-size: 11px;
-  }
-  .spark {
-    display: block;
-    bottom: 14px;
   }
   .charts {
     grid-template-columns: minmax(0, 1fr);
@@ -291,27 +327,20 @@
     gap: 12px;
   }
   .metrics button {
-    padding: 13px 10px;
+    gap: 0 7px;
+  }
+  .metrics .metric-symbol {
+    height: 26px;
+    width: 26px;
   }
   .metric-label {
     font-size: 11.5px;
-  }
-  .metric-label svg {
-    width: 15px;
   }
   .metric-note {
     font-size: 10.5px;
   }
   .time select {
     font-size: 12px;
-  }
-  .time,
-  .refresh {
-    height: 34px;
-  }
-  .queue .panel-title {
-    padding-inline: 12px;
-    gap: 6px;
   }
   .link {
     font-size: 12px;
@@ -332,6 +361,14 @@
   }
 }
 @media (max-width: 365px) {
+  .metrics .metric-symbol {
+    height: 20px;
+    width: 20px;
+    background: none;
+  }
+  .metrics button {
+    gap: 0 4px;
+  }
   .coverage .keys button,
   .coverage .keys b {
     font-size: 11px;
@@ -344,12 +381,6 @@
     width: 6px;
   }
 
-  .spark {
-    display: none;
-  }
-  .metric-label svg {
-    display: none;
-  }
   .count {
     display: none;
   }
@@ -371,9 +402,6 @@
   display: none;
 }
 @media (max-width: 1080px) {
-  .desktop-name {
-    display: none;
-  }
   .small-brand {
     display: flex;
     align-items: center;
@@ -386,7 +414,7 @@
 }
 @media (min-width: 861px) and (max-height: 820px) {
   header {
-    height: 58px;
+    height: 74px;
   }
   main {
     padding-top: 18px;
@@ -401,9 +429,6 @@
     height: 117px;
     margin-top: 15px;
     margin-bottom: 36px;
-  }
-  .queue .panel-title {
-    min-height: 48px;
   }
   .screen {
     gap: 15px;

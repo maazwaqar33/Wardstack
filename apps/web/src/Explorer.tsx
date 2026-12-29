@@ -109,7 +109,14 @@ export default function Explorer({
     update(
       hosts ? { filter: value === "All" ? "" : value } : { status: value },
     );
-  const hasFilters = Boolean(q || (cases && filter) || specific);
+  const hasFilters = Boolean((cases && filter) || specific);
+  const filterLabel = [specific && status, filter].filter(Boolean).join(" · ");
+  const emptyMessage =
+    !cases || query || filter
+      ? "No matching results"
+      : status === "In review"
+        ? "No incidents in review"
+        : "No " + status.toLowerCase() + " incidents";
   const pageSize = cases ? 6 : 10;
   const current = Math.min(
     index,
@@ -160,39 +167,16 @@ export default function Explorer({
             </option>
           ))}
         </select>
-        <button
-          className={"filter-tools" + (hasFilters || more ? " on" : "")}
-          aria-expanded={more}
-          onClick={() => setMore(!more)}
-        >
-          <SlidersHorizontal size={16} />
-          {!more && specific && <span className="exact-status">{status}</span>}
-          <span className={!more && specific ? "mobile-filter" : undefined}>
-            {!more && cases && filter ? filter : "Filters"}
-          </span>
-          {q ? " •" : ""}
-        </button>
-        {!more && hasFilters && (
-          <button
-            className="remove-filter icon"
-            aria-label="Clear filters"
-            onClick={reset}
-          >
-            <X size={16} />
-          </button>
-        )}
-      </div>
-      <div className={"toolbar" + (more ? "" : " compact-tools")}>
-        <label className="field">
+        <label className="field list-search">
           <Search size={17} />
           <input
             aria-label={"Filter " + page}
             placeholder={
               cases
-                ? "Find a case by ID, title or asset"
+                ? "Search incidents"
                 : hosts
-                  ? "Search by hostname"
-                  : "Find an interval, e.g. 05-31"
+                  ? "Search assets"
+                  : "Search intervals"
             }
             value={q}
             type="search"
@@ -206,11 +190,42 @@ export default function Explorer({
             }}
             onChange={(e) => update({ q: e.target.value })}
           />
-          <kbd aria-hidden="true">
-            {navigator.platform.includes("Mac") ? "⌘" : "Ctrl"} /
-          </kbd>
+          {!q && (
+            <kbd aria-hidden="true">
+              {navigator.platform.includes("Mac") ? "⌘" : "Ctrl"} /
+            </kbd>
+          )}
         </label>
         {cases && (
+          <button
+            aria-label={
+              hasFilters && !more ? "Filters · " + filterLabel : "Filters"
+            }
+            className={"filter-tools" + (hasFilters || more ? " on" : "")}
+            aria-expanded={more}
+            onClick={() => setMore(!more)}
+          >
+            <SlidersHorizontal size={16} />
+            {!more && specific && (
+              <span className="exact-status">{status}</span>
+            )}
+            <span className={!more && specific ? "mobile-filter" : undefined}>
+              {!more && cases && filter ? filter : "Filters"}
+            </span>
+          </button>
+        )}
+        {!more && hasFilters && (
+          <button
+            className="remove-filter icon"
+            aria-label="Clear filters"
+            onClick={reset}
+          >
+            <X size={16} />
+          </button>
+        )}
+      </div>
+      {cases && more && (
+        <div className="toolbar">
           <select
             aria-label="Filter by decision"
             className="decision-filter"
@@ -221,8 +236,6 @@ export default function Explorer({
               <option key={state}>{state}</option>
             ))}
           </select>
-        )}
-        {cases && (
           <select
             aria-label="Severity"
             value={filter}
@@ -235,8 +248,6 @@ export default function Explorer({
               <option key={s}>{s}</option>
             ))}
           </select>
-        )}
-        {cases && (
           <button
             className="save-filter"
             disabled={currentSaved}
@@ -245,13 +256,13 @@ export default function Explorer({
             <Bookmark size={16} />
             {currentSaved ? "Saved" : "Save filter"}
           </button>
-        )}
-        {hasFilters && (
-          <button className="link clear-filter" onClick={reset}>
-            Clear filters
-          </button>
-        )}
-      </div>
+          {(hasFilters || q || status !== "Active") && (
+            <button className="link clear-filter" onClick={reset}>
+              Clear filters
+            </button>
+          )}
+        </div>
+      )}
       {cases && saved.length > 0 && (
         <div className="saved" role="group" aria-label="Saved filters">
           {saved.map((v, i) => (
@@ -275,7 +286,7 @@ export default function Explorer({
       {!items.length ? (
         <div className="empty">
           <SearchX />
-          <h2>No matching results</h2>
+          <h2>{emptyMessage}</h2>
           <button
             className="primary"
             onClick={() => update({ status: "All", q: "", filter: "" })}

@@ -15,7 +15,11 @@ import {
   Menu,
   Moon,
   Radar,
-  RefreshCw,
+  PanelTopOpen,
+  PanelTopClose,
+  X,
+  CircleCheck,
+  CircleX,
   Search,
   Server,
   Settings2,
@@ -148,6 +152,20 @@ function App() {
     media.addEventListener("change", change);
     return () => media.removeEventListener("change", change);
   }, []);
+  const [charts, setCharts] = useState(() => {
+    try {
+      return sessionStorage.getItem("chartsHidden") !== "yes";
+    } catch {
+      return true;
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem("chartsHidden", charts ? "no" : "yes");
+    } catch {
+      /* Still usable without storage. */
+    }
+  }, [charts]);
   const [period, setPeriod] = useState(0);
   const [panel, setPanel] = useState<Panel>(null);
   const [query, setQuery] = useState("");
@@ -156,6 +174,19 @@ function App() {
   const [reload, setReload] = useState(0);
   const [seen, setSeen] = useState(false);
   const [trail, setTrail] = useState<Panel[]>([]);
+  const [closed, setClosed] = useState<{
+    id: string;
+    state: "Resolved" | "Dismissed";
+  } | null>(null);
+  const [paused, pause] = useState(false);
+  useEffect(() => {
+    if (!closed || paused) return;
+    const timer = window.setTimeout(() => setClosed(null), 10000);
+    return () => window.clearTimeout(timer);
+  }, [closed, paused]);
+  useEffect(() => {
+    setClosed(null);
+  }, [page, panel]);
   const [announcement, announce] = useState("");
   const [log, setLog] = useState<CaseLog>({});
   const active = incidents.filter((i) => activeCase(log, i.id));
@@ -166,6 +197,13 @@ function App() {
   const data = series(period);
   function decide(id: string, decision: Decision) {
     const inList = !panel;
+    pause(false);
+    setClosed(
+      inList &&
+        (decision.state === "Resolved" || decision.state === "Dismissed")
+        ? { id, state: decision.state }
+        : null,
+    );
     const row = document.querySelector<HTMLElement>(
       'li[data-case-id="' + id + '"]',
     );
@@ -182,12 +220,18 @@ function App() {
         return;
       }
       const buttons = document.querySelectorAll<HTMLElement>(".case-open");
-      const next = row?.isConnected
-        ? row.querySelector<HTMLElement>(".decision-trigger")
-        : buttons[Math.min(before, buttons.length - 1)];
+      const next = !row
+        ? document.querySelector<HTMLElement>(
+            'li[data-case-id="' + id + '"] .decision-trigger',
+          )
+        : row.isConnected
+          ? row.querySelector<HTMLElement>(".decision-trigger")
+          : buttons[Math.min(before, buttons.length - 1)];
       const focusTarget =
         next ??
-        document.querySelector<HTMLElement>("#cases .empty button") ??
+        document.querySelector<HTMLElement>(
+          "#cases .empty button, #cases .case-open",
+        ) ??
         document.getElementById("cases");
       focusTarget?.focus({ preventScroll: true });
       focusTarget?.scrollIntoView({ block: "nearest" });
@@ -259,7 +303,7 @@ function App() {
       } else fallback?.focus();
     });
   }
-  function go(destination: string, selected?: string) {
+  function go(destination: string, selected?: string, jumpToList = false) {
     if (destination !== page) {
       positions.current[page] = window.scrollY;
       const hash = nav.find((item) => item.name === destination)?.hash;
@@ -279,7 +323,7 @@ function App() {
           destination === "Incidents" ? "cases" : "records",
         ) ?? heading.current;
       target?.focus({ preventScroll: true });
-      if (selected !== undefined || destination === page) {
+      if (jumpToList || selected !== undefined || destination === page) {
         target?.scrollIntoView({ block: "start" });
       } else {
         window.scrollTo(0, positions.current[destination] ?? 0);
@@ -288,6 +332,7 @@ function App() {
   }
   useEffect(() => {
     function keys(e: KeyboardEvent) {
+      if (document.querySelector(".decision-popup,[role=menu]")) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (!panel && !empty && !disconnected) show("search");
@@ -296,13 +341,10 @@ function App() {
         const root = document.getElementById(
           page === "Incidents" ? "cases" : "records",
         );
-        const field = root?.querySelector<HTMLInputElement>(".toolbar input");
-        if (field && !field.offsetWidth)
-          root?.querySelector<HTMLButtonElement>(".filter-tools")?.click();
-        requestAnimationFrame(() => {
-          field?.focus();
-          field?.select();
-        });
+        const field =
+          root?.querySelector<HTMLInputElement>(".list-search input");
+        field?.focus();
+        field?.select();
       }
     }
     window.addEventListener("keydown", keys);
@@ -341,10 +383,6 @@ function App() {
           <Radar />
           System health
           <i className="health-dot" />
-        </button>
-        <button onClick={() => show("alerts")}>
-          <Bell />
-          Notifications
         </button>
         <button onClick={() => show("settings")}>
           <Settings2 />
@@ -624,13 +662,80 @@ function App() {
             status: "Active",
           }
         }
-        change={(view) => setViews((prev) => ({ ...prev, [list]: view }))}
+        change={(view) => {
+          setClosed(null);
+          setViews((prev) => ({ ...prev, [list]: view }));
+        }}
         data={data}
         log={log}
         select={show}
       />
     );
   }
+  const pageTitle = (
+    <div>
+      <h1 ref={heading} tabIndex={-1}>
+        {overview
+          ? compact
+            ? "Overview"
+            : "Security overview"
+          : page === "Event explorer" && compact
+            ? "Events"
+            : page}
+      </h1>
+      <div className="sub">
+        <span>Sample data</span>
+        <i />
+        Monitor only
+      </div>
+    </div>
+  );
+  const controls = (
+    <div className="controls">
+      <label className="time">
+        <CalendarDays size={16} />
+        <select
+          value={period}
+          onChange={(e) => {
+            setPeriod(+e.target.value);
+            setViews((prev) => ({
+              ...prev,
+              "Event explorer": {
+                q: prev["Event explorer"]?.q ?? "",
+                filter: "",
+                status: prev["Event explorer"]?.status ?? "Latest",
+                index: 0,
+              },
+            }));
+          }}
+          aria-label="Event time range"
+        >
+          {modes.map((m, i) => (
+            <option key={m} value={i}>
+              {compact ? ["24h", "7d", "30d"][i] : m}
+            </option>
+          ))}
+        </select>
+        <ChevronDown size={14} />
+      </label>
+
+      <Tip label={charts ? "Hide charts" : "Show charts"}>
+        <button
+          className="chart-switch"
+          aria-label={charts ? "Hide charts" : "Show charts"}
+          aria-expanded={charts}
+          onClick={() => {
+            setCharts(!charts);
+            positions.current = {};
+          }}
+          disabled={empty || disconnected}
+        >
+          {charts ? <PanelTopClose size={17} /> : <PanelTopOpen size={17} />}
+          <span>{charts ? "Hide charts" : "Show charts"}</span>
+        </button>
+      </Tip>
+    </div>
+  );
   return (
     <Tooltip.Provider delayDuration={250}>
       <a className="skip" href="#content">
@@ -649,21 +754,16 @@ function App() {
           >
             <Menu size={21} />
           </button>
-          <div className="crumb">
-            <span className="workspace-icon">
-              <Database size={16} />
-            </span>
-            <span className="desktop-name">Demo workspace</span>
+          {compact ? (
             <span className="small-brand">
               <img src="/mark.svg" alt="" width="21" />
               Wardstack
             </span>
-            <ChevronRight size={15} />
-            <b>{overview ? "Overview" : page}</b>
-          </div>
+          ) : (
+            pageTitle
+          )}
           <button
             className="search"
-            aria-label={compact ? "Search workspace" : undefined}
             aria-keyshortcuts="Control+k Meta+k"
             disabled={empty || disconnected}
             onClick={() => show("search")}
@@ -679,6 +779,7 @@ function App() {
               K
             </kbd>
           </button>
+          {!compact && controls}
           <Tip label={dark ? "Light theme" : "Dark theme"}>
             <button
               className="icon"
@@ -700,62 +801,12 @@ function App() {
           </Tip>
         </header>
         <main id="content">
-          <div className="titlebar">
-            <div>
-              <h1 ref={heading} tabIndex={-1}>
-                {overview
-                  ? compact
-                    ? "Overview"
-                    : "Security overview"
-                  : page === "Event explorer" && compact
-                    ? "Events"
-                    : page}
-              </h1>
-              <div className="sub">
-                <span>Sample data</span>
-                <i />
-                Monitor only
-              </div>
+          {compact && (
+            <div className="titlebar">
+              {pageTitle}
+              {controls}
             </div>
-            <div className="controls">
-              <label className="time">
-                <CalendarDays size={16} />
-                <select
-                  value={period}
-                  onChange={(e) => {
-                    setPeriod(+e.target.value);
-                    setViews((prev) => ({
-                      ...prev,
-                      "Event explorer": {
-                        q: prev["Event explorer"]?.q ?? "",
-                        filter: "",
-                        status: prev["Event explorer"]?.status ?? "Latest",
-                        index: 0,
-                      },
-                    }));
-                  }}
-                  aria-label="Event time range"
-                >
-                  {modes.map((m, i) => (
-                    <option key={m} value={i}>
-                      {compact ? ["24h", "7d", "30d"][i] : m}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={14} />
-              </label>
-              <Tip label="Reload sample data">
-                <button
-                  className="icon refresh"
-                  disabled={loading}
-                  aria-label="Reload sample data"
-                  onClick={() => setReload(reload + 1)}
-                >
-                  <RefreshCw size={16} />
-                </button>
-              </Tip>
-            </div>
-          </div>
+          )}
           {loading ? (
             <Skeleton />
           ) : empty || disconnected ? (
@@ -785,19 +836,54 @@ function App() {
                 go={(name, value) => go(name, value ?? "")}
                 active={active}
               />
-              <div className="charts">
-                <Activity
-                  key={period}
-                  data={data}
-                  go={() => go("Event explorer")}
-                />
-                <Coverage open={(f) => go("Assets", f ?? "")} />
-              </div>
+              {charts && (
+                <div className="charts">
+                  <Activity
+                    key={period}
+                    data={data}
+                    go={() => go("Event explorer", undefined, true)}
+                  />
+                  <Coverage open={(f) => go("Assets", f ?? "")} />
+                </div>
+              )}
               {explorer(page)}
             </div>
           )}
         </main>
       </div>
+      {closed && !panel && (
+        <div
+          className="closure-notice"
+          data-status={closed.state}
+          onPointerEnter={() => pause(true)}
+          onPointerLeave={() => pause(false)}
+          onFocus={() => pause(true)}
+          onBlur={() => pause(false)}
+        >
+          {closed.state === "Resolved" ? (
+            <CircleCheck size={18} />
+          ) : (
+            <CircleX size={18} />
+          )}
+          <span>
+            {closed.id} {closed.state.toLowerCase()}
+          </span>
+          <button
+            onClick={() =>
+              decide(closed.id, { state: "Open", reason: "Reopened" })
+            }
+          >
+            Reopen
+          </button>
+          <button
+            className="icon"
+            aria-label="Close message"
+            onClick={() => setClosed(null)}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
       {compact && (
         <nav className="quick-nav" aria-label="Quick access">
           {nav.map(({ name, icon: Icon }) => (
