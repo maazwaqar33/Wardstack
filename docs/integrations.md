@@ -77,9 +77,17 @@ Each cycle sends a newly queued sample first, then works through older entries w
 
 The controller checks for missing signals every ten seconds in batches of up to 100 openings and 100 closures. A source without a baseline remains unknown. A gap opens when the check finds an active source at least two minutes behind. The recorded opening is the detection time. Brief interruptions between checks may go unrecorded. Fresh observations, rotation and revocation resolve gaps. Use `bin/coverage -workspace 1 -location 1 -gaps` for up to 100 rows and `-after` with the last gap ID to continue.
 
-The owner HTTPS listener exposes two read endpoints for the configured workspace and location. Both require an active session. The preview dashboard does not call them.
+The following read endpoints use the configured workspace and location. Each requires an active owner session. The preview dashboard does not call them.
 
 - `GET /v1/events` returns events received in the past day, newest first. Optional parameters are `source`, `limit` (1–100, default 50), `from` inclusive and `to` exclusive (RFC 3339, up to seven days). Use `?cursor=` with the returned `next` value alone to continue the same snapshot. Only events committed by the upgraded controller have a revision and appear here. Earlier rows remain in MySQL.
 - `GET /v1/stream` sends a server-sent `refresh` event with the latest revision as its ID. Fetch a new first page on refresh. Reconnect with `Last-Event-ID` after disconnect. Streams recheck the session every three seconds, close after one minute and share eight slots.
+
+### Compare Linux inventory
+
+In the owner console, select **Inventory history**, enter the enrolled source ID and choose **View inventory**. The comparison shows the Linux architecture and logical CPU count available to the agent. Expand **Snapshot history** for the first and last observation times, sample count and first supporting event revision. Use **Refresh inventory** to repeat the lookup. The agent needs the optional `-inventory` flag to supply CPU data.
+
+`GET /v1/inventory?source=3` reads retained heartbeats received in the last 24 hours for one positive numeric source ID. The response contains `source`, `versions` and `partial`. The service takes up to 2,048 recent receipts and orders them by observation time, using revision to break ties. Buffered observations can predate the receipt window. Consecutive equal readings form one version. Missing CPU fields form an unavailable interval and break the comparison. A source with no matching receipts returns an empty list. A missing interval or an empty result cannot establish that hardware changed.
+
+The newest 50 versions are available. Either limit sets `partial` when data is omitted. Revisions identify the earliest event in each visible group and can change as the window advances or buffered events arrive. This read-only view uses existing heartbeat grants and retention. It creates no separate archive. Check reporting gaps alongside the history. A change in available CPUs may reflect process limits.
 
 See [detection and incident review](incidents.md) for detector and owner grants. See [retention, exports and recovery](recovery.md) for dedicated accounts, hold controls and the restore drill. Retention runs on demand. Monitor database growth. Production installation, external identity providers, a distributed session store and tamper-resistant audit evidence remain future work.

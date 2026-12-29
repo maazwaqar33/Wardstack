@@ -1,0 +1,118 @@
+.inventory {
+  --ink: var(--link, var(--accent));
+  --rule: var(--border, var(--line));
+  background: var(--soft);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 16px 0;
+  padding: 14px 16px 0;
+  overflow-wrap: anywhere;
+}
+.inventory-label,
+.inventory summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+.inventory-label {
+  margin-bottom: 10px;
+}
+.inventory-label svg,
+.inventory-change,
+.inventory summary,
+.inventory-indicator {
+  color: var(--ink, var(--link));
+}
+.inventory-label span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 450;
+  margin-left: auto;
+  text-align: right;
+}
+.inventory strong {
+  font-weight: 620;
+  font-size: 14px;
+}
+.inventory-note,
+.inventory li div {
+  color: var(--muted);
+  font-size: 12px;
+}
+.inventory-note {
+  margin: 4px 0 12px;
+}
+.inventory-warning {
+  border-left: 3px solid #db9525;
+  padding-left: 10px;
+  margin: 10px 0;
+}
+.inventory summary {
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+  border-top: 1px solid var(--rule);
+}
+.inventory summary::-webkit-details-marker {
+  display: none;
+}
+.inventory summary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.inventory summary svg {
+  margin-left: auto;
+}
+.inventory details[open] summary svg {
+  transform: rotate(180deg);
+}
+.inventory ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.inventory li {
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+}
+.inventory .inventory-change,
+.inventory-indicator {
+  font-weight: 560;
+}
+td .inventory-indicator {
+  display: block;
+  font-size: 12px;
+  margin: 3px 0 0;
+  line-height: 1.4;
+}
+@media (max-width: 480px) {
+  .inventory {
+    padding: 12px 12px 0;
+  }
+  .inventory-label {
+    font-size: 12px;
+  }
+  td .inventory-indicator {
+    font-size: 11px;
+  }
+}
+@media (max-width: 710px) {
+  .assets .queue-head .status-select {
+    max-width: 54%;
+  }
+}
+@media (min-width: 901px) and (max-width: 1280px) {
+  .assets .case-filters {
+    gap: 9px;
+  }
+  .assets .case-filters button {
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .assets .list-search kbd {
+    display: none;
+  }
+}

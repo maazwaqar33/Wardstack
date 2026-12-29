@@ -7,8 +7,10 @@ The overview shows workspace totals, **Event activity** and **Asset coverage** a
 | View | Try it with sample data |
 | --- | --- |
 | [Incidents](http://127.0.0.1:5173/#incidents) | Select **Critical incidents**. Choose **Open** on a row to review or dismiss it. |
-| [Assets](http://127.0.0.1:5173/#assets) | Select **Unknown** and open **db-replica-02**. Start a review directly beside the linked incident. |
+| [Assets](http://127.0.0.1:5173/#assets) | Select **CPU changes** and open **prod-api-01**. Expand **Snapshot history** to compare four and eight logical CPUs. Choose **Unknown** and open **db-replica-02** to review a reporting gap. |
 | [Event explorer](http://127.0.0.1:5173/#events) | Choose **Most flagged** to see the intervals with the most flagged events. **Share** is the percentage of events flagged within that interval. |
+
+The inventory comparison covers the latest two snapshots in a fixed 24-hour receipt window. **CPU changes** includes architecture and logical CPU count changes. **web-prod-03** demonstrates a reporting agent with missing CPU data. Changing the event chart period leaves the inventory window unchanged. The [owner console](integrations.md#compare-linux-inventory) reads a single enrolled source separately.
 
 Use the search field in a list header to narrow the current results. On phones, tap its magnifying glass to start typing. Workspace search, notifications, system health, settings and the tour open in a side panel. Close the panel to return to your work. Decisions in search, notifications and related incidents update the same sample case. Reloading resets the decisions.
 

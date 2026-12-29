@@ -1,3 +1,4 @@
+import type { History, Version } from "./Inventory";
 export const severity = ["Critical", "High", "Medium", "Low"] as const;
 type Severity = (typeof severity)[number];
 export type Incident = {
@@ -160,7 +161,48 @@ export type Asset = {
   name: string;
   state: (typeof coverage)[number];
   last: string;
+  inventory: History;
 };
+const previewTime = Date.now();
+function sampleHistory(index: number, gap: boolean, age: number): History {
+  const at = (seconds: number) =>
+    new Date(previewTime - seconds * 1000).toISOString();
+  function snapshot(
+    offset: number,
+    count: number,
+    arch?: string,
+    cpus?: number,
+  ): Version {
+    const first = offset + (count - 1) * 60;
+    return {
+      revision: String((index + 1) * 10000 - Math.floor(first / 60)),
+      first_observed: at(first),
+      last_observed: at(offset),
+      samples: count,
+      linux_arch: arch,
+      logical_cpus: cpus,
+    };
+  }
+  const versions: Version[] = [];
+  if (!gap) {
+    const arch = index % 3 === 2 ? "arm64" : "amd64";
+    const cpus = index % 2 === 0 ? 8 : 4;
+    if (index === 0 || index === 5) {
+      versions.push(
+        snapshot(age, 12, arch, cpus),
+        snapshot(age + 720, 48, arch, cpus / 2),
+      );
+    } else if (index === 2) {
+      versions.push(
+        snapshot(age, 25, arch, cpus),
+        snapshot(age + 1500, 35, "amd64", cpus),
+      );
+    } else if (index === 3) {
+      versions.push(snapshot(age, 5), snapshot(age + 300, 55, arch, cpus));
+    } else versions.push(snapshot(age, 60, arch, cpus));
+  }
+  return { versions, partial: false };
+}
 const known = [...new Set(incidents.map((i) => i.asset))];
 export const assets: Asset[] = Array.from({ length: 128 }, (_, i) => {
   const name =
@@ -170,10 +212,12 @@ export const assets: Asset[] = Array.from({ length: 128 }, (_, i) => {
       String(i + 1).padStart(3, "0");
   const gap = name === "db-replica-02" || i >= 125;
   const late = name === "queue-04" || (i >= 118 && i < 125);
+  const age = late ? 660 : 10 + (i % 42);
   return {
     name,
+    inventory: sampleHistory(i, gap, age),
     state: gap ? "Unknown" : late ? "Delayed" : "Reporting",
-    last: gap ? "Unverified" : late ? "11 min ago" : 10 + (i % 42) + " sec ago",
+    last: gap ? "Unverified" : late ? "11 min ago" : age + " sec ago",
   };
 });
 export const modes = ["Last 24 hours", "Last 7 days", "Last 30 days"] as const;

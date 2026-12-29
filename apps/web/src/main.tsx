@@ -29,6 +29,7 @@ import {
   Activity as Pulse,
 } from "lucide-react";
 import { Activity, Coverage, Metrics } from "./Charts";
+import { Inventory } from "./Inventory";
 import { Badge } from "./Rows";
 import {
   CaseActions,
@@ -490,6 +491,7 @@ function App() {
             relying on these results.
           </p>
         )}
+        <Inventory key={item.name} history={item.inventory} sample />
         <h3>Related incidents</h3>
         {related.length ? (
           related.map(linkedCase)

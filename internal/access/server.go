@@ -158,7 +158,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; base-uri 'none'")
 	h.Set("Strict-Transport-Security", "max-age=31536000")
-	queryAllowed := r.Method == "GET" && (r.URL.Path == "/v1/events" || r.URL.Path == "/v1/incidents")
+	queryAllowed := r.Method == "GET" && (r.URL.Path == "/v1/events" || r.URL.Path == "/v1/incidents" || r.URL.Path == "/v1/inventory")
 	if !allowed(r, s.network) || r.Host != s.host || (r.URL.RawQuery != "" && !queryAllowed) {
 		w.WriteHeader(403)
 		return
@@ -183,6 +183,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			switch r.URL.Path {
 			case "/v1/incidents":
 				s.incidents(w, r)
+			case "/v1/inventory":
+				s.inventory(w, r)
 			case "/v1/events":
 				s.events(w, r)
 			case "/v1/stream":

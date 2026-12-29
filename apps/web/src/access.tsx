@@ -5,6 +5,7 @@ import {
   Check,
   ChevronRight,
   Copy,
+  Cpu,
   Fingerprint,
   KeyRound,
   LockKeyhole,
@@ -14,6 +15,7 @@ import {
   ShieldOff,
 } from "lucide-react";
 import "./access.css";
+import { SourceInventory } from "./SourceInventory";
 
 type Mode =
   | "loading"
@@ -22,6 +24,7 @@ type Mode =
   | "login"
   | "recover"
   | "manage"
+  | "inventory"
   | "replace"
   | "enroll"
   | "rotate"
@@ -41,6 +44,12 @@ type State = {
   location?: string;
 };
 const actions = [
+  [
+    "inventory",
+    Cpu,
+    "Inventory history",
+    "Compare Linux CPU snapshots for a source.",
+  ],
   [
     "enroll",
     Server,
@@ -68,6 +77,7 @@ const titles: Record<Mode, string> = {
   setup: "Set up the owner",
   recover: "Reset your password",
   manage: "Manage access",
+  inventory: "Inventory history",
   replace: "Replace a passkey",
   enroll: "Enroll an agent",
   rotate: "Rotate a certificate",
@@ -356,6 +366,15 @@ function App() {
                   : "Verify passkey"}
             </button>
           </>
+        ) : mode === "inventory" ? (
+          <>
+            <p>
+              Workspace {scope.workspace} · Location {scope.location}
+            </p>
+            <SourceInventory
+              expired={() => void refresh("Sign in to view inventory.")}
+            />
+          </>
         ) : mode === "manage" ? (
           <>
             <p>
@@ -502,7 +521,11 @@ function App() {
           step ||
           !["login", "setup", "loading", "error", "manage"].includes(mode)) && (
           <button className="back" disabled={busy} onClick={() => refresh()}>
-            {token ? "Done" : "Start over"}
+            {token
+              ? "Done"
+              : mode === "inventory"
+                ? "Back to access"
+                : "Start over"}
           </button>
         )}
       </section>

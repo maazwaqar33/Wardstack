@@ -19,12 +19,16 @@ import {
   type Bucket,
 } from "./data";
 import { Tip } from "./Primitives";
+import { changeLabel } from "./Inventory";
 import { Badge, IncidentRows } from "./Rows";
 import { useState } from "react";
 import { activeCase, statusOf, type Update, type CaseLog } from "./CaseActions";
 export type View = { filter: string; status: string; q: string; index: number };
 const primaryViews = ["Active", "In review", "Blocked", "Closed"];
-const assetViews = ["All", ...coverage];
+const assetViews = ["All", ...coverage, "CPU changes"];
+const changes = new Map(
+  assets.map((asset) => [asset, changeLabel(asset.inventory.versions)]),
+);
 const eventViews = ["Latest", "Most flagged", "Most events"];
 const statuses = [...primaryViews, "Open", "Resolved", "Dismissed", "All"];
 export default function Explorer({
@@ -75,8 +79,12 @@ export default function Explorer({
           : statusOf(log, i.id) === state),
     );
   const matchingAssets = assets.filter((a) => a.name.includes(query));
-  const byCoverage = (value: string) =>
-    matchingAssets.filter((a) => value === "All" || a.state === value);
+  const byInventory = (value: string) =>
+    matchingAssets.filter((a) =>
+      value === "CPU changes"
+        ? changes.get(a)
+        : value === "All" || a.state === value,
+    );
   const intervals = [...data].reverse().filter((b) => b.time.includes(query));
   if (status === "Most flagged")
     intervals.sort((a, b) => b.flagged - a.flagged);
@@ -84,13 +92,13 @@ export default function Explorer({
   const list = cases
     ? byStatus(status)
     : hosts
-      ? byCoverage(filter || "All")
+      ? byInventory(filter || "All")
       : intervals;
   const tabs = cases ? primaryViews : hosts ? assetViews : eventViews;
   const tabLabel = cases
     ? "Case status"
     : hosts
-      ? "Coverage"
+      ? "Inventory filter"
       : "Sort intervals";
   const selected = cases
     ? status
@@ -103,7 +111,7 @@ export default function Explorer({
     cases
       ? byStatus(value).length
       : hosts
-        ? byCoverage(value).length
+        ? byInventory(value).length
         : undefined;
   const choose = (value: string) =>
     update(
@@ -135,7 +143,7 @@ export default function Explorer({
   const currentSaved = saved.some((v) => label(v) === label(view));
   return (
     <section
-      className={"panel explorer" + (cases ? " queue" : "")}
+      className={"panel explorer" + (cases ? " queue" : hosts ? " assets" : "")}
       aria-label={page + " results"}
       id={cases ? "cases" : "records"}
       tabIndex={-1}
@@ -332,6 +340,11 @@ export default function Explorer({
                   >
                     {a.name}
                   </button>
+                  {changes.get(a) && (
+                    <small className="inventory-indicator">
+                      {changes.get(a)}
+                    </small>
+                  )}
                 </td>
                 <td>
                   <Badge label={a.state} />
