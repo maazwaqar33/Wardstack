@@ -11,6 +11,8 @@ import (
 	"net/url"
 	"strconv"
 	"time"
+
+	"github.com/maazwaqar33/Wardstack/internal/heartbeat"
 )
 
 // Authorize against the current session on every page and stream poll.
@@ -33,6 +35,7 @@ type eventPage struct {
 }
 
 type observation struct {
+	heartbeat.Capacity
 	Revision    uint64    `json:"revision,string"`
 	Source      uint64    `json:"source,string"`
 	Observed    time.Time `json:"observed_at"`
@@ -107,7 +110,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(400)
 		return
 	}
-	query := `SELECT revision,source_id,observed_at,received_at,linux_arch,logical_cpus,pending,quarantined,refused
+	query := `SELECT revision,source_id,observed_at,received_at,linux_arch,logical_cpus,pending,quarantined,refused,memory_total_mib,memory_available_mib,spool_total_mib,spool_available_mib
  FROM heartbeats WHERE workspace_id=? AND location_id=? AND received_at>=? AND received_at<? AND revision<=?`
 	args := []any{s.workspace, s.location, p.From, p.To, p.High}
 	if p.Source != 0 {
@@ -142,7 +145,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		var e observation
-		if err := rows.Scan(&e.Revision, &e.Source, &e.Observed, &e.Received, &e.Arch, &e.CPUs, &e.Pending, &e.Quarantined, &e.Refused); err != nil {
+		if err := rows.Scan(&e.Revision, &e.Source, &e.Observed, &e.Received, &e.Arch, &e.CPUs, &e.Pending, &e.Quarantined, &e.Refused, &e.MemoryTotal, &e.MemoryAvailable, &e.SpoolTotal, &e.SpoolAvailable); err != nil {
 			reply(w, nil, err)
 			return
 		}

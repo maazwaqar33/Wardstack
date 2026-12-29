@@ -60,7 +60,7 @@ const actions = [
     "inventory",
     Cpu,
     "Inventory history",
-    "Compare Linux CPU snapshots for a source.",
+    "Check CPU, memory and queue disk space.",
   ],
   [
     "delivery",

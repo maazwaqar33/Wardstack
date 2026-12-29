@@ -27,11 +27,13 @@ func run() error {
 	initKey := flag.Bool("init-spool-key", false, "create the configured queue key once")
 	watch := flag.Bool("watch", false, "collect and replay once a minute")
 	inventory := flag.Bool("inventory", false, "include Linux CPU architecture and logical CPU count")
+	memory := flag.Bool("memory", false, "include Linux total and available memory in MiB")
+	space := flag.Bool("spool-space", false, "include total and available space on the queue filesystem in MiB")
 	flush := flag.Bool("flush", false, "replay one batch without collecting")
 	status := flag.Bool("status", false, "show offline queue counts")
 	flag.Parse()
 	keyPath, dir := os.Getenv("WARDSTACK_SPOOL_KEY"), os.Getenv("WARDSTACK_SPOOL_DIR")
-	if flag.NArg() != 0 || ((*flush || *status) && (*inventory || *watch)) || (*flush && *status) || (*initKey && flag.NFlag() != 1) {
+	if flag.NArg() != 0 || ((*flush || *status) && (*inventory || *watch || *memory || *space)) || (*flush && *status) || (*initKey && flag.NFlag() != 1) {
 		return errors.New("invalid agent options")
 	}
 	if *initKey {
@@ -79,10 +81,14 @@ func run() error {
 	defer stop()
 	endpoint := "https://" + addr.String()
 	if queue != nil {
+		options := heartbeat.Collection{CPU: *inventory, Memory: *memory}
+		if *space {
+			options.SpoolDir = dir
+		}
 		ticker := time.NewTicker(time.Minute)
 		defer ticker.Stop()
 		for {
-			err := cycle(ctx, queue, &client, endpoint+"/v1/samples", *inventory, !*flush)
+			err := cycle(ctx, queue, &client, endpoint+"/v1/samples", options, !*flush)
 			if !*watch {
 				return err
 			}
@@ -142,7 +148,7 @@ func deliver(ctx context.Context, client *http.Client, url string, body []byte) 
 
 // Send the newest observation first so replay does not delay recovery.
 // Persist before opening a connection. A lost response leaves the ID intact.
-func cycle(ctx context.Context, q *outbox.Queue, client *http.Client, url string, inventory, collect bool) error {
+func cycle(ctx context.Context, q *outbox.Queue, client *http.Client, url string, inventory heartbeat.Collection, collect bool) error {
 	var overflow error
 	if collect {
 		c, err := q.Counts()

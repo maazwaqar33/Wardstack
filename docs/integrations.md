@@ -96,7 +96,7 @@ Use a dedicated unprivileged account. Synchronize the agent, controller and data
 
 1. Set WARDSTACK_SPOOL_DIR to an absolute, private directory with mode 0700 on a local filesystem. Set WARDSTACK_SPOOL_KEY to a separate private file path outside that directory. Keep both outside the checkout.
 2. Run `bin/agent -init-spool-key` once as the agent account. Preserve the key separately. Losing it makes the queue unreadable.
-3. Run `bin/agent -watch` for one sample per minute. Add `-inventory` to include Linux CPU architecture and the logical CPU count available to the process. Omit `-watch` to collect once. Each sample reports the previous pending count and cumulative quarantine and refusal counts.
+3. Run `bin/agent -watch` for one sample per minute. Choose any combination of the [inventory flags](#compare-linux-inventory) approved for this agent. Omit `-watch` to collect once. Each sample reports the previous pending count and cumulative quarantine and refusal counts.
 4. Stop the agent before running `bin/agent -status` to check counts or `bin/agent -flush` to replay up to 64 pending items. Repeat until pending is zero. Drain before planned certificate rotation and use a new directory for the new certificate. Preserve any undrained directory with its original credentials under restricted access.
 
 The queue stores AES-256-GCM encrypted payloads bound to the certificate and sequence number. File metadata, record counts and reason codes remain visible locally. Only one process can open the file. It is capped at 128 MiB and 10,080 pending samples. A full queue counts refusals and continues trying to drain. Disk write failures require operator attention.
@@ -114,10 +114,24 @@ The following read endpoints use the configured workspace and location. Each req
 
 ### Compare Linux inventory
 
-In the owner console, select **Inventory history**, enter the enrolled source ID and choose **View inventory**. The comparison shows the Linux architecture and logical CPU count available to the agent. Expand **Snapshot history** for the first and last observation times, sample count and first supporting event revision. Use **Refresh inventory** to repeat the lookup. The agent needs the optional `-inventory` flag to supply CPU data.
+Open **Inventory history** in the owner console, enter a source ID and select **View inventory**. The result shows the latest observation, capacity readings and any CPU change. Expand **Snapshot history** for supporting revisions and timestamps. Use **Refresh inventory** for a new assessment. Results describe the time of lookup.
 
-`GET /v1/inventory?source=3` reads retained heartbeats received in the last 24 hours for one positive numeric source ID. The response contains `source`, `versions` and `partial`. The service takes up to 2,048 recent receipts and orders them by observation time, using revision to break ties. Buffered observations can predate the receipt window. Consecutive equal readings form one version. Missing CPU fields form an unavailable interval and break the comparison. A source with no matching receipts returns an empty list. A missing interval or an empty result cannot establish that hardware changed.
+Before upgrading, [back up](recovery.md) with the installed build. Apply migrations through 017, then deploy the matching controller, access service, web bundle and archive tool. Update agents last. Older controllers reject the new fields and can cause samples to enter quarantine. Existing agents can continue sending their original payloads. Existing heartbeat grants and retention cover the new fields.
 
-The newest 50 versions are available. Either limit sets `partial` when data is omitted. Revisions identify the earliest event in each visible group and can change as the window advances or buffered events arrive. This read-only view uses existing heartbeat grants and retention. It creates no separate archive. Check reporting gaps alongside the history. A change in available CPUs may reflect process limits.
+With the [encrypted queue configured](#buffer-samples-on-linux), each reading is independently optional. For example, `bin/agent -watch -memory -spool-space` reports capacity once per minute with CPU inventory disabled.
+
+| Flag | Reading | Interpretation |
+| --- | --- | --- |
+| `-inventory` | Linux architecture and logical CPUs available to the process | Process limits can affect the count |
+| `-memory` | Total and available memory from Linux MemTotal and MemAvailable | Host readings can differ from container limits |
+| `-spool-space` | Total and available space on the filesystem holding the agent queue | Reflects space available to unprivileged processes on that volume. The queue has a separate size limit |
+
+Capacity values are rounded down to whole MiB. Only aggregate values are sent. Paths, mount lists and raw memory records stay local. A disabled or unreadable metric is omitted. Zero available space is a valid reading. If the queue cannot write a sample, check the agent locally and review reporting gaps.
+
+The read-only assessment marks a fresh reading **Low** when less than 10% is available and **OK** otherwise. Check memory or volume use on the indicated agent before taking action. **Stale** means the observation is at least two minutes old. Missing readings and observations more than five seconds ahead of the service clock remain **Unknown**. **Incomplete** means the sample limit prevented confirmation of the latest reading. No result triggers a change or sends a notification.
+
+`GET /v1/inventory?source=3` returns `source`, `versions`, `partial` and `assessment` for one source in the owner’s scope. The service orders up to 2,048 receipts from the last 24 hours by observation time, breaking ties by revision. A buffered observation can predate that window. No receipts yield an empty history. Consecutive samples with the same CPU fields and capacity totals form one version. Missing fields break continuity. Changes in availability alone leave the version intact.
+
+Each version includes the first and last observation times, sample count, first `revision` and `latest_revision`. Capacity figures come from the last observation. Use `/v1/events` for individual readings. Either the sample limit or the 50-version limit sets `partial` when data is omitted. The version limit alone leaves the newest reading intact.
 
 See [local notification delivery](notifications.md) for the optional SMTP worker and owner status report. See [detection and incident review](incidents.md) for detector and owner grants. See [retention, exports and recovery](recovery.md) for dedicated accounts, hold controls and the restore drill. Retention runs on demand. Monitor database growth. Production installation, external identity providers, a distributed session store and tamper-resistant audit evidence remain future work.

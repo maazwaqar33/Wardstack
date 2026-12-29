@@ -11,8 +11,9 @@ import (
 )
 
 // Sample is the complete v1 wire allowlist. An empty architecture and zero
-// CPUs mean inventory was disabled. No machine names or raw input are sent.
+// CPUs mean CPU inventory was disabled. No machine names or raw input are sent.
 type Sample struct {
+	Capacity
 	ID       string    `json:"event_id"`
 	Observed time.Time `json:"observed_at"`
 	Arch     string    `json:"linux_arch"`
@@ -24,11 +25,11 @@ type Sample struct {
 
 const ReplayWindow = 7 * 24 * time.Hour
 
-func Collect(inventory bool, queued uint32, rejected, refused uint64) ([]byte, error) {
+func Collect(inventory Collection, queued uint32, rejected, refused uint64) ([]byte, error) {
 	var id [16]byte
 	rand.Read(id[:])
-	s := Sample{ID: hex.EncodeToString(id[:]), Observed: time.Now().UTC().Truncate(time.Microsecond), Queued: queued, Rejected: rejected, Refused: refused}
-	if inventory {
+	s := Sample{Capacity: inventory.capacity(), ID: hex.EncodeToString(id[:]), Observed: time.Now().UTC().Truncate(time.Microsecond), Queued: queued, Rejected: rejected, Refused: refused}
+	if inventory.CPU {
 		if runtime.GOOS != "linux" || runtime.NumCPU() > 65535 {
 			return nil, errors.New("unsupported inventory platform")
 		}
@@ -42,6 +43,7 @@ func parseSample(r io.Reader, now time.Time) (Event, error) {
 	var event Event
 	var s Sample
 	fields := map[string]any{"event_id": &s.ID, "observed_at": &s.Observed, "linux_arch": &s.Arch, "logical_cpus": &s.CPUs, "pending": &s.Queued, "quarantined": &s.Rejected, "refused": &s.Refused}
+	optional := map[string]any{"memory_total_mib": &s.MemoryTotal, "memory_available_mib": &s.MemoryAvailable, "spool_total_mib": &s.SpoolTotal, "spool_available_mib": &s.SpoolAvailable}
 	invalid := errors.New("invalid sample")
 	d := json.NewDecoder(r)
 	start, err := d.Token()
@@ -51,17 +53,22 @@ func parseSample(r io.Reader, now time.Time) (Event, error) {
 	for d.More() {
 		token, err := d.Token()
 		name, ok := token.(string)
-		if err != nil || !ok || fields[name] == nil {
+		target := fields[name]
+		if target == nil {
+			target = optional[name]
+		}
+		if err != nil || !ok || target == nil {
 			return event, invalid
 		}
 		var raw json.RawMessage
-		if d.Decode(&raw) != nil || string(raw) == "null" || json.Unmarshal(raw, fields[name]) != nil {
+		if d.Decode(&raw) != nil || string(raw) == "null" || json.Unmarshal(raw, target) != nil {
 			return event, invalid
 		}
 		delete(fields, name)
+		delete(optional, name)
 	}
 	end, err := d.Token()
-	if err != nil || end != json.Delim('}') || len(fields) != 0 || d.Decode(new(any)) != io.EOF {
+	if err != nil || end != json.Delim('}') || len(fields) != 0 || !s.Valid() || d.Decode(new(any)) != io.EOF {
 		return event, invalid
 	}
 	switch s.Arch {

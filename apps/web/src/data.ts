@@ -176,6 +176,15 @@ function sampleHistory(index: number, gap: boolean, age: number): History {
     const first = offset + (count - 1) * 60;
     return {
       revision: String((index + 1) * 10000 - Math.floor(first / 60)),
+      latest_revision: String((index + 1) * 10000 - Math.floor(offset / 60)),
+      memory_total_mib: arch ? 8192 : undefined,
+      memory_available_mib: arch
+        ? offset === age && (index === 0 || index === 5)
+          ? 512
+          : 3072
+        : undefined,
+      spool_total_mib: 51200,
+      spool_available_mib: index === 1 ? 2048 : 18432,
       first_observed: at(first),
       last_observed: at(offset),
       samples: count,
@@ -201,7 +210,23 @@ function sampleHistory(index: number, gap: boolean, age: number): History {
       versions.push(snapshot(age, 5), snapshot(age + 300, 55, arch, cpus));
     } else versions.push(snapshot(age, 60, arch, cpus));
   }
-  return { versions, partial: false };
+  const latest = versions[0];
+  const threshold = 10;
+  function assess(total?: number, available?: number) {
+    if (!total || available === undefined) return "unknown";
+    if (age >= 120) return "stale";
+    return available * 100 < total * threshold ? "low" : "ok";
+  }
+  return {
+    versions,
+    partial: false,
+    assessment: {
+      assessed_at: at(0),
+      threshold_percent: threshold,
+      memory: assess(latest?.memory_total_mib, latest?.memory_available_mib),
+      spool: assess(latest?.spool_total_mib, latest?.spool_available_mib),
+    },
+  };
 }
 const known = [...new Set(incidents.map((i) => i.asset))];
 export const assets: Asset[] = Array.from({ length: 128 }, (_, i) => {

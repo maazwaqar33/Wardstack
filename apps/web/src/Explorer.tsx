@@ -7,6 +7,7 @@ import {
   Bookmark,
   X,
   SlidersHorizontal,
+  TriangleAlert,
 } from "lucide-react";
 import {
   coverage,
@@ -19,13 +20,16 @@ import {
   type Bucket,
 } from "./data";
 import { Tip } from "./Primitives";
-import { changeLabel } from "./Inventory";
+import { changeLabel, lowCapacity } from "./Inventory";
 import { Badge, IncidentRows } from "./Rows";
 import { useState } from "react";
 import { activeCase, statusOf, type Update, type CaseLog } from "./CaseActions";
 export type View = { filter: string; status: string; q: string; index: number };
 const primaryViews = ["Active", "In review", "Blocked", "Closed"];
-const assetViews = ["All", ...coverage, "CPU changes"];
+const assetViews = ["All", "Low capacity", ...coverage, "CPU changes"];
+const warnings = new Map(
+  assets.map((asset) => [asset, lowCapacity(asset.inventory)]),
+);
 const changes = new Map(
   assets.map((asset) => [asset, changeLabel(asset.inventory.versions)]),
 );
@@ -81,9 +85,11 @@ export default function Explorer({
   const matchingAssets = assets.filter((a) => a.name.includes(query));
   const byInventory = (value: string) =>
     matchingAssets.filter((a) =>
-      value === "CPU changes"
-        ? changes.get(a)
-        : value === "All" || a.state === value,
+      value === "Low capacity"
+        ? warnings.get(a)
+        : value === "CPU changes"
+          ? changes.get(a)
+          : value === "All" || a.state === value,
     );
   const intervals = [...data].reverse().filter((b) => b.time.includes(query));
   if (status === "Most flagged")
@@ -340,6 +346,12 @@ export default function Explorer({
                   >
                     {a.name}
                   </button>
+                  {warnings.get(a) && (
+                    <small className="inventory-indicator capacity-low">
+                      <TriangleAlert aria-hidden="true" size={13} />{" "}
+                      {warnings.get(a)} low
+                    </small>
+                  )}
                   {changes.get(a) && (
                     <small className="inventory-indicator">
                       {changes.get(a)}

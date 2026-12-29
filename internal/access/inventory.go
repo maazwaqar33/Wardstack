@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strconv"
 	"time"
+
+	"github.com/maazwaqar33/Wardstack/internal/heartbeat"
 )
 
 const maxInventorySamples = 2048
@@ -15,20 +17,36 @@ const maxInventoryVersions = 50
 // A version groups consecutive observations of the same inventory. The
 // revision identifies the first supporting event within the read window.
 type inventoryVersion struct {
-	Revision uint64    `json:"revision,string"`
-	First    time.Time `json:"first_observed"`
-	Last     time.Time `json:"last_observed"`
-	Samples  int       `json:"samples"`
-	Arch     string    `json:"linux_arch,omitempty"`
-	CPUs     uint16    `json:"logical_cpus,omitempty"`
+	heartbeat.Capacity
+	LatestRevision uint64    `json:"latest_revision,string"`
+	Revision       uint64    `json:"revision,string"`
+	First          time.Time `json:"first_observed"`
+	Last           time.Time `json:"last_observed"`
+	Samples        int       `json:"samples"`
+	Arch           string    `json:"linux_arch,omitempty"`
+	CPUs           uint16    `json:"logical_cpus,omitempty"`
+}
+
+type capacityAssessment struct {
+	At        time.Time `json:"assessed_at"`
+	Threshold int       `json:"threshold_percent"`
+	Memory    string    `json:"memory"`
+	Spool     string    `json:"spool"`
 }
 
 type inventoryHistory struct {
-	Source   uint64             `json:"source,string"`
-	Versions []inventoryVersion `json:"versions"`
-	Partial  bool               `json:"partial"`
+	Assessment capacityAssessment `json:"assessment"`
+	Source     uint64             `json:"source,string"`
+	Versions   []inventoryVersion `json:"versions"`
+	Partial    bool               `json:"partial"`
 }
 
+func sameTotal(a, b *uint64) bool {
+	return a == nil && b == nil || a != nil && b != nil && *a == *b
+}
+
+// Availability belongs to the most recent sample in a version. Routine
+// fluctuations must not crowd out changes in provisioned capacity.
 func inventoryVersions(samples []observation, source uint64) inventoryHistory {
 	history := inventoryHistory{Source: source, Versions: []inventoryVersion{}}
 	if len(samples) > maxInventorySamples {
@@ -51,7 +69,7 @@ func inventoryVersions(samples []observation, source uint64) inventoryHistory {
 		n := len(history.Versions)
 		if n > 0 {
 			v := &history.Versions[n-1]
-			if v.Arch == arch && v.CPUs == cpus {
+			if v.Arch == arch && v.CPUs == cpus && sameTotal(v.MemoryTotal, event.MemoryTotal) && sameTotal(v.SpoolTotal, event.SpoolTotal) {
 				v.First, v.Revision = event.Observed, event.Revision
 				v.Samples++
 				continue
@@ -62,11 +80,39 @@ func inventoryVersions(samples []observation, source uint64) inventoryHistory {
 			break
 		}
 		history.Versions = append(history.Versions, inventoryVersion{
+			Capacity: event.Capacity, LatestRevision: event.Revision,
 			Revision: event.Revision, First: event.Observed, Last: event.Observed,
 			Samples: 1, Arch: arch, CPUs: cpus,
 		})
 	}
 	return history
+}
+
+func (h *inventoryHistory) assess(now time.Time, truncated bool) {
+	const threshold = 10
+	result := capacityAssessment{At: now, Threshold: threshold, Memory: "unknown", Spool: "unknown"}
+	if len(h.Versions) > 0 {
+		latest := h.Versions[0]
+		age := now.Sub(latest.Last)
+		check := func(total, available *uint64) string {
+			if total == nil || available == nil || *total == 0 || *available > *total || age < -5*time.Second {
+				return "unknown"
+			}
+			if truncated {
+				return "incomplete"
+			}
+			if age >= 2*time.Minute {
+				return "stale"
+			}
+			if *available*100 < *total*threshold {
+				return "low"
+			}
+			return "ok"
+		}
+		result.Memory = check(latest.MemoryTotal, latest.MemoryAvailable)
+		result.Spool = check(latest.SpoolTotal, latest.SpoolAvailable)
+	}
+	h.Assessment = result
 }
 
 func (s *Server) inventory(w http.ResponseWriter, r *http.Request) {
@@ -84,7 +130,7 @@ func (s *Server) inventory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Match the source_window index and bound the work before reordering.
-	rows, err := s.db.QueryContext(ctx, `SELECT revision,observed_at,linux_arch,logical_cpus
+	rows, err := s.db.QueryContext(ctx, `SELECT revision,observed_at,linux_arch,logical_cpus,memory_total_mib,memory_available_mib,spool_total_mib,spool_available_mib
  FROM heartbeats WHERE workspace_id=? AND location_id=? AND source_id=?
  AND received_at>=UTC_TIMESTAMP(6)-INTERVAL 1 DAY AND received_at<=UTC_TIMESTAMP(6)
  AND revision<=? ORDER BY received_at DESC,revision DESC LIMIT ?`,
@@ -97,7 +143,7 @@ func (s *Server) inventory(w http.ResponseWriter, r *http.Request) {
 	var samples []observation
 	for rows.Next() {
 		var sample observation
-		if err := rows.Scan(&sample.Revision, &sample.Observed, &sample.Arch, &sample.CPUs); err != nil {
+		if err := rows.Scan(&sample.Revision, &sample.Observed, &sample.Arch, &sample.CPUs, &sample.MemoryTotal, &sample.MemoryAvailable, &sample.SpoolTotal, &sample.SpoolAvailable); err != nil {
 			reply(w, nil, err)
 			return
 		}
@@ -107,5 +153,7 @@ func (s *Server) inventory(w http.ResponseWriter, r *http.Request) {
 		reply(w, nil, err)
 		return
 	}
-	reply(w, inventoryVersions(samples, source), nil)
+	history := inventoryVersions(samples, source)
+	history.assess(time.Now().UTC(), len(samples) > maxInventorySamples)
+	reply(w, history, nil)
 }

@@ -35,25 +35,30 @@ func (s Recorder) Record(ctx context.Context, cert [32]byte, event heartbeat.Eve
 	if err != nil {
 		return err
 	}
+	var capacity heartbeat.Capacity
 	var arch, cpus, queued, rejected, refused any
 	if p := event.Sample; p != nil {
+		capacity = p.Capacity
 		if p.Arch != "" {
 			arch, cpus = p.Arch, p.CPUs
 		}
 		queued, rejected, refused = p.Queued, p.Rejected, p.Refused
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO heartbeats
- (workspace_id,location_id,source_id,event_id,observed_at,received_at,revision,linux_arch,logical_cpus,pending,quarantined,refused)
- SELECT workspace_id,location_id,?,?,?,UTC_TIMESTAMP(6),revision,?,?,?,?,?
+ (workspace_id,location_id,source_id,event_id,observed_at,received_at,revision,linux_arch,logical_cpus,pending,quarantined,refused,memory_total_mib,memory_available_mib,spool_total_mib,spool_available_mib)
+ SELECT workspace_id,location_id,?,?,?,UTC_TIMESTAMP(6),revision,?,?,?,?,?,?,?,?,?
  FROM signal_clock WHERE workspace_id=? AND location_id=?`,
-		source, event.ID[:], event.Observed, arch, cpus, queued, rejected, refused, workspace, location)
+		source, event.ID[:], event.Observed, arch, cpus, queued, rejected, refused,
+		capacity.MemoryTotal, capacity.MemoryAvailable, capacity.SpoolTotal, capacity.SpoolAvailable, workspace, location)
 	var duplicate *mysql.MySQLError
 	if errors.As(err, &duplicate) && duplicate.Number == 1062 {
 		var same bool
 		err = tx.QueryRowContext(ctx, `SELECT observed_at=? AND linux_arch <=> ? AND logical_cpus <=> ?
-    AND pending <=> ? AND quarantined <=> ? AND refused <=> ? FROM heartbeats
+    AND pending <=> ? AND quarantined <=> ? AND refused <=> ?
+    AND memory_total_mib <=> ? AND memory_available_mib <=> ? AND spool_total_mib <=> ? AND spool_available_mib <=> ? FROM heartbeats
     WHERE workspace_id=? AND location_id=? AND source_id=? AND event_id=?`,
-			event.Observed, arch, cpus, queued, rejected, refused, workspace, location, source, event.ID[:]).Scan(&same)
+			event.Observed, arch, cpus, queued, rejected, refused,
+			capacity.MemoryTotal, capacity.MemoryAvailable, capacity.SpoolTotal, capacity.SpoolAvailable, workspace, location, source, event.ID[:]).Scan(&same)
 		if err != nil {
 			return err
 		}
