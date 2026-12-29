@@ -12,10 +12,13 @@ import {
   type Sample,
   type View,
 } from "./reviewData";
+import { GrantReview } from "./GrantReview";
+import type { Scope } from "./grants";
 import "./reviews.css";
 
 type Source =
-  { sample: Sample; change: (data: Sample) => void } | { expired: () => void };
+  | { sample: Sample; change: (data: Sample) => void }
+  | { expired: () => void; scope: Scope };
 const tabs: View[] = ["due", "flagged", "all"];
 function status(a: Agent) {
   if (a.captured_at) return "Due";
@@ -320,6 +323,7 @@ export function AccessReviews(props: Source) {
         {sample && "Sample data · "}Review each agent’s permission to submit
         signals. Decisions record your assessment and leave access unchanged.
       </div>
+      <GrantReview scope={"scope" in props ? props.scope : undefined} />
       <div className="review-tabs" role="group" aria-label="Review list">
         {tabs.map((v) => (
           <button

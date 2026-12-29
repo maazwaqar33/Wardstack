@@ -164,6 +164,7 @@ reports/
 recordings/
 *.jsonl
 *.ndjson
+*.[wW][sS][aA]
 *.ibd
 *.binlog
 *.pid

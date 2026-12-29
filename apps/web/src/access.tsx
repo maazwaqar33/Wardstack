@@ -410,6 +410,10 @@ function App() {
               />
             ) : mode === "reviews" ? (
               <AccessReviews
+                scope={{
+                  workspace: scope.workspace ?? "",
+                  location: scope.location ?? "",
+                }}
                 expired={() => void refresh("Sign in to review access.")}
               />
             ) : mode === "delivery" ? (

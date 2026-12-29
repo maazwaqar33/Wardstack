@@ -90,6 +90,38 @@ Revoked sources leave the active list. Redeeming a replacement certificate inval
 | flag | `unknown_owner`, `unexpected` or `missing_evidence` |
 | recheck | `follow_up` for an active flagged schedule |
 
+### Compare Linux account snapshots
+
+Open **Access reviews → Compare Linux accounts**. The sample dashboard shows a built-in example. The owner console accepts two approved, de-identified files from the same source. Choose the earlier snapshot first, then the later one. Results appear automatically. **New admins** filters to confirmed additions or a change from no admin rights to admin rights. **Clear files** and closing the comparison discard the selected inputs and results.
+
+Files stay in the tab. The comparison never submits decisions, changes grants or writes to history. It trusts the labels in the files and cannot authenticate who exported them. Check provenance separately. The console checks that workspace and location IDs match the active owner scope and that both files name the same source. Agent permission schedules are independent of this comparison.
+
+Use the following compact format only with approved synthetic or anonymized data. Do not provide system account files, names, email addresses, key material, commands or paths. Keep the mapping from stable numeric aliases to accounts and groups separate and private. Never reuse an alias for another account.
+
+| Record | Fields in order |
+| --- | --- |
+| Header | `WSA1`, workspace ID, location ID, source ID, UTC timestamp to seconds, `complete` or `partial`, exact row count |
+| Account | Account alias, `person` or `service`, `enabled` or `locked` or `unknown`, admin rights `yes` or `no` or `unknown`, key count, group aliases separated by `|` or `-` for none |
+
+Use a local `.wsa` file for each snapshot. Fields are comma-separated ASCII without quoting or spaces. Each ID is a positive unsigned 64-bit decimal integer without leading zeros. Timestamps use years 2000–2099. Each file may contain up to 5,000 unique accounts and 1 MiB, with up to 64 distinct groups and a key count of 0–9999 per account. Supply complete group lists and known key counts for included accounts. Omit records with incomplete membership or key counts and mark the snapshot partial.
+
+An earlier example for workspace 1, location 1 and source 12 follows.
+
+```text
+WSA1,1,1,12,2026-12-21T09:00:00Z,complete,2
+101,person,enabled,no,1,2
+202,service,enabled,no,1,8
+```
+
+The later file below reports new administrator access for account 101. The missing account 202 has unknown status because the later file is partial.
+
+```text
+WSA1,1,1,12,2026-12-28T09:00:00Z,partial,1
+101,person,enabled,yes,2,2|9
+```
+
+Review the difference against the approved change record. Equal key counts cannot establish whether a key was replaced. File comparison is point-in-time evidence. Automatic account collection, scheduled operating system reviews and durable account decisions remain open in the [development checklist](progress.md).
+
 ### Buffer samples on Linux
 
 Use a dedicated unprivileged account. Synchronize the agent, controller and database clocks. Without queue settings or flags, the agent continues to send a single minimal heartbeat with bounded retries.

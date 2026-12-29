@@ -194,3 +194,59 @@
     flex-basis: 32px;
   }
 }
+.grant-review {
+  margin-top: 12px;
+  border: 1px solid var(--review-line);
+  border-radius: 10px;
+  padding: 0 12px;
+}
+.grant-review[open] {
+  padding-bottom: 14px;
+}
+.grant-review summary {
+  min-height: 44px;
+  line-height: 1.5;
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--review-ink);
+}
+.grant-review summary svg {
+  vertical-align: middle;
+  margin: 0 6px;
+}
+.grant-review label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 12px;
+}
+.access-reviews .grant-review input {
+  display: block;
+  max-width: 100%;
+  font-size: 13px;
+  width: 100%;
+  height: auto;
+  padding: 8px 6px;
+  margin-top: 4px;
+}
+.grant-review [role="alert"] {
+  color: var(--error);
+  margin: 6px 0;
+}
+.grant-review button[aria-pressed="true"] {
+  background: var(--soft);
+  text-decoration: underline;
+}
+.grant-heading {
+  font-weight: 600;
+  margin-top: 10px;
+}
+.grant-review summary:focus-visible,
+.grant-heading:focus-visible {
+  outline: 2px solid var(--review-ink);
+  outline-offset: 3px;
+}
+.grant-review time {
+  display: inline-block;
+}
