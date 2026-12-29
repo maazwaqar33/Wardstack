@@ -128,6 +128,11 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	event, err := decode(bytes.NewReader(body), h.Now())
+	if errors.Is(err, errClockAhead) {
+		w.Header().Set("Retry-After", "30")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
 	if err != nil {
 		w.WriteHeader(400)
 		return

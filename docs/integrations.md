@@ -101,7 +101,7 @@ Use a dedicated unprivileged account. Synchronize the agent, controller and data
 
 The queue stores AES-256-GCM encrypted payloads bound to the certificate and sequence number. File metadata, record counts and reason codes remain visible locally. Only one process can open the file. It is capped at 128 MiB and 10,080 pending samples. A full queue counts refusals and continues trying to drain. Disk write failures require operator attention.
 
-Each cycle sends a newly queued sample first, then works through older entries within a 64-attempt, 40-second budget. Acknowledgment follows database commit or confirmation of an identical prior event. Unavailable services, rate limits and authorization failures leave samples pending. Invalid payloads, conflicts and failed payload authentication go to local quarantine. The most recent 128 rejected records are retained. The controller accepts samples up to seven days old with up to five seconds of forward clock skew.
+Each cycle sends a newly queued sample first, then works through older entries within a 64-attempt, 40-second budget. Acknowledgment follows database commit or confirmation of an identical prior event. Unavailable services, rate limits and authorization failures leave samples pending. Invalid payloads, conflicts and failed payload authentication go to local quarantine. The most recent 128 rejected records are retained. The controller accepts samples up to seven days old with up to five seconds of forward clock skew. For an otherwise valid buffered sample more than five and at most 30 seconds ahead, the controller returns HTTP 503 and a 30-second retry hint. The agent keeps the sample pending for its next cycle. Beyond 30 seconds the sample enters quarantine. Check clock synchronization on both systems when deferrals recur.
 
 ### Review reporting gaps and event history
 
@@ -212,6 +212,8 @@ docker compose --profile core up -d --pull never
 # After enrollment and queue initialization on the agent host
 docker compose --profile agent up -d --pull never
 ```
+
+Start the core services first. Verify the owner HTTPS endpoint and check the controller logs before starting the agent. If the controller is unavailable at startup, the agent can keep the first sample pending until its next minute tick. Confirm delivery with the coverage reader or owner inventory. A running container alone does not confirm that the sample arrived.
 
 Use `--profile mail` only with an approved relay. Avoid starting all profiles at once. Build solely from the extracted application directory. The image starts from scratch and contains the packaged output. The repository root is excluded from Docker builds. Protect the local image store and record the built image ID.
 

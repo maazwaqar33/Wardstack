@@ -25,6 +25,8 @@ type Sample struct {
 
 const ReplayWindow = 7 * 24 * time.Hour
 
+var errClockAhead = errors.New("sample temporarily ahead of controller clock")
+
 func Collect(inventory Collection, queued uint32, rejected, refused uint64) ([]byte, error) {
 	var id [16]byte
 	rand.Read(id[:])
@@ -90,8 +92,13 @@ func parseSample(r io.Reader, now time.Time) (Event, error) {
 		return event, invalid
 	}
 	event.Observed = s.Observed.UTC().Truncate(time.Microsecond)
-	if event.Observed.Before(now.Add(-ReplayWindow)) || event.Observed.After(now.Add(5*time.Second)) {
+	if event.Observed.Before(now.Add(-ReplayWindow)) || event.Observed.After(now.Add(30*time.Second)) {
 		return event, invalid
+	}
+	// Clock corrections can briefly put a valid sample outside the acceptance
+	// window. Leave it in the durable queue without storing future evidence.
+	if event.Observed.After(now.Add(5 * time.Second)) {
+		return event, errClockAhead
 	}
 	event.Sample = &s
 	return event, nil
