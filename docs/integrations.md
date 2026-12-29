@@ -24,7 +24,7 @@ Each command that uses MySQL takes `WARDSTACK_DB_ADDR` (private IP and port), `W
 
 | Command and database account | Required access |
 | --- | --- |
-| migrate · wardstack_migrate | CREATE and REFERENCES on the schema. Grant CREATE, ALTER and INSERT together on sources, heartbeats and signal_gaps, including when pre-granting before table creation. SELECT, INSERT and UPDATE on wardstack_schema. |
+| migrate · wardstack_migrate | CREATE and REFERENCES on the schema. Grant CREATE, ALTER and INSERT together on sources, heartbeats, signal_gaps and incidents, including when pre-granting before table creation. SELECT, INSERT and UPDATE on wardstack_schema. |
 | access · wardstack_access | SELECT, INSERT, UPDATE on installation_owner. SELECT, INSERT, DELETE on enrollment_grants. SELECT and INSERT on access_audit. SELECT and INSERT on sources with UPDATE limited to cert_sha256, revoked_at and last_seen. SELECT on signal_clock and heartbeats. |
 | control-plane · wardstack_ingest | SELECT on sources and UPDATE on last_seen. SELECT and INSERT on heartbeats, signal_clock and signal_gaps. UPDATE on signal_clock.revision and the id, closed_at and resolution columns of signal_gaps. |
 | coverage · wardstack_reader | SELECT on workspace_id, location_id, source_id, last_seen and revoked_at in sources. SELECT on id, workspace_id, location_id, source_id, last_seen, opened_at, closed_at, resolution and rule_version in signal_gaps. This account can read all lab locations. |
@@ -90,4 +90,4 @@ In the owner console, select **Inventory history**, enter the enrolled source ID
 
 The newest 50 versions are available. Either limit sets `partial` when data is omitted. Revisions identify the earliest event in each visible group and can change as the window advances or buffered events arrive. This read-only view uses existing heartbeat grants and retention. It creates no separate archive. Check reporting gaps alongside the history. A change in available CPUs may reflect process limits.
 
-See [detection and incident review](incidents.md) for detector and owner grants. See [retention, exports and recovery](recovery.md) for dedicated accounts, hold controls and the restore drill. Retention runs on demand. Monitor database growth. Production installation, external identity providers, a distributed session store and tamper-resistant audit evidence remain future work.
+See [local notification delivery](notifications.md) for the optional SMTP worker and owner status report. See [detection and incident review](incidents.md) for detector and owner grants. See [retention, exports and recovery](recovery.md) for dedicated accounts, hold controls and the restore drill. Retention runs on demand. Monitor database growth. Production installation, external identity providers, a distributed session store and tamper-resistant audit evidence remain future work.

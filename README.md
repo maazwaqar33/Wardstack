@@ -36,6 +36,8 @@ The build generates a static preview in `dist`, local fonts, license notices and
 
 ## Project information
 
+See the [milestone tracker](docs/progress.md) for implementation and validation status. The [local notification guide](docs/notifications.md) covers optional SMTP delivery and retries.
+
 Read the [project context](docs/context.md) for the intended scope, [preview guide](docs/preview.md) for setup and troubleshooting, [integration status](docs/integrations.md) for permissions, and [security policy](SECURITY.md) for reporting. See [contributing](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md) before opening a change.
 
 Original code is licensed under [Apache 2.0](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md).

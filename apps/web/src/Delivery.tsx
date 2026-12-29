@@ -1,0 +1,189 @@
+import { useEffect, useState } from "react";
+import { AlertCircle, CheckCircle2, Clock3, RefreshCw } from "lucide-react";
+import "./delivery.css";
+
+const labels = {
+  pending: "Queued",
+  sending: "Sending",
+  retrying: "Retry scheduled",
+  accepted: "Relay accepted",
+  failed: "Delivery failed",
+};
+type Status = keyof typeof labels;
+type Delivery = {
+  incident: string;
+  status: Status;
+  attempts: number;
+  reason?: "unavailable" | "rejected" | "interrupted";
+  next_at?: string;
+  updated_at?: string;
+};
+type Report = { items: Delivery[]; more: boolean };
+const reasons = {
+  unavailable: "Relay unavailable",
+  rejected: "Relay rejected the message",
+  interrupted: "Final attempt interrupted",
+};
+function StatusLabel({ status }: { status: Status }) {
+  const Icon =
+    status === "accepted"
+      ? CheckCircle2
+      : status === "failed"
+        ? AlertCircle
+        : status === "sending"
+          ? RefreshCw
+          : Clock3;
+  return (
+    <span className="delivery-status" data-state={status}>
+      <Icon size={16} />
+      {labels[status]}
+    </span>
+  );
+}
+function when(value: string) {
+  return new Date(value).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+export function DeliveryReport({ expired }: { expired: () => void }) {
+  const [report, setReport] = useState<Report | null>(null);
+  const [refresh, reload] = useState(0);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const request = new AbortController();
+    async function load() {
+      try {
+        const res = await fetch("/v1/notifications", {
+          cache: "no-store",
+          signal: request.signal,
+        });
+        if (request.signal.aborted) return;
+        if (res.status === 403) {
+          expired();
+          return;
+        }
+        if (!res.ok) throw Error();
+        const data = await res.json();
+        if (!Array.isArray(data.items)) throw Error();
+        if (!request.signal.aborted) setReport(data);
+      } catch {
+        if (!request.signal.aborted)
+          setError("Couldn’t load delivery status. Try again.");
+      }
+    }
+    void load();
+    return () => request.abort();
+  }, [refresh, expired]);
+  const loading = !report && !error;
+  return (
+    <div className="delivery-report">
+      <div className="delivery-tools">
+        Active incidents
+        <button
+          disabled={loading}
+          onClick={() => {
+            setError("");
+            setReport(null);
+            reload(refresh + 1);
+          }}
+        >
+          <RefreshCw size={16} />
+          Refresh
+        </button>
+      </div>
+      {loading && <p role="status">Loading delivery status…</p>}
+      {error && <p role="alert">{error}</p>}
+      {report && (
+        <>
+          {!report.items.length && <p role="status">No active incidents.</p>}
+          {report.items.some((item) => item.status === "failed") && (
+            <p>
+              Check the local relay and its logs before requeuing a failed
+              incident with the notification worker.
+            </p>
+          )}
+          <ul>
+            {report.items.map((item) => (
+              <li key={item.incident}>
+                <div className="delivery-title">
+                  <strong>Incident {item.incident}</strong>
+                  <StatusLabel status={item.status} />
+                </div>
+                <small>
+                  {item.attempts} {item.attempts === 1 ? "attempt" : "attempts"}
+                  {item.reason && " · " + reasons[item.reason]}
+                  {item.updated_at && " · " + when(item.updated_at)}
+                </small>
+                {item.status === "retrying" && item.next_at && (
+                  <small>Next attempt due {when(item.next_at)}</small>
+                )}
+                {item.status === "sending" && item.next_at && (
+                  <small>Worker lease expires {when(item.next_at)}</small>
+                )}
+              </li>
+            ))}
+          </ul>
+          {report.more && (
+            <small>Showing 50 active incidents, failures first.</small>
+          )}
+          {!!report.items.length && (
+            <small>
+              The notification worker must be running to process queued
+              messages. Acceptance confirms handoff to the relay only.
+            </small>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// The preview has no relay connection. Start the example when first viewed.
+export function useSampleDelivery(visible: boolean, active: boolean) {
+  const [status, setStatus] = useState<Status>("retrying");
+  const [started, start] = useState(false);
+  useEffect(() => {
+    if (visible) start(true);
+  }, [visible]);
+  useEffect(() => {
+    if (!started || !active || status === "accepted") return;
+    const timer = window.setTimeout(
+      () => setStatus(status === "retrying" ? "sending" : "accepted"),
+      status === "retrying" ? 60000 : 900,
+    );
+    return () => window.clearTimeout(timer);
+  }, [started, status, active]);
+  const paused = !active && status !== "accepted";
+  return {
+    summary: paused ? "Paused" : labels[status],
+    delayed: active && status !== "accepted",
+    card: (
+      <div className="sample-delivery">
+        <div className="delivery-title" role="status">
+          {paused ? (
+            <strong>Delivery paused</strong>
+          ) : (
+            <StatusLabel status={status} />
+          )}
+          <span>INC-1048 · Email</span>
+        </div>
+        <div className="delivery-tools">
+          {paused
+            ? "Incident closed. No further attempts."
+            : status === "accepted"
+              ? "The sample relay accepted the second attempt."
+              : status === "sending"
+                ? "Retrying the sample relay…"
+                : "Relay unavailable. Automatic retry within one minute."}
+          {!paused && status === "retrying" && (
+            <button onClick={() => setStatus("sending")}>
+              <RefreshCw size={15} />
+              Retry now
+            </button>
+          )}
+        </div>
+      </div>
+    ),
+  };
+}

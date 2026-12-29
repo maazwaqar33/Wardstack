@@ -14,6 +14,10 @@ The inventory comparison covers the latest two snapshots in a fixed 24-hour rece
 
 Use the search field in a list header to narrow the current results. On phones, tap its magnifying glass to start typing. Workspace search, notifications, system health, settings and the tour open in a side panel. Close the panel to return to your work. Decisions in search, notifications and related incidents update the same sample case. Reloading resets the decisions.
 
+### Try a delayed notification
+
+Open the bell or **System health**. The sample relay shows a retry scheduled for INC-1048. Choose **Retry now** or wait one minute. Both views show **Relay accepted** after the simulated retry. Closing the incident pauses pending attempts. Marking notifications read does not change delivery. Reload to repeat the example. No message leaves the preview. The [owner delivery report](notifications.md) uses a separate installation.
+
 ## Interface conventions
 
 Use the same workspace navigation, summary totals, list header, typography and focus styles for new views. Place the list beneath the charts with its most useful filters in the header. Keep secondary controls under **Filters**. Use the shared decision dropdown for each incident. Pair each action color with an icon and a text label. Keep the row stable while the menu is open. Show the incident name, ID and asset in a confirmation dialog for resolution and dismissal. Use the shared details panel for evidence and history. Preserve keyboard access, mobile controls and the originating list when opening and closing details.

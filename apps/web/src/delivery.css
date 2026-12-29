@@ -1,0 +1,97 @@
+.delivery-report,
+.sample-delivery {
+  --delivery-accent: var(--link, var(--accent));
+  --delivery-rule: var(--border, var(--line));
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.delivery-title,
+.delivery-status,
+.delivery-tools,
+.delivery-tools button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.delivery-title,
+.delivery-tools {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.delivery-status {
+  font-weight: 640;
+  color: var(--delivery-accent);
+}
+.delivery-status[data-state="accepted"] {
+  color: var(--resolve, var(--ok));
+}
+.delivery-status[data-state="failed"] {
+  color: var(--error, #a62643);
+}
+.delivery-status[data-state="retrying"] {
+  color: var(--block, #945000);
+}
+.delivery-tools {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+.delivery-tools button {
+  background: var(--surface);
+  border: 1px solid var(--delivery-rule);
+  color: var(--delivery-accent);
+  padding: 0 12px;
+  border-radius: 8px;
+  min-height: 40px;
+  flex-shrink: 0;
+  font-weight: 600;
+}
+.delivery-tools button:hover {
+  border-color: currentColor;
+}
+.delivery-report ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 14px;
+}
+.delivery-report li {
+  padding: 14px 0;
+  border-top: 1px solid var(--delivery-rule);
+}
+.delivery-report li:last-child {
+  border-bottom: 1px solid var(--delivery-rule);
+}
+.delivery-report small {
+  font-size: 12px;
+}
+.sample-delivery {
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 15px;
+  margin: 16px 0;
+}
+.sample-delivery .delivery-title > span:last-child {
+  color: var(--muted);
+  font-size: 12px;
+}
+.sample-delivery .delivery-tools {
+  margin: 8px 0 0;
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  .delivery-report .delivery-status[data-state="retrying"] {
+    color: #ffca84;
+  }
+}
+@media (max-width: 710px) {
+  .delivery-tools button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 430px) {
+  .sample-delivery .delivery-tools {
+    flex-wrap: wrap;
+  }
+}

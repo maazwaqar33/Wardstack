@@ -171,7 +171,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" {
-		if r.URL.Path == "/state" || queryAllowed || r.URL.Path == "/v1/stream" {
+		if r.URL.Path == "/state" || queryAllowed || r.URL.Path == "/v1/stream" || r.URL.Path == "/v1/notifications" {
 			if !s.requests.Allow() {
 				reply(w, nil, throttled)
 				return
@@ -183,6 +183,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			switch r.URL.Path {
 			case "/v1/incidents":
 				s.incidents(w, r)
+			case "/v1/notifications":
+				s.notifications(w, r)
 			case "/v1/inventory":
 				s.inventory(w, r)
 			case "/v1/events":

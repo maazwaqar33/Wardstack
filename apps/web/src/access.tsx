@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Copy,
   Cpu,
+  Bell,
   Fingerprint,
   KeyRound,
   LockKeyhole,
@@ -15,6 +16,7 @@ import {
   ShieldOff,
 } from "lucide-react";
 import "./access.css";
+import { DeliveryReport } from "./Delivery";
 import { SourceInventory } from "./SourceInventory";
 
 type Mode =
@@ -25,6 +27,7 @@ type Mode =
   | "recover"
   | "manage"
   | "inventory"
+  | "delivery"
   | "replace"
   | "enroll"
   | "rotate"
@@ -49,6 +52,12 @@ const actions = [
     Cpu,
     "Inventory history",
     "Compare Linux CPU snapshots for a source.",
+  ],
+  [
+    "delivery",
+    Bell,
+    "Notification delivery",
+    "Check failures, retries and relay acceptance.",
   ],
   [
     "enroll",
@@ -78,6 +87,7 @@ const titles: Record<Mode, string> = {
   recover: "Reset your password",
   manage: "Manage access",
   inventory: "Inventory history",
+  delivery: "Notification delivery",
   replace: "Replace a passkey",
   enroll: "Enroll an agent",
   rotate: "Rotate a certificate",
@@ -366,14 +376,20 @@ function App() {
                   : "Verify passkey"}
             </button>
           </>
-        ) : mode === "inventory" ? (
+        ) : mode === "inventory" || mode === "delivery" ? (
           <>
             <p>
               Workspace {scope.workspace} · Location {scope.location}
             </p>
-            <SourceInventory
-              expired={() => void refresh("Sign in to view inventory.")}
-            />
+            {mode === "delivery" ? (
+              <DeliveryReport
+                expired={() => void refresh("Sign in to view delivery status.")}
+              />
+            ) : (
+              <SourceInventory
+                expired={() => void refresh("Sign in to view inventory.")}
+              />
+            )}
           </>
         ) : mode === "manage" ? (
           <>
@@ -523,7 +539,7 @@ function App() {
           <button className="back" disabled={busy} onClick={() => refresh()}>
             {token
               ? "Done"
-              : mode === "inventory"
+              : mode === "inventory" || mode === "delivery"
                 ? "Back to access"
                 : "Start over"}
           </button>

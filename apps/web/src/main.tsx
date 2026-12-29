@@ -29,6 +29,7 @@ import {
   Activity as Pulse,
 } from "lucide-react";
 import { Activity, Coverage, Metrics } from "./Charts";
+import { useSampleDelivery } from "./Delivery";
 import { Inventory } from "./Inventory";
 import { Badge } from "./Rows";
 import {
@@ -190,6 +191,10 @@ function App() {
   }, [page, panel]);
   const [announcement, announce] = useState("");
   const [log, setLog] = useState<CaseLog>({});
+  const delivery = useSampleDelivery(
+    panel === "alerts" || panel === "health",
+    activeCase(log, incidents[0].id),
+  );
   const active = incidents.filter((i) => activeCase(log, i.id));
   const [empty, setEmpty] = useState(false);
   const [disconnected, setDisconnected] = useState(false);
@@ -383,7 +388,7 @@ function App() {
         <button onClick={() => show("health")}>
           <Radar />
           System health
-          <i className="health-dot" />
+          {delivery.delayed && <i className="health-dot" />}
         </button>
         <button onClick={() => show("settings")}>
           <Settings2 />
@@ -586,10 +591,11 @@ function App() {
               <dt>Detection rules</dt>
               <dd>12 enabled</dd>
               <dt>Delivery</dt>
-              <dd>1 delayed</dd>
+              <dd>{delivery.summary}</dd>
               <dt>Response</dt>
               <dd>Monitor only</dd>
             </dl>
+            {delivery.card}
             <button className="primary" onClick={() => go("Assets", "Unknown")}>
               Check gaps
               <ArrowRight size={16} />
@@ -600,12 +606,8 @@ function App() {
         return (
           <>
             <p>{seen ? "All caught up" : "3 unread"} · Sample data</p>
+            {delivery.card}
             {incidents.slice(0, 2).map(linkedCase)}
-            <button className="result" onClick={() => show("health")}>
-              <Bell />
-              Email delivery delayed
-              <ChevronRight />
-            </button>
             <button className="primary" onClick={() => setSeen(!seen)}>
               {seen ? "Mark unread" : "Mark all read"}
             </button>
