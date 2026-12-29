@@ -1,8 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  Activity as KeepPage,
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { createRoot } from "react-dom/client";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import {
   ArrowRight,
+  HeartPulse,
   ClipboardCheck,
   Lightbulb,
   Bell,
@@ -56,10 +64,13 @@ import "./responsive.css";
 import "./review.css";
 import Explorer, { type View } from "./Explorer";
 
+const Health = lazy(() => import("./Health"));
+
 const nav = [
   { name: "Incidents", hash: "#incidents", icon: ShieldAlert },
   { name: "Event explorer", hash: "#events", icon: Pulse },
   { name: "Assets", hash: "#assets", icon: Server },
+  { name: "App health", hash: "#health", icon: HeartPulse },
 ];
 function currentPage() {
   return (
@@ -103,6 +114,11 @@ function App() {
   );
   const [page, setPage] = useState(currentPage);
   const overview = page === "Incidents";
+  const appHealth = page === "App health";
+  const [healthVisited, visitHealth] = useState(appHealth);
+  useEffect(() => {
+    if (appHealth) visitHealth(true);
+  }, [appHealth]);
   const positions = useRef<Record<string, number>>({});
   useEffect(() => {
     function restore() {
@@ -342,7 +358,11 @@ function App() {
     requestAnimationFrame(() => {
       const target =
         document.getElementById(
-          destination === "Incidents" ? "cases" : "records",
+          destination === "Incidents"
+            ? "cases"
+            : destination === "App health"
+              ? "app-health"
+              : "records",
         ) ?? heading.current;
       target?.focus({ preventScroll: true });
       if (jumpToList || selected !== undefined || destination === page) {
@@ -755,21 +775,23 @@ function App() {
         <ChevronDown size={14} />
       </label>
 
-      <Tip label={charts ? "Hide charts" : "Show charts"}>
-        <button
-          className="chart-switch"
-          aria-label={charts ? "Hide charts" : "Show charts"}
-          aria-expanded={charts}
-          onClick={() => {
-            setCharts(!charts);
-            positions.current = {};
-          }}
-          disabled={empty || disconnected}
-        >
-          {charts ? <PanelTopClose size={17} /> : <PanelTopOpen size={17} />}
-          <span>{charts ? "Hide charts" : "Show charts"}</span>
-        </button>
-      </Tip>
+      {!appHealth && (
+        <Tip label={charts ? "Hide charts" : "Show charts"}>
+          <button
+            className="chart-switch"
+            aria-label={charts ? "Hide charts" : "Show charts"}
+            aria-expanded={charts}
+            onClick={() => {
+              setCharts(!charts);
+              positions.current = {};
+            }}
+            disabled={empty || disconnected}
+          >
+            {charts ? <PanelTopClose size={17} /> : <PanelTopOpen size={17} />}
+            <span>{charts ? "Hide charts" : "Show charts"}</span>
+          </button>
+        </Tip>
+      )}
     </div>
   );
   return (
@@ -865,7 +887,7 @@ function App() {
                 Load sample data
               </button>
             </section>
-          ) : (
+          ) : appHealth ? null : (
             <div className="screen">
               <Metrics
                 data={data}
@@ -884,6 +906,19 @@ function App() {
               )}
               {explorer(page)}
             </div>
+          )}
+          {(healthVisited || appHealth) && (
+            <KeepPage
+              mode={
+                appHealth && !loading && !empty && !disconnected
+                  ? "visible"
+                  : "hidden"
+              }
+            >
+              <Suspense fallback={<Skeleton />}>
+                <Health period={period} />
+              </Suspense>
+            </KeepPage>
           )}
         </main>
       </div>

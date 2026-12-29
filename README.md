@@ -6,6 +6,8 @@ A self-hosted security and observability workspace in development. Wardstack bri
 
 The [Linux deployment guide](docs/integrations.md#package-and-install-on-linux) covers building a Debian amd64 package, verifying signed offline releases, systemd and optional Compose profiles. Use these in an isolated environment while deployment acceptance is in progress.
 
+Track [delivery progress and acceptance checks](docs/progress.md). The [application health guide](docs/application-health.md) covers the browser, Node and PHP adapters and the offline reporting command.
+
 ## Try it locally
 
 Use Node.js 24 and npm. From the repository root, run
@@ -23,6 +25,7 @@ Open [the local preview](http://127.0.0.1:5173). Select **Guided tour** in the n
 - Select **Critical incidents** and use the **Open** control on a row to start a review or dismiss the case.
 - Open **Unknown** in asset coverage to see which signals need verification.
 - Change the activity window and use the chart arrow keys or open **Event explorer** for the table.
+- Open **App health** for grouped errors, stack frames, related timings and check history.
 - Try **Settings** to see empty and disconnected states. Restore sample data from either state.
 
 ## Build the preview

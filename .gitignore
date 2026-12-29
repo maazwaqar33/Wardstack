@@ -1,6 +1,7 @@
 # Keep notes private by default. Allow reviewed documentation explicitly.
 *.[mM][dD]
 !/docs/context.md
+!/docs/application-health.md
 !/docs/preview.md
 !/docs/integrations.md
 !/docs/notifications.md

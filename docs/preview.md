@@ -2,13 +2,14 @@
 
 From the repository root, change to `apps/web`. Use Node 24 and npm 11. Install the locked dependencies with `npm ci --ignore-scripts` and start `npm run dev`. The default port is 5173. To choose a different development port, set the shell variable `WARDSTACK_PREVIEW_PORT` before starting. No configuration file or credentials are required.
 
-The overview shows workspace totals, **Event activity** and **Asset coverage** above the selected list. Use **Hide charts** to make room for more rows. **Show charts** restores both charts. The choice applies across views in this browser tab when session storage is available. Select a total or coverage category to jump to the corresponding results. Use the sidebar or the bottom shortcuts on a phone to switch views. Your filters and list position stay with each view during the session. Select the current navigation item again to jump to the list.
+The overview shows workspace totals, **Event activity** and **Asset coverage** above the selected list. Use **Hide charts** to make room for more rows. **Show charts** restores both charts. The choice applies across security views in this browser tab when session storage is available. Select a total or coverage category to jump to the corresponding results. Use the sidebar or the bottom shortcuts on a phone to switch views. Your filters and list position stay with each view during the session. Select the current navigation item again to jump to the list.
 
 | View | Try it with sample data |
 | --- | --- |
 | [Incidents](http://127.0.0.1:5173/#incidents) | Choose **Preview response** on a critical row to check impact and rollback. Press Escape to return to the incident. Use **Open** to review or dismiss it. |
 | [Assets](http://127.0.0.1:5173/#assets) | Select **Low capacity** to see **prod-api-01** with low memory and **edge-gw-02** with low disk space. Select **CPU changes** and open **prod-api-01**. Expand **Snapshot history** to compare four and eight logical CPUs. Choose **Unknown** and open **db-replica-02** to review a reporting gap. |
 | [Event explorer](http://127.0.0.1:5173/#events) | Choose **Most flagged** to see the intervals with the most flagged events. **Share** is the percentage of events flagged within that interval. |
+| [App health](http://127.0.0.1:5173/#health) | Open a grouped error, inspect its stack, switch releases and select **Uptime checks** or **Receipt worker** for history. The [application health guide](application-health.md) explains the offline reports. |
 
 [Response previews](incidents.md#preview-a-response) are read-only. Try **Suspicious privilege escalation** for a protected account and **Agent heartbeat missed** for a proposed check-in. Cancelling does not affect the decision or activity history.
 
