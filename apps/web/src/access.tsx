@@ -32,6 +32,7 @@ import {
   type Review,
 } from "./Onboarding";
 import { approvedReadings } from "./readingPermissions";
+import { RetentionPreview } from "./RetentionPreview";
 import { DeliveryReport } from "./Delivery";
 import { EventTimeline } from "./EventTimeline";
 import { AccessReviews } from "./AccessReviews";
@@ -753,6 +754,9 @@ function App() {
                 </>
               )}
             </div>
+            <RetentionPreview
+              expired={() => void refresh("Sign in to review retention.")}
+            />
             {actions
               .filter(([id]) => id !== "installation" || scope.installation)
               .map(([id, Icon, label, desc]) => (

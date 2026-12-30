@@ -6,6 +6,8 @@ import (
 	"errors"
 	"os"
 	"time"
+
+	"github.com/maazwaqar33/Wardstack/internal/store"
 )
 
 var accountActions = map[int]string{0: "accounts.pause", 1: "accounts.daily", 7: "accounts.weekly", 30: "accounts.monthly30"}
@@ -126,12 +128,16 @@ func (s *Server) captureAccount(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	policy, err := store.ReadRetention(ctx, tx, s.workspace, s.location, true)
+	if err != nil {
+		return false, err
+	}
 	var last *time.Time
 	var expected []byte
 	err = tx.QueryRowContext(ctx, `SELECT observed_at,export_digest FROM account_snapshots
  WHERE workspace_id=? AND location_id=? AND source_id=? AND schedule_version=?
- AND observed_at IS NOT NULL AND captured_at>=UTC_TIMESTAMP(6)-INTERVAL 90 DAY
- ORDER BY observed_at DESC LIMIT 1`, s.workspace, s.location, a.Source, a.Version).Scan(&last, &expected)
+ AND observed_at IS NOT NULL AND captured_at>=UTC_TIMESTAMP(6)-INTERVAL ? DAY
+ ORDER BY observed_at DESC LIMIT 1`, s.workspace, s.location, a.Source, a.Version, policy.Days["account_snapshots"]).Scan(&last, &expected)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return false, err
 	}

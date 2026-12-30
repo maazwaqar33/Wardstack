@@ -25,39 +25,69 @@ Backups and restores have installation-wide audit entries at workspace and locat
 
 ## Preview retention
 
-| Data | Eligible age | Clock |
-| --- | ---: | --- |
-| Heartbeats and inventory | Over 14 days | Receipt time |
-| Resolved gaps | Over 90 days | Closing time |
-| Resolved or dismissed incidents and their decision history | Over 90 days | Case closing time |
-| Agent review history | Over 180 days | Change time |
-| Scheduled account snapshots and their decisions | Over 90 days | Capture time |
-| Inventory decisions | Over 180 days by default | Stored UTC expiry set when the owner decides |
-| Location audit | Over 180 days | Operation time |
+In **Manage access**, open **Retention preview**. The owner can see the location hold, policy version, retention periods, cutoff times and eligible counts in a single request. Refresh after any change. The read-only `GET /v1/retention` endpoint takes no parameters. It uses the signed-in owner and configured workspace and location. It returns `policy`, `as_of`, `cutoffs` and `counts`. The console displays local times. The archive command and API use UTC.
 
-These are lab defaults. Confirm the policy before enabling deletion. Review the preview for one location with
+| Category | Default days | Eligibility clock |
+| --- | ---: | --- |
+| `heartbeats` | 14 | Receipt of a heartbeat and associated inventory |
+| `signal_gaps` | 90 | Gap closure |
+| `incidents` | 90 | Resolution or dismissal, including dependent decisions, links and delivery rows |
+| `review_history` | 180 | Change to an agent review |
+| `account_snapshots` | 90 | Capture, including the decision on that snapshot |
+| `inventory_decisions` | 180 | Stored expiry, set when each decision is saved |
+| `access_audit` | 180 | Location audit operation |
+
+Use the offline retention account to inspect one location. The following examples use workspace 1 and location 1. Confirm the scope before making changes.
 
 ```sh
 bin/archive -workspace 1 -location 1 retention
 ```
 
-Each count covers at most the next 500 eligible rows per category. Open gaps, active cases, source registrations and installation-wide audit entries are outside this location sweep. Preview counts show eligibility even when held. Place a location on hold with
+Only records strictly older than the cutoff qualify. Counts cover the next 500 eligible parent rows per category, including rows currently protected by a hold. A count of 500 can indicate a larger backlog. Active cases, open gaps, source registrations and installation-wide audit entries are excluded. A hold blocks physical removal. A preview is a snapshot of eligibility, so time and incoming data can change counts before a batch runs.
+
+### Change retention periods
+
+Use one `-set category=days` per category. Omitted periods stay unchanged. Choose whole days from 1 to 3,650, with a minimum of 8 for heartbeats to protect the seven-day replay window. Duplicate categories, unknown names, unchanged proposals and values outside the bounds are rejected.
+
+```sh
+bin/archive -workspace 1 -location 1 \
+  -set heartbeats=30 -set account_snapshots=120 retention
+```
+
+Compare `policy.days`, `counts` and `cutoffs` with the corresponding fields under `proposed`. Both previews share one database snapshot and clock. To save an approved proposal, use the current `policy.version` as `VERSION` and repeat those settings. The proposed version is only a forecast.
+
+```sh
+bin/archive -workspace 1 -location 1 \
+  -set heartbeats=30 -set account_snapshots=120 -version "$VERSION" -apply retention
+```
+
+This saves the policy and records `retention.policy` in one transaction. Keep the receipt with the previous and new settings. No records are deleted. Policy and hold changes advance the location version. A stale version requires a fresh preview. To revert a setting, preview and save its previous value at the new version. Increasing a period cannot recover removed data.
+
+A shorter period can immediately change the account history visible for review and which prior snapshot is available for comparison. Choose a period longer than the capture interval if comparison is required. Other retained evidence can remain available until the removal batch runs. Inventory decisions keep their stored expiry even if their policy changes. Expired decisions leave inventory history even if a hold preserves the rows. Evidence references can outlive heartbeats.
+
+### Hold or remove records
+
+Use a separate command to place a hold. A new hold can be placed without waiting for a preview.
 
 ```sh
 bin/archive -workspace 1 -location 1 -hold on -apply retention
 ```
 
-Use `-hold off -apply` to release an approved hold. Changing a hold never deletes records. To remove one batch after review, use
+To release an approved hold, preview again and supply the active version with `-hold off -version "$VERSION" -apply retention`. A hold change never deletes records. Release preserves the age of retained data. Review the eligible counts and the new version before considering deletion.
+
+For an approved removal batch only, use the current version from a fresh preview. The policy version checks for intervening policy or hold edits. It does not identify a fixed list of rows or prevent repeats of a deletion command.
 
 ```sh
-bin/archive -workspace 1 -location 1 -apply retention
+bin/archive -workspace 1 -location 1 -delete -version "$VERSION" -apply retention
 ```
 
-Each batch checks the hold again and commits the deletion, cumulative counters and audit entry together. Preview again to check the backlog. There is no background deletion or backup rotation. Manage exported files, backup media and installation audit history separately.
+The command checks the hold under lock. It commits the batch, existing counters and audit entry together. Each invocation can remove another batch. After an uncertain result, reconcile the audit entry and preview again before continuing. There is no background deletion or backup rotation. Manage exported files, backup media and installation audit history separately.
 
-Inventory decisions use the expiry recorded when saved. Expired decisions leave the owner history even if a location hold preserves their database rows. The same holds and expiry apply during restore. Evidence revisions can refer to heartbeats that have already aged out. The audit export includes `inventory.reviewed` and `inventory.follow_up`.
+### Upgrade to policy-aware retention
 
-Scheduled account history contains scope, schedule revision, timestamps, cadence, aggregate counts, file fingerprint, outcome and owner decision. Expired rows leave the console after 90 days. Location holds prevent physical deletion during retention and restore. The archive preserves summary history and the schedule revision. Active file intake settings, WSA1 files and alias mappings are excluded. [Reapprove schedules](integrations.md#schedule-linux-account-snapshots) after source enrollment and publisher review.
+Stop old retention jobs and back up with the installed build. Apply [migration 043 and the access grants](integrations.md#prepare-an-installation). Existing settings start at version 1 with the defaults above. Existing holds and counters stay in place. Deploy matching access, web and archive builds together. Retire older archive commands before editing a policy because they use fixed periods. Replace any old `-apply retention` deletion invocation with the explicit reviewed batch workflow above. The previous invocation now fails closed. Restore older backups with their corresponding build first.
+
+Scheduled account history contains scope, schedule revision, timestamps, cadence, aggregate counts, file fingerprint, outcome and owner decision. The account review queue follows the current snapshot period. Location holds prevent physical deletion during retention and restore. The archive preserves summary history and the schedule revision. Active file intake settings, WSA1 files and alias mappings are excluded. [Reapprove schedules](integrations.md#schedule-linux-account-snapshots) after source enrollment and publisher review.
 
 ## Set up the archive keys
 
@@ -82,9 +112,9 @@ Exports stop at 100,000 rows. Split larger windows. All archive outputs require 
 
 ## Back up and recover
 
-1. Avoid concurrent schema changes. With the backup account, run `bin/archive -file "$BACKUP" backup`. Keep the receipt and the matching Wardstack build. The consistent InnoDB snapshot includes the encrypted owner record including installation names and profile, operator names and roles, sources with approved readings, review schedules and pending evidence, review history, inventory decisions, observations, revision clocks, gap history, incidents with duplicate links, recipient numbers, route digests, webhook delivery state and priority, delivery attempts, outcomes and escalation deadlines, owner decisions, audit and retention state. It excludes operator credentials, device labels, invitation codes, sessions, unredeemed grants, service keys, configuration, agent queues and database accounts. The lab limit is one million rows across all sections.
+1. Avoid concurrent schema changes. With the backup account, run `bin/archive -file "$BACKUP" backup`. Keep the receipt and the matching Wardstack build. The consistent InnoDB snapshot includes the encrypted owner record including installation names and profile, operator names and roles, sources with approved readings, review schedules and pending evidence, review history, inventory decisions, observations, revision clocks, gap history, incidents with duplicate links, recipient numbers, route digests, webhook delivery state and priority, delivery attempts, outcomes and escalation deadlines, owner decisions, audit, retention versions, periods and holds. It excludes operator credentials, device labels, invitation codes, sessions, unredeemed grants, service keys, configuration, agent queues and database accounts. The lab limit is one million rows across all sections.
 2. On the recovery machine set the archive identity. Run `bin/archive -file "$BACKUP" -sha256 "$TRUSTED_DIGEST" verify` without database access. Compare the counts with the receipt. This checks decryption, the schema fingerprint, complete stream and section counts. Rehearse an actual restore to validate database compatibility.
-3. Prepare a separate, empty MySQL 8.4 target with strict SQL mode and verified TLS. Run the matching `bin/migrate` first. Keep all services stopped. Check the target address and use its temporary restore account. Review changes to holds, owner credentials and deletions since the snapshot. A backup cannot know about later changes. If a newer hold affects the snapshot, preserve it and resolve the hold before proceeding.
-4. Run `bin/archive -file "$BACKUP" -sha256 "$TRUSTED_DIGEST" -apply restore`. The command refuses populated tables and checks the migration journal, storage engine, row counts and revision clocks. It reapplies expiry at recovery time, respects holds captured in the backup and reports the expired counts separately. The restore audit entry adds one row after reconciliation.
+3. Prepare a separate, empty MySQL 8.4 target with strict SQL mode and verified TLS. Run the matching `bin/migrate` first. Keep all services stopped. Check the target address and use its temporary restore account. Review changes to retention periods, holds, owner credentials and deletions since the snapshot. A backup cannot know about later changes. If a newer hold or longer period affects the snapshot, preserve the backup and resolve the difference before proceeding.
+4. Run `bin/archive -file "$BACKUP" -sha256 "$TRUSTED_DIGEST" -apply restore`. The command refuses populated tables and checks the migration journal, storage engine, row counts and revision clocks. It reapplies expiry at recovery time using each recovered location policy, stored decision expiries and captured holds. Locations without a policy use defaults. Recovery applies all eligible expiries in the restore transaction, beyond the normal 500-row batch limit, and reports counts separately. The restore audit entry adds one row after reconciliation.
 5. Keep the restored installation isolated. Verify the original vault key, origin and owner scope. Reconcile later credential changes and deletions before reopening access. A restored owner record represents the credentials valid at backup time. Verify sign-in, coverage, gap history and event pagination. All restored operators and agents start revoked. Reconcile operator names and roles with the owner, then issue [new invitations](integrations.md#operators-and-devices) only for approved devices and people. Verify the restored [review schedules](integrations.md#schedule-access-reviews) before re-enrollment. Enabled schedules become due after certificate rotation. Use [certificate rotation](integrations.md#enroll-an-agent) with new certificates and fresh queues after review. Keep old queues protected. Leave the notification worker stopped. Compare the restored routes with the original configuration and check both relay and webhook receiver records for deliveries accepted since the snapshot. Confirm the receiver still recognizes prior idempotency keys and restore the webhook client credentials separately. Reconcile acknowledgements made after the snapshot and inspect overdue escalation deadlines before allowing any sends. See [notification recovery limits](notifications.md#recovery-limits).
 6. If validation fails, keep the original installation unchanged and investigate on the isolated target. After a connection loss, inspect the target before retrying. Repeat recovery on another fresh database if needed.

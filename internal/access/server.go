@@ -175,7 +175,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" {
-		if r.URL.Path == "/state" || queryAllowed || r.URL.Path == "/v1/stream" || r.URL.Path == "/v1/notifications" || r.URL.Path == "/v1/operators" {
+		if r.URL.Path == "/state" || queryAllowed || r.URL.Path == "/v1/stream" || r.URL.Path == "/v1/notifications" || r.URL.Path == "/v1/operators" || r.URL.Path == "/v1/retention" {
 			if !s.requests.Allow() {
 				reply(w, nil, throttled)
 				return
@@ -185,6 +185,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			switch r.URL.Path {
+			case "/v1/retention":
+				s.retentionPreview(w, r)
 			case "/v1/account-reviews":
 				s.accountReviews(w, r)
 			case "/v1/assignments":

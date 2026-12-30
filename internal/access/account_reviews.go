@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"time"
+
+	"github.com/maazwaqar33/Wardstack/internal/store"
 )
 
 const accountPage = 20
@@ -50,9 +52,23 @@ func (s *Server) accountReviews(w http.ResponseWriter, r *http.Request) {
 		reply(w, result, e)
 		return
 	}
+	// Read the visibility period and the account page from one snapshot.
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
+	if err != nil {
+		reply(w, nil, err)
+		return
+	}
+	defer tx.Rollback()
+	policy, err := store.ReadRetention(ctx, tx, s.workspace, s.location, false)
+	if err != nil {
+		reply(w, nil, err)
+		return
+	}
+	days := policy.Days["account_snapshots"]
+	result["retention_days"] = days
 	if source != 0 {
 		a := accountSchedule{Source: source}
-		err = s.db.QueryRowContext(ctx, `SELECT account_version,account_days,account_due_at,revoked_at IS NULL,
+		err = tx.QueryRowContext(ctx, `SELECT account_version,account_days,account_due_at,revoked_at IS NULL,
    account_days>0 AND NOT (account_feed <=> ?)
    FROM sources WHERE workspace_id=? AND location_id=? AND source_id=?`, s.accountFeed(), s.workspace, s.location, source).Scan(&a.Version, &a.Days, &a.Due, &a.Active, &a.Suspended)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -65,12 +81,15 @@ func (s *Server) accountReviews(w http.ResponseWriter, r *http.Request) {
 		}
 		result["schedule"] = a
 	}
-	items, err := s.accountHistory(ctx, source, before, view)
+	items, err := s.accountHistory(ctx, tx, source, before, view, days)
 	if len(items) > accountPage {
 		result["next"] = strconv.FormatUint(items[accountPage-1].ID, 10)
 		items = items[:accountPage]
 	}
 	result["items"] = items
+	if err == nil {
+		err = tx.Commit()
+	}
 	reply(w, result, err)
 }
 
@@ -98,11 +117,11 @@ func (s *Server) accountSchedules(ctx context.Context, before uint64) ([]account
 	return out, rows.Err()
 }
 
-func (s *Server) accountHistory(ctx context.Context, source, before uint64, view string) ([]accountSnapshot, error) {
+func (s *Server) accountHistory(ctx context.Context, tx *sql.Tx, source, before uint64, view string, days int) ([]accountSnapshot, error) {
 	query := `SELECT id,source_id,schedule_version,interval_days,due_at,captured_at,observed_at,prior_at,
  COALESCE(HEX(export_digest),''),outcome,incomplete,accounts,admins,unknowns,differences,new_admins,decision,decided_at
- FROM account_snapshots WHERE workspace_id=? AND location_id=? AND captured_at>=UTC_TIMESTAMP(6)-INTERVAL 90 DAY`
-	args := []any{s.workspace, s.location}
+ FROM account_snapshots WHERE workspace_id=? AND location_id=? AND captured_at>=UTC_TIMESTAMP(6)-INTERVAL ? DAY`
+	args := []any{s.workspace, s.location, days}
 	switch {
 	case source != 0:
 		query += " AND source_id=?"
@@ -116,7 +135,7 @@ func (s *Server) accountHistory(ctx context.Context, source, before uint64, view
 		query += " AND id<?"
 		args = append(args, before)
 	}
-	rows, err := s.db.QueryContext(ctx, query+" ORDER BY id DESC LIMIT ?", append(args, accountPage+1)...)
+	rows, err := tx.QueryContext(ctx, query+" ORDER BY id DESC LIMIT ?", append(args, accountPage+1)...)
 	if err != nil {
 		return nil, err
 	}
@@ -157,9 +176,13 @@ func (s *Server) decideAccountSnapshot(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	policy, err := store.ReadRetention(ctx, tx, s.workspace, s.location, true)
+	if err != nil {
+		return nil, err
+	}
 	result, err := tx.ExecContext(ctx, `UPDATE account_snapshots SET decision=?,decided_at=UTC_TIMESTAMP(6)
  WHERE workspace_id=? AND location_id=? AND source_id=? AND id=? AND decision IS NULL
- AND captured_at>=UTC_TIMESTAMP(6)-INTERVAL 90 DAY`, in.Decision, s.workspace, s.location, in.Source, in.ID)
+ AND captured_at>=UTC_TIMESTAMP(6)-INTERVAL ? DAY`, in.Decision, s.workspace, s.location, in.Source, in.ID, policy.Days["account_snapshots"])
 	if err != nil {
 		return nil, err
 	}

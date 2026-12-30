@@ -28,6 +28,7 @@ export type Snapshot = {
   decided_at: string | null;
 };
 export type Page = {
+  retention_days?: number;
   configured: boolean;
   schedule?: Schedule;
   schedules?: Schedule[];
@@ -126,6 +127,7 @@ export function readSample(
     if (!schedule) throw Error("Use sample source 12, 18 or 24.");
     return {
       configured: true,
+      retention_days: 90,
       schedule,
       items: data.items.filter((item) => item.source === source),
     };

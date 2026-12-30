@@ -35,6 +35,7 @@ var auditLabels = func() map[string]label {
 		"retention.hold.on",
 		"retention.hold.off",
 		"retention.delete",
+		"retention.policy",
 		"review.schedule",
 		"review.pause",
 		"review.confirm",

@@ -31,11 +31,13 @@ const endpoint = "/v1/account-reviews";
 
 function ScheduleControl({
   schedule: s,
+  retentionDays,
   configured,
   disabled,
   save,
 }: {
   schedule: Schedule;
+  retentionDays: number;
   configured: boolean;
   disabled: boolean;
   save: (days: number) => void;
@@ -63,8 +65,11 @@ function ScheduleControl({
         <>
           <div className="review-meta">
             Approval starts a new baseline at the next scheduler check. Reads
-            prepared WSA1 exports only. Counts and file fingerprints stay in
-            history for 90 days.
+            prepared WSA1 exports only. Counts and file fingerprints appear in
+            history for {retentionDays} {retentionDays === 1 ? "day" : "days"}.
+            {days > 0 &&
+              days >= retentionDays &&
+              " The prior snapshot may expire before the next capture."}
           </div>
           <form
             onSubmit={(e) => {
@@ -259,6 +264,14 @@ export function AccountSnapshots({ owner }: { owner?: Owner }) {
         if (!res.ok)
           throw Error("Couldn’t load account reviews. Refresh to retry.");
         const result: Page = await res.json();
+        if (
+          result.schedule &&
+          (!Number.isInteger(result.retention_days) ||
+            !result.retention_days ||
+            result.retention_days < 1 ||
+            result.retention_days > 3650)
+        )
+          throw Error("Refresh to load the current retention period.");
         if (!signal.aborted) setData(result);
       } catch (e) {
         if (!signal.aborted)
@@ -427,6 +440,7 @@ export function AccountSnapshots({ owner }: { owner?: Owner }) {
         <ScheduleControl
           key={source + data.schedule.version}
           schedule={data.schedule}
+          retentionDays={data.retention_days!}
           configured={data.configured}
           disabled={busy}
           save={(days) => void save({ schedule: data.schedule!, days })}

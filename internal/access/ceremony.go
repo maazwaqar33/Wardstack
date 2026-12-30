@@ -11,6 +11,7 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/maazwaqar33/Wardstack/internal/heartbeat"
+	"github.com/maazwaqar33/Wardstack/internal/store"
 )
 
 type request struct {
@@ -25,6 +26,7 @@ type request struct {
 }
 
 type flow struct {
+	retention       store.RetentionPolicy
 	readings        uint8
 	reviewRequired  bool
 	operator        *operatorFlow
@@ -138,6 +140,10 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) (any, error) {
 				if in.Readings == nil || *in.Readings > heartbeat.AllReadings {
 					return nil, denied
 				}
+				f.retention, err = store.ReadRetention(ctx, tx, s.workspace, s.location, false)
+				if err != nil {
+					return nil, err
+				}
 				f.readings = *in.Readings
 				f.fingerprint, err = hex.DecodeString(in.Certificate)
 				if err != nil || len(f.fingerprint) != 32 {
@@ -167,6 +173,7 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) (any, error) {
 			"agents":       s.agents.String(),
 		}
 		if f.action == "enroll" || f.action == "rotate" {
+			review["retention"] = f.retention
 			review["readings"] = f.readings
 			review["source"] = strconv.FormatUint(f.source, 10)
 			review["certificate"] = hex.EncodeToString(f.fingerprint)
@@ -366,6 +373,15 @@ func (s *Server) finish(w http.ResponseWriter, r *http.Request) (any, error) {
 	case "enroll", "rotate", "revoke":
 		if !same(current.session, s.sessionDigest(cookie(r, sessionCookie))) {
 			return nil, denied
+		}
+		if f.action != "revoke" {
+			policy, e := store.ReadRetention(ctx, tx, s.workspace, s.location, true)
+			if e != nil {
+				return nil, e
+			}
+			if policy.Version != f.retention.Version {
+				return nil, conflict
+			}
 		}
 		code, err := s.manage(ctx, tx, f)
 		if err != nil {

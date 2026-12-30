@@ -6,10 +6,11 @@ import (
 	"errors"
 	"net/http"
 	"time"
+
+	"github.com/maazwaqar33/Wardstack/internal/store"
 )
 
 const inventoryHistoryLimit = 20
-const inventoryRetentionDays = 180
 
 // The browser echoes what the owner saw. Only server-computed values are saved.
 type inventoryResults struct {
@@ -80,7 +81,7 @@ func inventorySnapshot(samples []observation, source, revision, reference uint64
 	}
 	h.assess(now, false)
 	d = inventoryDecision{
-		Revision: revision, Observed: latest.Last, Decided: now, Expires: now.AddDate(0, 0, inventoryRetentionDays),
+		Revision: revision, Observed: latest.Last, Decided: now,
 		inventoryResults: inventoryResults{
 			CPUVersion: 1, MemoryVersion: 1, SpoolVersion: 1, Threshold: h.Assessment.Threshold,
 			CPU: "Unknown", Memory: capacityResult(h.Assessment.Memory), Spool: capacityResult(h.Assessment.Spool),
@@ -171,6 +172,10 @@ func (s *Server) recordInventoryDecision(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	policy, err := store.ReadRetention(ctx, tx, s.workspace, s.location, true)
+	if err != nil {
+		return nil, err
+	}
 	var now time.Time
 	if err = tx.QueryRowContext(ctx, "SELECT UTC_TIMESTAMP(6)").Scan(&now); err != nil {
 		return nil, err
@@ -182,6 +187,7 @@ func (s *Server) recordInventoryDecision(r *http.Request) (any, error) {
 	if d.inventoryResults != input.inventoryResults {
 		return nil, conflict
 	}
+	d.Expires = now.AddDate(0, 0, policy.Days["inventory_decisions"])
 	d.Decision = input.Decision
 	d.Operator = actor
 	_, err = tx.ExecContext(ctx, `INSERT INTO inventory_decisions

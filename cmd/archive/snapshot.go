@@ -8,10 +8,12 @@ import (
 	"errors"
 	"io"
 	"maps"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/maazwaqar33/Wardstack/db/migrations"
+	"github.com/maazwaqar33/Wardstack/internal/store"
 )
 
 const format = "wardstack-backup-v1"
@@ -26,7 +28,7 @@ type section struct {
 // A fixed schema makes SQL independent of archive contents. Do not copy
 // live sessions, enrollment grants or generated columns.
 var sections = []section{
-	{"retention_state", "workspace_id,location_id,held,last_run,events_removed,gaps_removed,audits_removed"},
+	{"retention_state", "workspace_id,location_id,held,last_run,events_removed,gaps_removed,audits_removed," + store.PolicyColumns},
 	{"installation_owner", "singleton,revision,protected_record"},
 	// Restore only the directory. The revoked_at rule below suspends every
 	// restored name until the owner issues a new device invitation.
@@ -112,6 +114,9 @@ func writeSection(ctx context.Context, tx *sql.Tx, enc *json.Encoder, s section,
 		if err = rows.Scan(args...); err != nil {
 			return 0, err
 		}
+		if s.table == "retention_state" && !validRetentionRow(values) {
+			return invalidArchive
+		}
 		if err = enc.Encode(record{s.table, values}); err != nil {
 			return 0, err
 		}
@@ -181,6 +186,28 @@ func emptyTarget(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 
+// Check the policy even during offline verification. A restore must never
+// derive an expiry from malformed periods or an ambiguous hold value.
+func validRetentionRow(values [][]byte) bool {
+	rules := store.RetentionRules()
+	versionIndex := len(values) - len(rules) - 1
+	if versionIndex < 3 || (string(values[2]) != "0" && string(values[2]) != "1") {
+		return false
+	}
+	version, err := strconv.ParseUint(string(values[versionIndex]), 10, 64)
+	if err != nil || version == 0 {
+		return false
+	}
+	for i, rule := range rules {
+		raw := string(values[versionIndex+1+i])
+		days, err := strconv.Atoi(raw)
+		if err != nil || strconv.Itoa(days) != raw || !store.ValidPeriod(rule.Table, days) {
+			return false
+		}
+	}
+	return true
+}
+
 // consume authenticates the complete stream, including the final age chunk.
 // A nil transaction performs the same structural verification offline.
 func consume(ctx context.Context, plain io.Reader, tx *sql.Tx) (map[string]int64, error) {
@@ -206,7 +233,7 @@ func consume(ctx context.Context, plain io.Reader, tx *sql.Tx) (map[string]int64
 				return nil, invalidArchive
 			}
 			if row.Values != nil {
-				if len(row.Values) != width || left == 0 {
+				if len(row.Values) != width || left == 0 || (s.table == "retention_state" && !validRetentionRow(row.Values)) {
 					return nil, invalidArchive
 				}
 				left--
@@ -291,10 +318,18 @@ func reconcile(ctx context.Context, tx *sql.Tx, counts map[string]int64) (map[st
 	// Apply the same expiry policy before exposing restored rows. Rows under
 	// a location hold retain their original age and remain available for review.
 	expired := map[string]int64{}
-	for _, r := range rules {
-		res, err := tx.ExecContext(ctx, "DELETE d FROM "+r.table+` d LEFT JOIN retention_state p
+	for _, r := range store.RetentionRules() {
+		// Use the recovered location policy, including when the backup spans
+		// multiple workspaces. Preserve stored decision expiries as absolute times.
+		cutoff := "CAST(? AS DATETIME(6))"
+		args := []any{now}
+		if r.Clock != "expires_at" {
+			cutoff = "DATE_SUB(" + cutoff + ",INTERVAL COALESCE(p." + r.Table + "_days,?) DAY)"
+			args = append(args, r.DefaultDays)
+		}
+		res, err := tx.ExecContext(ctx, "DELETE d FROM "+r.Table+` d LEFT JOIN retention_state p
  ON p.workspace_id=d.workspace_id AND p.location_id=d.location_id
- WHERE COALESCE(p.held,0)=0 AND d.`+r.column+"<?", r.cutoff(now))
+ WHERE d.workspace_id>0 AND d.location_id>0 AND COALESCE(p.held,0)=0 AND d.`+r.Clock+"<"+cutoff, args...)
 		if err != nil {
 			return nil, err
 		}
@@ -302,7 +337,7 @@ func reconcile(ctx context.Context, tx *sql.Tx, counts map[string]int64) (map[st
 		if err != nil {
 			return nil, err
 		}
-		expired[r.table] = n
+		expired[r.Table] = n
 	}
 	return expired, nil
 }

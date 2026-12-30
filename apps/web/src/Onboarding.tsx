@@ -5,6 +5,7 @@ import {
   optionalReadings,
   readingSummary,
 } from "./readingPermissions";
+import { validPolicy, type RetentionPolicy } from "./RetentionPreview";
 import "./onboarding.css";
 
 const profiles = {
@@ -36,6 +37,7 @@ export type Review = {
   source?: string;
   certificate?: string;
   readings?: number;
+  retention?: RetentionPolicy;
 };
 const draftKey = "wardstack.installation.v1";
 const fields = ["organization", "workspace", "location", "profile"] as const;
@@ -255,7 +257,8 @@ export function verifyScope(
     (installation &&
       fields.some((k) => installation[k] !== review.installation?.[k])) ||
     (source
-      ? source !== review.source ||
+      ? !validPolicy(review.retention) ||
+        source !== review.source ||
         typeof certificate !== "string" ||
         certificate.toLowerCase() !== review.certificate ||
         readings !== review.readings
@@ -335,8 +338,10 @@ export function ScopeReview({
               limits of 128 MiB RAM and ¼ CPU.
             </li>
             <li>
-              Manual expiry unless held · Samples after 14 days, access audits
-              after 180 days.
+              {review.retention?.held ? "Deletion on hold" : "Manual expiry"} ·
+              Samples after {review.retention?.days.heartbeats} days, access
+              audits after {review.retention?.days.access_audit}{" "}
+              {review.retention?.days.access_audit === 1 ? "day" : "days"}.
             </li>
           </ul>
           <small>

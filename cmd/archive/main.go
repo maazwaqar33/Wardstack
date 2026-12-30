@@ -28,7 +28,7 @@ func main() {
 	if err := run(); err != nil {
 		// Never forward database errors containing row values or key material.
 		switch err {
-		case invalid, failed, invalidArchive, unavailable, notEmpty, held, tooLarge:
+		case invalid, failed, invalidArchive, unavailable, notEmpty, held, tooLarge, stalePolicy, needVersion:
 			fmt.Fprintln(os.Stderr, err)
 		default:
 			fmt.Fprintln(os.Stderr, failed)
@@ -52,11 +52,18 @@ func run() error {
 	to := flag.String("to", "", "exclusive RFC3339 export end")
 	hold := flag.String("hold", "", "on or off to change a retention hold without deleting")
 	apply := flag.Bool("apply", false, "commit a restore or retention action")
+	var retention retentionOptions
+	flag.Func("set", "preview or save a period as category=days (repeat for different categories)", retention.set)
+	flag.Uint64Var(&retention.version, "version", 0, "active policy version from the location preview")
+	flag.BoolVar(&retention.remove, "delete", false, "remove one eligible batch with -version and -apply retention")
 	flag.Parse()
 	if flag.NArg() != 1 {
 		return invalid
 	}
 	action := flag.Arg(0)
+	if action != "retention" && (retention.version != 0 || retention.remove || len(retention.changes) > 0) {
+		return invalid
+	}
 	if action == "export" || action == "retention" {
 		if s.Workspace == 0 || s.Location == 0 {
 			return invalid
@@ -102,7 +109,11 @@ func run() error {
 		defer db.Close()
 		result, err = publish(ctx, db, *file, w)
 	case "retention":
-		if *file != "" || (*hold != "" && (!*apply || (*hold != "on" && *hold != "off"))) {
+		retention.apply, retention.hold = *apply, *hold
+		if err = retention.validate(); err != nil {
+			return err
+		}
+		if *file != "" {
 			return invalid
 		}
 		db, e := open()
@@ -110,7 +121,7 @@ func run() error {
 			return e
 		}
 		defer db.Close()
-		result, err = retain(ctx, db, s, *apply, *hold)
+		result, err = retain(ctx, db, s, retention)
 	default:
 		return invalid
 	}
