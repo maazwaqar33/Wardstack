@@ -29,6 +29,12 @@ const outcomes = {
   pending: "Pending",
   unknown: "Unknown",
 };
+const risks = {
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+  unknown: "Unknown",
+};
 export type TimelineEvent = {
   version: 1;
   id: string;
@@ -39,6 +45,7 @@ export type TimelineEvent = {
   recorded_at: string;
   observed_at?: string;
   outcome: keyof typeof outcomes;
+  risk: keyof typeof risks;
   action: string;
   evidence: {
     collection: string;
@@ -84,6 +91,7 @@ function isEvent(e: TimelineEvent) {
     e.version === 1 &&
     Object.hasOwn(kinds, e.type) &&
     Object.hasOwn(outcomes, e.outcome) &&
+    Object.hasOwn(risks, e.risk) &&
     e.id &&
     e.action &&
     e.evidence?.key &&
@@ -113,8 +121,12 @@ const caption = (value: string) =>
   value[0].toUpperCase() + value.slice(1).replace(/[._]/g, " ");
 
 function useEvents(query: string | null, expired?: () => void, refresh = 0) {
-  const [page, setPage] = useState<Page>();
-  const [error, fail] = useState("");
+  const [result, finish] = useState<{
+    query: string;
+    refresh: number;
+    page?: Page;
+    error?: string;
+  }>();
   const onExpiry = useRef(expired);
   useEffect(() => {
     onExpiry.current = expired;
@@ -123,9 +135,8 @@ function useEvents(query: string | null, expired?: () => void, refresh = 0) {
     if (query === null) return;
     const controller = new AbortController();
     const { signal } = controller;
-    setPage(undefined);
-    fail("");
-    async function load() {
+    const fail = (error: string) => finish({ query, refresh, error });
+    async function load(query: string) {
       try {
         const res = await fetch("/v1/events/normalized?" + query, {
           cache: "no-store",
@@ -141,26 +152,52 @@ function useEvents(query: string | null, expired?: () => void, refresh = 0) {
           return;
         }
         if (res.status === 400) {
-          fail("Check the source, event ID or time range and refresh.");
+          fail("Check the filters or event ID, then refresh.");
+          return;
+        }
+        if (res.status === 429) {
+          fail("Too many requests. Wait a minute and refresh.");
           return;
         }
         if (!res.ok) throw Error();
         const data: Page = await res.json();
+        const requestedID = new URLSearchParams(query).get("id");
         if (
           !Array.isArray(data.events) ||
           !data.events.every(isEvent) ||
+          (requestedID !== null &&
+            (data.events.length !== 1 || data.events[0]?.id !== requestedID)) ||
           (data.related !== undefined && !validLinks(data))
         )
           throw Error();
-        if (!signal.aborted) setPage(data);
+        if (!signal.aborted) finish({ query, refresh, page: data });
       } catch {
         if (!signal.aborted) fail("Couldn’t load events. Try again.");
       }
     }
-    void load();
+    void load(query);
     return () => controller.abort();
   }, [query, refresh]);
-  return { page, error };
+  if (!result || result.query !== query || result.refresh !== refresh)
+    return { page: undefined, error: undefined };
+  return { page: result.page, error: result.error };
+}
+
+function riskNote(e: TimelineEvent) {
+  if (e.type === "heartbeat")
+    return e.risk === "unknown"
+      ? "Queue reading missing or outside the freshness window"
+      : e.evidence.pending + " queued at receipt";
+  if (e.risk === "unknown") return "No rating for this activity";
+  if (e.type === "gap.opened") return "Source stopped reporting";
+  if (e.type === "notification.finished")
+    return "Delivery " + caption(e.action).toLowerCase();
+  if (e.type === "accounts.snapshot" && e.evidence.incomplete)
+    return "Partial account coverage";
+  if (e.type === "access.audit" && e.outcome === "failure")
+    return "Access or enrollment denied";
+  if (e.outcome === "attention") return "Follow-up required";
+  return caption(e.action);
 }
 
 function Evidence({ event: e }: { event: TimelineEvent }) {
@@ -180,6 +217,10 @@ function Evidence({ event: e }: { event: TimelineEvent }) {
         <dt>Activity</dt>
         <dd>
           {caption(e.action)} · {outcomes[e.outcome]}
+        </dd>
+        <dt>Review risk</dt>
+        <dd>
+          {risks[e.risk]} · {riskNote(e)}
         </dd>
         <dt>Recorded</dt>
         <dd>{stamp(e.recorded_at)}</dd>
@@ -357,23 +398,29 @@ function Entry({
   event: e,
   expired,
   links,
+  exact = false,
 }: {
+  exact?: boolean;
   event: TimelineEvent;
   expired?: () => void;
   links?: Related;
 }) {
-  const [open, expand] = useState(false);
+  const [open, expand] = useState(exact);
   const [name, Icon] = kinds[e.type];
   const time = stamp(e.recorded_at).slice(5, 19);
   return (
     <details
       className="event-entry"
+      open={exact}
       onToggle={(event) => expand(event.currentTarget.open)}
     >
       <summary>
         <Icon size={17} aria-hidden="true" />
         <span>
-          <strong>{name}</strong>
+          <strong>{name}</strong>{" "}
+          <span className="event-risk" data-risk={e.risk} title={riskNote(e)}>
+            {risks[e.risk]} risk
+          </span>
           <small>
             {caption(e.action)} · {e.source ? "Source " + e.source : "Location"}
           </small>
@@ -385,7 +432,7 @@ function Entry({
         <ChevronDown size={16} aria-hidden="true" />
       </summary>
       {open &&
-        (expired ? (
+        (expired && !links ? (
           <LinkedEvent id={e.id} expired={expired} fallback={e} />
         ) : (
           <>
@@ -403,157 +450,311 @@ type Options =
       expired?: never;
     }
   | { sample?: never; expired: () => void };
+function matchesSummary(e: TimelineEvent, term: string) {
+  const title = kinds[e.type][0] + " " + caption(e.action);
+  return (
+    e.type.includes(term) ||
+    e.action.includes(term) ||
+    title.toLowerCase().includes(term)
+  );
+}
+
 export function EventTimeline({ sample, expired }: Options) {
   const [kind, choose] = useState("");
+  const [risk, setRisk] = useState("");
+  const [outcome, setOutcome] = useState("");
   const [hours, duration] = useState(24);
   const [input, edit] = useState("");
-  const [search, filter] = useState("");
+  const [source, setSource] = useState("");
+  const [exact, lookup] = useState("");
+  const [text, setText] = useState("");
+  const [summary, search] = useState("");
   const [end, resetEnd] = useState(() => Date.now());
   const [pages, move] = useState<string[]>([]);
   const top = useRef<HTMLDivElement>(null);
-  const exact = search.startsWith("ws1:");
-  const params = exact
-    ? new URLSearchParams({ id: search })
-    : new URLSearchParams({
-        limit: "20",
-        from: new Date(end - hours * 3600000).toISOString(),
-        to: new Date(end).toISOString(),
-      });
-  if (!exact && kind) params.set("type", kind);
-  if (!exact && search) params.set("source", search);
+  const sourceInput = useRef<HTMLInputElement>(null);
+  const [retry, refresh] = useState(0);
+  const term = text.trim().toLowerCase();
+  const invalid = /[^ -~]/.test(text);
+  const typing = summary !== term;
+  useEffect(() => {
+    if (!typing || invalid || exact) return;
+    const timeout = window.setTimeout(() => {
+      search(term);
+      move([]);
+      resetEnd(Date.now());
+    }, 280);
+    return () => window.clearTimeout(timeout);
+  }, [term, typing, invalid, exact]);
+
+  const params = new URLSearchParams({
+    limit: "20",
+    from: new Date(end - hours * 3600000).toISOString(),
+    to: new Date(end).toISOString(),
+  });
+  for (const [key, value] of Object.entries({
+    type: kind,
+    source,
+    risk,
+    outcome,
+    q: summary,
+  })) {
+    if (value) params.set(key, value);
+  }
   const cursor = pages.at(-1);
+  const query = exact
+    ? new URLSearchParams({ id: exact, related: "1" }).toString()
+    : cursor
+      ? "cursor=" + encodeURIComponent(cursor)
+      : params.toString();
+  const paused = !exact && (invalid || typing);
   const { page, error } = useEvents(
-    sample
-      ? null
-      : cursor
-        ? "cursor=" + encodeURIComponent(cursor)
-        : params.toString(),
+    sample || paused ? null : query,
     expired,
-    end,
+    exact ? retry : end,
   );
-  const entries = sample
-    ? sample.events.filter((e) =>
-        exact
-          ? e.id === search
-          : (!kind || kind === e.type) && (!search || e.source === search),
-      )
-    : page?.events;
+  const entries = paused
+    ? undefined
+    : sample
+      ? sample.events.filter((e) =>
+          exact
+            ? e.id === exact
+            : (!kind || kind === e.type) &&
+              (!source || e.source === source) &&
+              (!outcome || e.outcome === outcome) &&
+              (!risk || e.risk === risk) &&
+              matchesSummary(e, summary),
+        )
+      : page?.events;
   function reset() {
     move([]);
     resetEnd(Date.now());
   }
   function clear() {
     edit("");
-    filter("");
+    setSource("");
+    lookup("");
     choose("");
+    setRisk("");
+    setOutcome("");
+    setText("");
+    search("");
     duration(24);
     reset();
+  }
+  function back() {
+    lookup("");
+    edit(source);
+    sourceInput.current?.focus();
   }
   function go(next: string[]) {
     move(next);
     top.current?.focus();
   }
+  const filtered = !!(
+    source ||
+    kind ||
+    hours !== 24 ||
+    text ||
+    risk ||
+    outcome
+  );
   return (
     <div className="event-feed" ref={top} tabIndex={-1}>
       <div className="event-controls">
-        <select
-          aria-label="Event type"
-          disabled={exact}
-          value={kind}
-          onChange={(e) => {
-            choose(e.target.value);
-            reset();
-          }}
-        >
-          <option value="">All event types</option>
-          {Object.entries(kinds).map(([value, [label]]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        {!sample && (
-          <select
-            aria-label="Time range"
-            disabled={exact}
-            value={hours}
-            onChange={(e) => {
-              duration(Number(e.target.value));
+        <div className="event-searches">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const value = input.trim();
+              if (value.startsWith("ws1:")) {
+                lookup(value);
+                return;
+              }
+              lookup("");
+              setSource(value);
               reset();
             }}
           >
-            <option value="1">Last hour</option>
-            <option value="24">Last 24 hours</option>
-            <option value="168">Last 7 days</option>
-          </select>
-        )}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            filter(input.trim());
-            reset();
-          }}
-        >
-          <input
-            type="search"
-            aria-keyshortcuts={sample ? "Control+/ Meta+/" : undefined}
-            maxLength={110}
-            pattern="\s*(?:[1-9][0-9]{0,19}|ws1:[0-9]+:[0-9]+:[a-z.]+:[0-9]+)\s*"
-            title="Enter a positive source number or a copied event ID"
-            placeholder="Source or event ID"
-            aria-label="Source number or event ID"
-            value={input}
-            onChange={(e) => {
-              edit(e.target.value);
-              if (!e.target.value) {
-                filter("");
+            <input
+              type="search"
+              ref={sourceInput}
+              maxLength={110}
+              pattern="\s*(?:[1-9][0-9]{0,19}|ws1:[0-9]+:[0-9]+:[a-z.]+:[0-9]+)\s*"
+              title="Enter a positive source number or paste an event ID"
+              placeholder="Source or event ID"
+              aria-label="Source number or event ID"
+              aria-keyshortcuts={sample ? "Control+/ Meta+/" : undefined}
+              value={input}
+              onChange={(e) => {
+                edit(e.target.value);
+                if (!e.target.value) {
+                  if (exact) back();
+                  else {
+                    setSource("");
+                    reset();
+                  }
+                }
+              }}
+            />
+            <button
+              type="submit"
+              aria-label="Find events"
+              title="Find source or event"
+            >
+              <Search size={17} />
+            </button>
+          </form>
+          {!exact && (
+            <input
+              className="event-text"
+              type="search"
+              maxLength={48}
+              value={text}
+              aria-label="Search event summaries"
+              placeholder="Search event summaries"
+              autoComplete="off"
+              title="Search event types and actions, such as access denied"
+              aria-invalid={invalid}
+              onChange={(e) => setText(e.target.value)}
+            />
+          )}
+          {!sample && !exact && (
+            <button
+              type="button"
+              aria-label="Refresh events"
+              title="Refresh events"
+              onClick={reset}
+            >
+              <RefreshCw size={16} />
+            </button>
+          )}
+          {exact && (
+            <button type="button" onClick={back}>
+              Back to results
+            </button>
+          )}
+        </div>
+        {!exact && (
+          <div className="event-selects">
+            <select
+              aria-label="Event type"
+              value={kind}
+              onChange={(e) => {
+                choose(e.target.value);
                 reset();
-              }
-            }}
-          />
-          <button type="submit" aria-label="Find events">
-            <Search size={17} />
-          </button>
-        </form>
-        {!sample && (
-          <button
-            type="button"
-            title="Refresh events"
-            aria-label="Refresh events"
-            onClick={reset}
-          >
-            <RefreshCw size={16} />
-          </button>
+              }}
+            >
+              <option value="">All event types</option>
+              {Object.entries(kinds).map(([value, [label]]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            {!sample && (
+              <select
+                aria-label="Time range"
+                value={hours}
+                onChange={(e) => {
+                  duration(Number(e.target.value));
+                  reset();
+                }}
+              >
+                <option value="1">Last hour</option>
+                <option value="24">Last 24 hours</option>
+                <option value="168">Last 7 days</option>
+              </select>
+            )}
+            <select
+              aria-label="Event outcome"
+              value={outcome}
+              onChange={(e) => {
+                setOutcome(e.target.value);
+                reset();
+              }}
+            >
+              <option value="">All outcomes</option>
+              {Object.entries(outcomes).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Review risk"
+              title="Review risk for each event. Incident priorities stay unchanged."
+              value={risk}
+              onChange={(e) => {
+                setRisk(e.target.value);
+                reset();
+              }}
+            >
+              <option value="">All risk levels</option>
+              {Object.entries(risks).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label} risk
+                </option>
+              ))}
+            </select>
+          </div>
         )}
       </div>
       <div className="event-info">
         <span aria-live="polite">
           {sample ? "Sample records" : "Event timeline"} · UTC
-          {search ? " · " + search : ""}
+          {exact ? " · " + exact : source ? " · Source " + source : ""}
         </span>
-        {(search || kind || hours !== 24) && (
+        {!exact && filtered && (
           <button type="button" onClick={clear}>
             Clear filters
           </button>
         )}
       </div>
-      {error ? (
-        <div role="alert">{error}</div>
+      {invalid && !exact ? (
+        <div role="alert">Use up to 48 printable ASCII characters.</div>
+      ) : error ? (
+        <div role="alert">
+          {error}
+          {!sample && (
+            <button
+              type="button"
+              onClick={exact ? () => refresh((n) => n + 1) : reset}
+            >
+              Refresh
+            </button>
+          )}
+        </div>
       ) : !entries ? (
-        <div role="status">Loading events…</div>
-      ) : entries.length === 0 ? (
-        <div role="status">No events match these filters.</div>
+        <div
+          className="event-loading"
+          role="status"
+          aria-label="Loading events"
+        >
+          <span />
+          <span />
+          <span />
+        </div>
+      ) : !entries.length ? (
+        <div className="event-empty" role="status">
+          {exact
+            ? "This event is unavailable."
+            : filtered
+              ? "No events match these filters."
+              : "No events in this time range."}
+        </div>
       ) : (
         entries.map((e) => (
           <Entry
-            key={e.id}
+            key={(exact ? "exact-" : "") + e.id}
             event={e}
             expired={expired}
-            links={sample?.links[e.id]}
+            exact={!!exact}
+            links={sample?.links[e.id] ?? (exact ? page?.related : undefined)}
           />
         ))
       )}
-      {!sample && (pages.length > 0 || page?.next) && (
+      {!sample && !exact && !paused && (pages.length > 0 || page?.next) && (
         <div className="event-pages">
           <button
             type="button"

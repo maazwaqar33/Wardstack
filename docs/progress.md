@@ -1,10 +1,10 @@
 # Wardstack development checklist
 
-Last reviewed 30 December 2026. **Phases 1 and 2 are in development.** Module testing is deferred by owner request. Release decisions remain in phase order.
+Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module testing is deferred by owner request. Release decisions remain in phase order.
 
 ## Contributor handoff
 
-**Current module · Incident management.** The latest implementation is 1.33a. **Module acceptance remains deferred.** Structured event search is next. The table tracks implementation separately from release checks. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Event search.** The latest implementation is 1.33b. **Module acceptance remains deferred.** Per-signal retention policies are next. The table tracks implementation separately from release checks. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -16,20 +16,22 @@ Last reviewed 30 December 2026. **Phases 1 and 2 are in development.** Module te
 | 1.32c · [Bulk decisions](incidents.md#bulk-decisions) | Implemented, acceptance pending | Preview up to ten owner decisions, confirm eligible cases and review individual outcomes. Deploy matching web and access builds with the current schema. |
 | 1.32d · Acceptance | Deferred | Verify scope and permissions, concurrent edits, blocked delivery retries, escalation, history, keyboard and mobile access, retention and restore. |
 | 1.33a · [Duplicate incidents](incidents.md#duplicate-incidents) | Implemented, rollout pending | Compare evidence and link or unlink cases. Apply 041–042 and update the access and archive grants. |
-| 1.33b · Event search | Next | Add outcome, risk and bounded summary filters to the owner event timeline. |
+| 1.33b · [Event search](integrations.md#event-timeline) | Implemented, acceptance pending | Filter by outcome, review risk and approved summaries before pagination. Deploy matching access and web builds on schema 042. |
+| 1.34a · Retention policy | Next | Configure retention by signal, preview effective periods and preserve location holds across recovery. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-For 1.33b, extend the [event timeline](integrations.md#event-timeline) beyond type, time, source and exact lookup. Define how to display unknown risk, restrict text search to approved summaries and bind the new filters to pagination. Preserve the existing owner scope and evidence references.
+For 1.34a, start with [retention preview](recovery.md#preview-retention). Make effective retention periods explicit for each signal and preserve existing defaults when unconfigured. Keep preview, expiry and restore consistent with location holds, deduplication and stored decision expiries. Do not apply deletion to live data.
 
 | Area | Entry point |
 | --- | --- |
 | Storage and owner decisions | [Schema migrations](../db/migrations), [incident handlers](../internal/access/incidents.go) and [audit operations](../internal/events/audit.go) |
 | Owner list and decisions | [Owner console](../apps/web/src/OwnerResponses.tsx) and [shared decision menu](../apps/web/src/CaseActions.tsx) |
 | Duplicate groups | [Link transactions](../internal/access/duplicates.go) and [comparison panel](../apps/web/src/DuplicateIncidents.tsx) |
-| Event search | [Event feed](../internal/events/feed.go) and [timeline](../apps/web/src/EventTimeline.tsx) |
+| Event search | [Filter rules](../internal/events/search.go), [feed](../internal/events/feed.go) and [timeline](../apps/web/src/EventTimeline.tsx) |
+| Retention | [Expiry rules](../cmd/archive/retention.go) and [restore reconciliation](../cmd/archive/snapshot.go) |
 | Delivery and recovery | [Worker](../cmd/notify/queue.go), [delivery report](../internal/access/notifications.go) and [archive tables](../cmd/archive/snapshot.go) |
 
 With each milestone push, update this handoff and the relevant module guide in the same commit. Record the next task, migration and permission changes, remaining checks and any rollout limits. Add verification evidence to the phase checklist only after the checks run. Keep local working notes and private fixtures out of Git.
@@ -52,7 +54,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [structured event search](#where-to-continue) in the owner console. Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [per-signal retention policies](#where-to-continue). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -69,7 +71,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | --- | --- | --- | --- |
 | 1 | 1A · Owner and operator access | Guided setup, source permissions, operator invitations, device registration, inventory roles and scheduled account review | Verify scope and role limits, recovery, expiry, source permissions, revocation, account export approvals, evidence gaps and re-enrollment after restore |
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
-| 3 | 1C · Incidents | Normalized event timeline, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, blocking, resuming review, scoped assignments, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
+| 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, blocking, resuming review, scoped assignments, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
 | 4 | 1D · Delivery and response | Recipient history, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation and private webhooks | Use isolated receivers. Verify scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Existing archive, package and Compose paths | Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
@@ -139,7 +141,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 - [x] Verify priority, evidence, case history, ownership, dismissal, resolution and automatic reopening.
 - [x] Exercise concurrent detection and stale decisions against MySQL.
 - [ ] Verify normalized activity, evidence lookups and related events against labeled cases. Measure missed and incorrect links at each confidence level.
-- [ ] Add structured filters for event kind, risk, outcome and bounded text summaries where authorized. Case filters and event type, time and source selection are implemented. Outcome, risk, summary search and acceptance remain open.
+- [ ] Verify [structured event filters](integrations.md#normalized-event-api) for type, time, source, risk, outcome and bounded summaries, including pagination, unknown values, authorization and search limits. Implementation is in 1.33b.
 - [ ] Measure incident and inventory query plans under skew, deep pagination and concurrent updates.
 - [x] Record per-rule precision, recall, unknown rate and alert latency with labeled synthetic fixtures.
 - [ ] Support cross-operator assignment, escalation, duplicate grouping and audited false-positive review. Verify blocked reviews, resume transitions, bulk decision permissions and [duplicate links](incidents.md#duplicate-incidents) across retention and restore.
@@ -335,6 +337,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Event search · 31 December 2026
+
+Milestone 1.33b adds [review risk](integrations.md#review-risk), outcome filters and literal search of approved type and action labels. Filtering precedes pagination. The console preserves filters and the current page during exact lookup. The [sample explorer](preview.md) uses local examples. Deploy matching access and web builds and restart searches from page one. No additional database migration or grant is required beyond 1.33a.
+
+Acceptance is deferred. Check consistency across list, exact and related views, unknown operations, partial snapshots, stale queue readings, boundaries at 60 and 8,064, and equal timestamps on adjacent pages. Include combined and conflicting filters, literal punctuation, cursor isolation, revoked sessions, keyboard focus, narrow layouts and delayed replies. Measure query plans and latency for rare matches over the full seven-day window. Verified totals are unchanged.
 
 ## Duplicate incidents · 30 December 2026
 

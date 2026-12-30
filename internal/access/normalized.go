@@ -32,7 +32,7 @@ func (s *Server) normalizedQuery(raw string, binding []byte, high uint64) (event
 			return q, badCase
 		}
 		plain, err := s.vault.Open(nil, nil, token, binding)
-		if err != nil || json.Unmarshal(plain, &q) != nil || q.High > high || q.Key != 0 || q.Limit < 1 || q.Limit > 100 || !events.Known(q.TieType) {
+		if err != nil || json.Unmarshal(plain, &q) != nil || q.High > high || q.Key != 0 || q.Limit < 1 || q.Limit > 100 || !events.Known(q.TieType) || !q.ValidFilters() {
 			return q, badCase
 		}
 		return q, nil
@@ -53,6 +53,13 @@ func (s *Server) normalizedQuery(raw string, binding []byte, high uint64) (event
 		return q, badCase
 	}
 	params.Del("type")
+	q.Risk, q.Outcome, q.Summary = params.Get("risk"), params.Get("outcome"), params.Get("q")
+	if !q.ValidFilters() {
+		return q, badCase
+	}
+	params.Del("risk")
+	params.Del("outcome")
+	params.Del("q")
 	// Reuse the heartbeat API's source, window and page bounds. Its cursor
 	// has a distinct binding and is never parsed as a normalized cursor.
 	window, err := s.pageParams(params.Encode(), binding, high)
@@ -81,7 +88,7 @@ func (s *Server) normalizedEvents(w http.ResponseWriter, r *http.Request) {
 		reply(w, nil, err)
 		return
 	}
-	binding := append(append(s.binding(), "/normalized-events/v1/"...), session...)
+	binding := append(append(s.binding(), "/normalized-events/v2/"...), session...)
 	q, err := s.normalizedQuery(r.URL.RawQuery, binding, high)
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)

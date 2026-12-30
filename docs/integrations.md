@@ -203,9 +203,24 @@ The following read endpoints use the configured workspace and location. Each req
 
 ### Event timeline
 
-Open **Event timeline** in the owner console to browse retained activity across the configured workspace and location. Choose an event type and a period, then enter an optional numeric source. Expand a row for its UTC timestamps and evidence. **Copy event ID** gives you a reference to paste into the search field. An exact ID overrides type and time filters. **Clear filters** returns to the last day.
+Open **Event timeline** in the owner console to browse retained activity across the configured workspace and location. Choose a period and combine event type, outcome and review risk. Enter a numeric source and press Enter to narrow the scope. In **Search event summaries**, type a label such as `access denied`. Results refresh after a short pause. Expand a row for the risk explanation, UTC timestamps and evidence. **Clear filters** returns to the last day.
+
+Use **Copy event ID** and paste the reference into **Source or event ID**. Press Enter to open that record and its related evidence directly. **Back to results** restores the previous filters and page. The same records may have expired in the meantime.
 
 Before deployment, [back up](recovery.md) with the installed build and grant migration permissions on `account_snapshots` and `incident_steps` as well as the other tables above. Apply migrations through 042. Migrations 032–035 add indexes for time and source lookups. Allow time and disk space for index creation. Deploy the matching console, access service and archive tool. The timeline uses existing owner-service read grants. Inventory operators have no access.
+
+#### Review risk
+
+Risk describes the urgency of reviewing one observation. Incident priority, acknowledgement, notification routing and relationship confidence remain independent. A successful receipt can still show a high backlog. An individual denial can warrant review before a group reaches the detection threshold.
+
+| Risk | Activity |
+| --- | --- |
+| High | Reporting gap opening, failed delivery or a fresh queue of at least 8,064 items |
+| Medium | Fresh queue of 60–8,063 items, denied access or enrollment, flagged review, follow-up, partial or unsuccessful account snapshot, or delivery scheduled for retry |
+| Low | Fresh queue below 60, reporting resumed, successful login or enrollment, complete baseline or comparison, or accepted delivery |
+| Unknown | Missing or stale queue reading, future observation, administrative record without a rating, pending authentication, rotation or revocation closing a gap, interrupted delivery or an unknown code |
+
+A fresh queue reading has an observation time at or before receipt and less than 120 seconds old. Low risk only describes this event. Overall service health requires other evidence.
 
 #### Normalized event API
 
@@ -220,9 +235,12 @@ Before deployment, [back up](recovery.md) with the installed build and grant mig
 | `accounts.snapshot` | Snapshot ID at capture | Shows the capture result and available observation time. Missing, incomplete and invalid inputs are distinct from a successful comparison. |
 | `notification.finished` | Attempt ID at recorded finish | Shows the related incident, route kind and attempt. Acceptance confirms handoff only. In-flight attempts remain in delivery history. |
 
-- All records include `version`, `id`, `workspace`, `location`, `type`, `recorded_at`, `action`, `outcome` and `evidence`. Identifiers are decimal strings except for the compound event ID. `source` is absent for location-wide activity. `observed_at` appears only when the original observation time is known. The outcome vocabulary is `success`, `failure`, `attention`, `pending`, `recorded` and `unknown`.
+- All records include `version`, `id`, `workspace`, `location`, `type`, `recorded_at`, `action`, `outcome`, `risk` and `evidence`. Identifiers are decimal strings except for the compound event ID. `source` is absent for location-wide activity. `observed_at` appears only when the original observation time is known. The outcome vocabulary is `success`, `failure`, `attention`, `pending`, `recorded` and `unknown`.
 - Use `type`, `source`, `from` inclusive, `to` exclusive and `limit` from 1 to 100. Defaults are 24 hours and 50 records. Use RFC 3339 timestamps spanning at most seven days. Time filters use server recording time. Filtering by source excludes events without that source, including delivery attempts.
-- Pass `cursor` alone to continue. The cursor is bound to the owner session and installation. Ordering is newest recording first, then type ascending and numeric evidence key descending. Each page is internally consistent. The window and heartbeat revision ceiling stay fixed between pages. Other records may commit late or expire. Refresh the first page for current results. The heartbeat stream does not cover all timeline changes.
+- Include one optional `outcome` from the vocabulary above and one optional `risk` of `high`, `medium`, `low` or `unknown`. All filters must match. The same [risk rules](#review-risk) apply to lists, exact lookups and related events.
+- Use `q` for 1–48 printable ASCII characters with at least one non-space character. Matching ignores case and surrounding spaces. It checks the fixed type code, action code and displayed type and action text. Punctuation is literal. Unknown audit operations appear only as `other`. Search does not inspect raw journal text, account names, destinations, evidence values or unapproved fields. Use public labels only in request URLs.
+- A request such as `GET /v1/events/normalized?type=access.audit&risk=medium&outcome=failure&q=access%20denied` finds individual access denials. Results are filtered before each source limit. Each parameter can appear once. Exact IDs and cursors reject additional list filters.
+- Pass `cursor` alone to continue. The cursor is bound to the owner session, installation and original filters. Refresh from page one after upgrading to 1.33b because earlier cursors are incompatible. Ordering is newest recording first, then type ascending and numeric evidence key descending. Each page is internally consistent. The window and heartbeat revision ceiling stay fixed between pages. Other records may commit late or expire. Refresh the first page for current results. The heartbeat stream does not cover all timeline changes.
 - Use `GET /v1/events/normalized?id=ws1:1:2:gap.opened:315` for a single retained event in workspace 1 and location 2. IDs combine version, scope, type and evidence key. The server validates the configured scope and owner session for every lookup. Invalid requests return 400 and missing or expired evidence returns 404. An event ID grants no access.
 - `evidence.collection` and `evidence.key` identify the retained row within the scope. The key is the receipt revision for heartbeats and the row ID for the other types. A gap opening and closure have distinct event IDs. An account capture and its audit operation are separate records. Count incidents separately from events. The timeline omits credentials, certificate digests, account aliases, operator names and notification destinations.
 

@@ -13,16 +13,25 @@ import (
 // starts with the scope-local evidence key, server timestamp and source.
 // Notification attempts belong to a service, not to the affected agent.
 type projection struct {
-	kind, table, key, stamp, fields string
+	kind, table, key, stamp, fields, code string
 }
 
+// Compute the same code for reads and predicates. A receipt can succeed
+// even when its queue needs review. Missing or stale readings are unrated.
+const heartbeatCode = `CASE
+ WHEN pending IS NULL OR observed_at IS NULL OR observed_at<=received_at-INTERVAL 120 SECOND OR observed_at>received_at THEN 'unrated'
+ WHEN pending>=8064 THEN 'critical' WHEN pending>=60 THEN 'backlog' ELSE 'normal' END`
+const snapshotCode = `CASE WHEN incomplete AND outcome IN ('baseline','compared')
+ THEN CONCAT(outcome,'.partial') ELSE outcome END`
+
 var projections = [...]projection{
-	{Heartbeat, "heartbeats", "revision", "received_at", "source_id,observed_at,pending"},
-	{GapOpened, "signal_gaps", "id", "opened_at", "source_id,last_seen,rule_version"},
-	{GapClosed, "signal_gaps", "id", "closed_at", "source_id,resolution,rule_version"},
-	{Audit, "access_audit", "id", "occurred_at", "source_id,operation"},
-	{Snapshot, "account_snapshots", "id", "captured_at", "source_id,observed_at,outcome,incomplete"},
-	{Delivery, "notification_attempts", "id", "finished_at", "NULL,outcome,incident_id,route_kind,attempt"},
+	{Heartbeat, "heartbeats", "revision", "received_at", "source_id,observed_at,pending", heartbeatCode},
+	{GapOpened, "signal_gaps", "id", "opened_at", "source_id,last_seen,rule_version", "'missing'"},
+	{GapClosed, "signal_gaps", "id", "closed_at", "source_id,rule_version", "COALESCE(resolution,'')"},
+	// Match the Go allowlist byte for byte even on a case-insensitive database.
+	{Audit, "access_audit", "id", "occurred_at", "source_id", "CAST(operation AS BINARY)"},
+	{Snapshot, "account_snapshots", "id", "captured_at", "source_id,observed_at,incomplete", snapshotCode},
+	{Delivery, "notification_attempts", "id", "finished_at", "NULL,incident_id,route_kind,attempt", "outcome"},
 }
 
 func Known(kind string) bool {
@@ -35,10 +44,11 @@ func Known(kind string) bool {
 }
 
 type Query struct {
-	From, To     time.Time
-	Source, High uint64
-	Type         string
-	Limit        int
+	From, To               time.Time
+	Source, High           uint64
+	Type                   string
+	Risk, Outcome, Summary string
+	Limit                  int
 	// Exact evidence lookup bypasses the listing window.
 	Key     uint64
 	Related bool `json:"-"`
@@ -87,8 +97,12 @@ func (p projection) fetch(ctx context.Context, tx *sql.Tx, workspace, location u
 		sqlText = p.key + "=? AND " + p.stamp + " IS NOT NULL"
 		args = append(args, q.Key)
 	} else {
-		sqlText = p.stamp + ">=? AND " + p.stamp + "<?"
-		args = append(args, q.From, q.To)
+		condition, values, possible := p.filter(q)
+		if !possible {
+			return nil, nil
+		}
+		sqlText = p.stamp + ">=? AND " + p.stamp + "<?" + condition
+		args = append([]any{q.From, q.To}, values...)
 		if q.Source != 0 {
 			sqlText += " AND source_id=?"
 			args = append(args, q.Source)
@@ -113,7 +127,7 @@ func (p projection) fetch(ctx context.Context, tx *sql.Tx, workspace, location u
 // List and relationship reads use the same scope, watermark and field allowlist.
 // The predicate is fixed by the calling rule. Only values are bound at runtime.
 func (p projection) selectRecords(ctx context.Context, tx *sql.Tx, workspace, location, high uint64, limit int, predicate string, values ...any) ([]Record, error) {
-	sqlText := "SELECT " + p.key + "," + p.stamp + "," + p.fields + " FROM " + p.table + " WHERE workspace_id=? AND location_id=? AND (" + predicate + ")"
+	sqlText := "SELECT " + p.key + "," + p.stamp + "," + p.fields + "," + p.code + " FROM " + p.table + " WHERE workspace_id=? AND location_id=? AND (" + predicate + ")"
 	args := append([]any{workspace, location}, values...)
 	if p.kind == Heartbeat {
 		sqlText += " AND revision<=?"

@@ -31,6 +31,7 @@ type Record struct {
 	Recorded  time.Time  `json:"recorded_at"`
 	Observed  *time.Time `json:"observed_at,omitempty"`
 	Outcome   string     `json:"outcome"`
+	Risk      string     `json:"risk"`
 	Action    string     `json:"action"`
 	Evidence  Evidence   `json:"evidence"`
 }
@@ -65,85 +66,30 @@ func ParseReference(id string, workspace, location uint64) (string, uint64, bool
 func (r *Record) read(rows *sql.Rows) error {
 	e := &r.Evidence
 	fields := []any{&e.Key, &r.Recorded, &r.Source}
-	var resolution *string
+	var code string
 	switch r.Type {
 	case Heartbeat:
 		fields = append(fields, &r.Observed, &e.Pending)
 	case GapOpened:
 		fields = append(fields, &e.LastSeen, &e.RuleVersion)
 	case GapClosed:
-		fields = append(fields, &resolution, &e.RuleVersion)
-	case Audit:
-		fields = append(fields, &r.Action)
+		fields = append(fields, &e.RuleVersion)
 	case Snapshot:
-		fields = append(fields, &r.Observed, &r.Action, &e.Incomplete)
+		fields = append(fields, &r.Observed, &e.Incomplete)
 	case Delivery:
-		fields = append(fields, &r.Action, &e.Incident, &e.Route, &e.Attempt)
+		fields = append(fields, &e.Incident, &e.Route, &e.Attempt)
 	}
-	if err := rows.Scan(fields...); err != nil {
+	if err := rows.Scan(append(fields, &code)...); err != nil {
 		return err
 	}
 	r.ID = Reference(r.Workspace, r.Location, r.Type, e.Key)
-	r.Outcome = "recorded"
-	switch r.Type {
-	case Heartbeat:
-		r.Action, r.Outcome = "received", "success"
-	case GapOpened:
-		r.Action, r.Outcome = "missing", "attention"
-	case GapClosed:
-		r.Action, r.Outcome = "unknown", "unknown"
-		if resolution != nil {
-			switch *resolution {
-			case "reporting":
-				r.Action, r.Outcome = "reporting", "success"
-			case "revoked", "rotated":
-				r.Action, r.Outcome = *resolution, "recorded"
-			}
-		}
-	case Audit:
-		r.Action = AuditOperation(r.Action)
-		switch r.Action {
-		case "access.denied", "enrollment.denied":
-			r.Outcome = "failure"
-		case "authentication.started":
-			r.Outcome = "pending"
-		case "login", "operator.login", "enrollment.accepted":
-			r.Outcome = "success"
-		case "review.flag", "inventory.follow_up", "accounts.follow_up":
-			r.Outcome = "attention"
-		case "other":
-			r.Outcome = "unknown"
-		}
-	case Snapshot:
-		if r.Action != "compared" && r.Action != "baseline" {
-			e.Incomplete = nil
-		}
-		switch r.Action {
-		case "baseline", "compared":
-			r.Outcome = "success"
-			if e.Incomplete != nil && *e.Incomplete {
-				r.Outcome = "attention"
-			}
-		case "gap", "missing", "stale":
-			r.Outcome = "attention"
-		case "invalid":
-			r.Outcome = "failure"
-		default:
-			r.Action, r.Outcome = "unknown", "unknown"
-		}
-	case Delivery:
-		switch r.Action {
-		case "accepted":
-			r.Outcome = "success"
-		case "retrying":
-			r.Outcome = "pending"
-		case "failed":
-			r.Outcome = "failure"
-		case "interrupted":
-			r.Outcome = "unknown"
-		default:
-			r.Action, r.Outcome = "unknown", "unknown"
-		}
+	l, ok := labels[r.Type][code]
+	if !ok {
+		l = unknownLabel(r.Type)
+	}
+	r.Action, r.Outcome, r.Risk = l.action, l.outcome, l.risk
+	if r.Type == Snapshot && r.Action != "compared" && r.Action != "baseline" {
+		e.Incomplete = nil
 	}
 	return nil
 }
