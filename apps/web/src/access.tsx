@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowRight,
+  Activity,
   Check,
   ChevronRight,
   Copy,
@@ -32,6 +33,7 @@ import {
 } from "./Onboarding";
 import { approvedReadings } from "./readingPermissions";
 import { DeliveryReport } from "./Delivery";
+import { EventTimeline } from "./EventTimeline";
 import { AccessReviews } from "./AccessReviews";
 import { OwnerResponses } from "./OwnerResponses";
 import { SourceInventory } from "./SourceInventory";
@@ -49,6 +51,7 @@ type Mode =
   | "manage"
   | "inventory"
   | "responses"
+  | "events"
   | "reviews"
   | "delivery"
   | "replace"
@@ -79,6 +82,12 @@ const actions = [
     Eye,
     "Incident review",
     "Inspect evidence, decide cases and preview responses.",
+  ],
+  [
+    "events",
+    Activity,
+    "Event timeline",
+    "Browse recorded activity and trace evidence by ID.",
   ],
   [
     "reviews",
@@ -142,6 +151,7 @@ const titles: Record<Mode, string> = {
   manage: "Manage access",
   inventory: "Inventory history",
   responses: "Incident review",
+  events: "Event timeline",
   reviews: "Access reviews",
   delivery: "Notification delivery",
   replace: "Replace a passkey",
@@ -504,7 +514,7 @@ function App() {
   const creating = step?.kind === "create";
   const review = needsReview && !second ? step?.review : undefined;
   return (
-    <main>
+    <main className={mode === "events" ? "timeline-owner" : undefined}>
       <div className="wordmark">
         <img src="/mark.svg" width={32} alt="" />
         Wardstack
@@ -653,6 +663,7 @@ function App() {
             />
           </>
         ) : mode === "responses" ||
+          mode === "events" ||
           mode === "inventory" ||
           mode === "delivery" ||
           mode === "reviews" ? (
@@ -668,6 +679,10 @@ function App() {
             {mode === "responses" ? (
               <OwnerResponses
                 expired={() => void refresh("Sign in to review incidents.")}
+              />
+            ) : mode === "events" ? (
+              <EventTimeline
+                expired={() => void refresh("Sign in to view events.")}
               />
             ) : mode === "reviews" ? (
               <AccessReviews
@@ -943,6 +958,7 @@ function App() {
                       mode === "enroll" ||
                       mode === "rotate" ||
                       mode === "responses" ||
+                      mode === "events" ||
                       mode === "inventory" ||
                       mode === "delivery" ||
                       mode === "reviews"

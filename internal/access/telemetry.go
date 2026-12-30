@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/maazwaqar33/Wardstack/internal/events"
 	"github.com/maazwaqar33/Wardstack/internal/heartbeat"
 )
 
@@ -36,6 +37,7 @@ type eventPage struct {
 
 type observation struct {
 	heartbeat.Capacity
+	EventID     string    `json:"event_id,omitempty"`
 	Revision    uint64    `json:"revision,string"`
 	Source      uint64    `json:"source,string"`
 	Observed    time.Time `json:"observed_at"`
@@ -149,6 +151,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			reply(w, nil, err)
 			return
 		}
+		e.EventID = events.Reference(s.workspace, s.location, events.Heartbeat, e.Revision)
 		result.Events = append(result.Events, e)
 	}
 	reply(w, result, rows.Err())

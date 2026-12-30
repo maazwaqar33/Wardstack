@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"time"
+
+	"github.com/maazwaqar33/Wardstack/internal/events"
 )
 
 type window struct {
@@ -59,20 +61,7 @@ func exportRows(ctx context.Context, tx *sql.Tx, enc *json.Encoder, w window) (m
 		var row exportRow
 		if w.Kind == "audit" {
 			err = rows.Scan(&row.Source, &row.At, &row.Operation)
-			switch row.Operation {
-			case "authentication.started", "access.denied", "enrollment.accepted", "enrollment.denied",
-				"login", "logout", "recover", "setup", "installation", "replace", "revoke", "rotate", "enroll",
-				"export.audit", "export.events", "retention.hold.on", "retention.hold.off", "retention.delete",
-				"review.schedule", "review.pause", "review.confirm", "review.flag", "review.recheck",
-				"inventory.reviewed", "inventory.follow_up",
-				"accounts.daily", "accounts.weekly", "accounts.monthly30", "accounts.pause",
-				"accounts.capture", "accounts.reviewed", "accounts.follow_up",
-				"operator.invite.viewer", "operator.invite.reviewer", "operator.revoke",
-				"operator.activate", "operator.login", "operator.logout",
-				"incident.investigate", "incident.resolve", "incident.dismiss", "incident.reopen":
-			default:
-				row.Operation = "other"
-			}
+			row.Operation = events.AuditOperation(row.Operation)
 		} else {
 			err = rows.Scan(&row.Source, &row.At, &row.Observed)
 		}

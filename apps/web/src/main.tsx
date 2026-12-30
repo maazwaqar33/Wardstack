@@ -388,8 +388,9 @@ function App() {
         const root = document.getElementById(
           page === "Incidents" ? "cases" : "records",
         );
-        const field =
-          root?.querySelector<HTMLInputElement>(".list-search input");
+        const field = root?.querySelector<HTMLInputElement>(
+          ".list-search input, .event-controls input",
+        );
         field?.focus();
         field?.select();
       }

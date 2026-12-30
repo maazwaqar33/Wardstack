@@ -162,7 +162,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; base-uri 'none'")
 	h.Set("Strict-Transport-Security", "max-age=31536000")
-	queryAllowed := r.Method == "GET" && (r.URL.Path == "/v1/events" || r.URL.Path == "/v1/incidents" || r.URL.Path == "/v1/inventory" || r.URL.Path == "/v1/reviews" || r.URL.Path == "/v1/account-reviews" || r.URL.Path == "/v1/notifications/history")
+	queryAllowed := r.Method == "GET" && (r.URL.Path == "/v1/events" || r.URL.Path == "/v1/events/normalized" || r.URL.Path == "/v1/incidents" || r.URL.Path == "/v1/inventory" || r.URL.Path == "/v1/reviews" || r.URL.Path == "/v1/account-reviews" || r.URL.Path == "/v1/notifications/history")
 	if !allowed(r, s.network) || r.Host != s.host || (r.URL.RawQuery != "" && !queryAllowed) {
 		w.WriteHeader(403)
 		return
@@ -201,6 +201,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				s.inventory(w, r)
 			case "/v1/events":
 				s.events(w, r)
+			case "/v1/events/normalized":
+				s.normalizedEvents(w, r)
 			case "/v1/stream":
 				s.stream(w, r)
 			default:

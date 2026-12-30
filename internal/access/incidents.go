@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/maazwaqar33/Wardstack/internal/events"
 )
 
 var badCase = errors.New("invalid incident request")
@@ -234,6 +236,7 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 }
 
 type evidence struct {
+	EventID    string     `json:"event_id,omitempty"`
 	At         time.Time  `json:"at"`
 	Kind       string     `json:"kind"`
 	Pending    *uint32    `json:"pending,omitempty"`
@@ -279,20 +282,23 @@ func (s *Server) investigation(ctx context.Context, id uint64) (any, error) {
 	if err = rows.Err(); err != nil {
 		return nil, err
 	}
-	var query string
+	var query, eventType string
 	args := []any{s.workspace, s.location}
 	switch c.Rule {
 	case "signal_gap":
-		query = `SELECT opened_at,'signal_gap',NULL,NULL,last_seen,closed_at,resolution FROM signal_gaps
+		eventType = events.GapOpened
+		query = `SELECT id,opened_at,'signal_gap',NULL,NULL,last_seen,closed_at,resolution FROM signal_gaps
  WHERE workspace_id=? AND location_id=? AND source_id=? AND opened_at=? LIMIT 1`
 		args = append(args, c.Source, c.Bucket)
 	case "access_denials":
-		query = `SELECT occurred_at,operation,NULL,NULL,NULL,NULL,NULL FROM access_audit
+		eventType = events.Audit
+		query = `SELECT id,occurred_at,operation,NULL,NULL,NULL,NULL,NULL FROM access_audit
  WHERE workspace_id=? AND location_id=? AND occurred_at>=? AND occurred_at<=?
  AND operation IN ('access.denied','enrollment.denied') ORDER BY occurred_at DESC,id DESC LIMIT 25`
 		args = append(args, c.First, c.Last)
 	case "queue_backlog":
-		query = `SELECT received_at,'queue_backlog',pending,revision,NULL,NULL,NULL FROM heartbeats
+		eventType = events.Heartbeat
+		query = `SELECT revision,received_at,'queue_backlog',pending,revision,NULL,NULL,NULL FROM heartbeats
  WHERE workspace_id=? AND location_id=? AND source_id=? AND received_at>=? AND received_at<=?
  AND pending>=60 AND observed_at>received_at-INTERVAL 120 SECOND ORDER BY received_at DESC,revision DESC LIMIT 25`
 		args = append(args, c.Source, c.First, c.Last)
@@ -307,8 +313,12 @@ func (s *Server) investigation(ctx context.Context, id uint64) (any, error) {
 	items := make([]evidence, 0)
 	for records.Next() {
 		var v evidence
-		if err = records.Scan(&v.At, &v.Kind, &v.Pending, &v.Revision, &v.LastSeen, &v.Closed, &v.Resolution); err != nil {
+		var key *uint64
+		if err = records.Scan(&key, &v.At, &v.Kind, &v.Pending, &v.Revision, &v.LastSeen, &v.Closed, &v.Resolution); err != nil {
 			return nil, err
+		}
+		if key != nil {
+			v.EventID = events.Reference(s.workspace, s.location, eventType, *key)
 		}
 		items = append(items, v)
 	}

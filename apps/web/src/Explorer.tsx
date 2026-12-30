@@ -23,6 +23,8 @@ import { Tip } from "./Primitives";
 import { changeLabel, lowCapacity } from "./Inventory";
 import { Badge, IncidentRows } from "./Rows";
 import { useState } from "react";
+import { EventTimeline } from "./EventTimeline";
+import { timelineExamples } from "./timelineExamples";
 import { activeCase, statusOf, type Update, type CaseLog } from "./CaseActions";
 export type View = { filter: string; status: string; q: string; index: number };
 const primaryViews = ["Active", "In review", "Blocked", "Closed"];
@@ -63,6 +65,7 @@ export default function Explorer({
   const cases = page === "Incidents",
     hosts = page === "Assets";
   const [more, setMore] = useState(false);
+  const [timeline, setTimeline] = useState(false);
   const { filter, status, q, index } = view;
   const specific = cases && !primaryViews.includes(status);
   const query = q.trim().toLowerCase();
@@ -151,6 +154,36 @@ export default function Explorer({
       .join(" · ");
   }
   const currentSaved = saved.some((v) => label(v) === label(view));
+  const viewSwitch = !cases && !hosts && (
+    <div className="event-layout" role="group" aria-label="Event view">
+      <button
+        type="button"
+        aria-pressed={!timeline}
+        onClick={() => setTimeline(false)}
+      >
+        Intervals
+      </button>
+      <button
+        type="button"
+        aria-pressed={timeline}
+        onClick={() => setTimeline(true)}
+      >
+        Event timeline
+      </button>
+    </div>
+  );
+  if (viewSwitch && timeline)
+    return (
+      <section
+        className="panel explorer"
+        id="records"
+        aria-label="Event explorer results"
+        tabIndex={-1}
+      >
+        {viewSwitch}
+        <EventTimeline sample={timelineExamples} />
+      </section>
+    );
   return (
     <section
       className={"panel explorer" + (cases ? " queue" : hosts ? " assets" : "")}
@@ -158,6 +191,7 @@ export default function Explorer({
       id={cases ? "cases" : "records"}
       tabIndex={-1}
     >
+      {viewSwitch}
       <div className="queue-head">
         <h2>{cases ? page : hosts ? "Inventory" : "Intervals"}</h2>
         <div className="case-filters" role="group" aria-label={tabLabel}>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronRight, RefreshCw, ArrowLeft } from "lucide-react";
 import { PreviewCard, type OwnerPlan } from "./ResponsePreview";
 import { DeliveryHistory } from "./DeliveryHistory";
+import { EventReference } from "./EventTimeline";
 
 const states = {
   open: "Open",
@@ -33,6 +34,7 @@ type Detail = {
   evidence_partial: boolean;
   history_partial: boolean;
   evidence: {
+    event_id?: string;
     at: string;
     kind: string;
     pending?: number;
@@ -208,7 +210,13 @@ function CaseDecision({
   );
 }
 
-function CaseEvidence({ detail }: { detail: Detail }) {
+function CaseEvidence({
+  detail,
+  expired,
+}: {
+  detail: Detail;
+  expired: () => void;
+}) {
   return (
     <>
       <details className="owner-case-evidence">
@@ -238,6 +246,13 @@ function CaseEvidence({ detail }: { detail: Detail }) {
               {v.last_seen ? " · Last seen " + stamp(v.last_seen) : ""}
               {v.closed_at ? " · Closed " + stamp(v.closed_at) : ""}
             </small>
+            {v.event_id && (
+              <EventReference
+                key={v.event_id}
+                id={v.event_id}
+                expired={expired}
+              />
+            )}
           </div>
         ))}
       </details>
@@ -626,7 +641,7 @@ export function OwnerResponses({
             {scope(c)} · {c.priority === 1 ? "High" : "Medium"} priority ·{" "}
             {stamp(c.last_at)}
           </div>
-          <CaseEvidence detail={detail} />
+          <CaseEvidence detail={detail} expired={expired} />
           {!error && (
             <CaseDecision key={c.version} c={c} busy={saving} save={save} />
           )}

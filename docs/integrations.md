@@ -24,7 +24,7 @@ Each command that uses MySQL takes `WARDSTACK_DB_ADDR` (private IP and port), `W
 
 | Command and database account | Required access |
 | --- | --- |
-| migrate · wardstack_migrate | CREATE and REFERENCES on the schema. Grant CREATE, ALTER and INSERT together on sources, heartbeats, signal_gaps, incidents, access_audit, inventory_decisions, enrollment_grants and notification_attempts, including when pre-granting before table creation. SELECT, INSERT and UPDATE on wardstack_schema. |
+| migrate · wardstack_migrate | CREATE and REFERENCES on the schema. Grant CREATE, ALTER and INSERT together on sources, heartbeats, signal_gaps, incidents, access_audit, inventory_decisions, enrollment_grants, account_snapshots and notification_attempts, including when pre-granting before table creation. SELECT, INSERT and UPDATE on wardstack_schema. |
 | access · wardstack_access | SELECT, INSERT, UPDATE on installation_owner and management_operators. SELECT, INSERT, DELETE on enrollment_grants. SELECT and INSERT on access_audit. SELECT and INSERT on sources with UPDATE limited to cert_sha256, revoked_at, last_seen, review_days, review_version, review_due_at, review_captured_at, review_signal_at, review_outcome, account_version, account_days, account_due_at, account_feed and collection_mask. SELECT and INSERT on account_snapshots with UPDATE limited to decision and decided_at. SELECT and INSERT on review_history and inventory_decisions. SELECT on signal_clock and heartbeats. Apply [delivery and acknowledgement grants](notifications.md#database-grants) even with notification delivery disabled. |
 | control-plane · wardstack_ingest | SELECT on sources and UPDATE on last_seen. SELECT and INSERT on heartbeats, signal_clock and signal_gaps. UPDATE on signal_clock.revision and the id, closed_at and resolution columns of signal_gaps. |
 | coverage · wardstack_reader | SELECT on workspace_id, location_id, source_id, last_seen and revoked_at in sources. SELECT on id, workspace_id, location_id, source_id, last_seen, opened_at, closed_at, resolution and rule_version in signal_gaps. This account can read all lab locations. |
@@ -59,7 +59,7 @@ The owner record stores the names and profile encrypted with the installation va
 
 #### Upgrade to scoped readings
 
-Drain agent queues where possible, stop affected services and [back up](recovery.md) with the installed build. Update the migration grants and run `bin/migrate` through 031. Update the access grants above and the [notification grants](notifications.md#database-grants). Deploy matching controller, access service, web, notification and archive builds together before restarting agents. Keep older controllers offline. They cannot enforce per-source approvals.
+Drain agent queues where possible, stop affected services and [back up](recovery.md) with the installed build. Update the migration grants and run `bin/migrate` through 035. Update the access grants above and the [notification grants](notifications.md#database-grants). Deploy matching controller, access service, web, notification and archive builds together before restarting agents. Keep older controllers offline. They cannot enforce per-source approvals.
 
 Migrations 024–025 preserve the previous three optional permissions for existing sources and default new sources to heartbeat and delivery counters only. Migration 026 invalidates unused enrollment and rotation codes from older builds. Issue new codes as needed. Review active permissions in Inventory history. Rotate a source certificate to change permissions.
 
@@ -69,7 +69,7 @@ If one key is lost, sign in with the other and use **Replace a passkey**. A forg
 
 ### Operators and devices
 
-Before upgrading, back up with the installed build. Apply migrations through 031. Migration 019 adds the operator directory, 020 records the operator name on audit events and 021 attributes inventory decisions. Update the access and [archive grants](recovery.md#database-access) before deploying the matching access service, console and archive command.
+Before upgrading, back up with the installed build. Apply migrations through 035. Migration 019 adds the operator directory, 020 records the operator name on audit events and 021 attributes inventory decisions. Update the access and [archive grants](recovery.md#database-access) before deploying the matching access service, console and archive command.
 
 An installation owner can delegate inventory work within the configured workspace and location. The directory accepts up to 100 active accounts and pending invitations combined. Operators can read every source in that location. There is no per-source assignment.
 
@@ -198,8 +198,33 @@ The controller checks for missing signals every ten seconds in batches of up to 
 
 The following read endpoints use the configured workspace and location. Each requires an active owner session. The preview dashboard does not call them.
 
-- `GET /v1/events` returns events received in the past day, newest first. Optional parameters are `source`, `limit` (1–100, default 50), `from` inclusive and `to` exclusive (RFC 3339, up to seven days). Use `?cursor=` with the returned `next` value alone to continue the same snapshot. Only events committed by the upgraded controller have a revision and appear here. Earlier rows remain in MySQL.
+- `GET /v1/events` returns events received in the past day, newest first. Optional parameters are `source`, `limit` (1–100, default 50), `from` inclusive and `to` exclusive (RFC 3339, up to seven days). Use `?cursor=` with the returned `next` value alone to continue the same snapshot. Only events committed by the upgraded controller have a revision and appear here. Earlier rows remain in MySQL. Each result includes an `event_id` for lookup in the [normalized timeline](#event-timeline).
 - `GET /v1/stream` sends a server-sent `refresh` event with the latest revision as its ID. Fetch a new first page on refresh. Reconnect with `Last-Event-ID` after disconnect. Streams recheck the session every three seconds, close after one minute and share eight slots.
+
+### Event timeline
+
+Open **Event timeline** in the owner console to browse retained activity across the configured workspace and location. Choose an event type and a period, then enter an optional numeric source. Expand a row for its UTC timestamps and evidence. **Copy event ID** gives you a reference to paste into the search field. An exact ID overrides type and time filters. **Clear filters** returns to the last day.
+
+Before deployment, [back up](recovery.md) with the installed build and grant migration permissions on `account_snapshots` as well as the other tables above. Apply migrations through 035. Migrations 032–035 add indexes for time and source lookups. Allow time and disk space for index creation. Deploy the matching console, access service and archive tool. The timeline uses existing owner-service read grants. Inventory operators have no access.
+
+#### Normalized event API
+
+`GET /v1/events/normalized` returns an `events` array and an optional `next` cursor. The endpoint reads existing records in a read-only transaction. It adds no collectors, duplicate event store or separate retention schedule. Each record uses Wardstack schema version 1. The schema is local to Wardstack.
+
+| Type | Evidence and recording time | Interpretation |
+| --- | --- | --- |
+| `heartbeat` | Heartbeat revision at receipt | Includes the observation time and any pending queue count. Only revisioned heartbeats are included. Receipt does not establish host health. |
+| `gap.opened` | Gap ID at detection | Reporting stopped. Check the last signal and rule version. |
+| `gap.closed` | Same gap ID at closure | Reporting resumed, the certificate rotated or the source was revoked. Only renewed reporting counts as recovery. |
+| `access.audit` | Audit ID at operation time | Includes owner and operator activity, enrollment, access decisions and review actions. Unrecognized operations become `other`. A started authentication is pending. |
+| `accounts.snapshot` | Snapshot ID at capture | Shows the capture result and available observation time. Missing, incomplete and invalid inputs are distinct from a successful comparison. |
+| `notification.finished` | Attempt ID at recorded finish | Shows the related incident, route kind and attempt. Acceptance confirms handoff only. In-flight attempts remain in delivery history. |
+
+- All records include `version`, `id`, `workspace`, `location`, `type`, `recorded_at`, `action`, `outcome` and `evidence`. Identifiers are decimal strings except for the compound event ID. `source` is absent for location-wide activity. `observed_at` appears only when the original observation time is known. The outcome vocabulary is `success`, `failure`, `attention`, `pending`, `recorded` and `unknown`.
+- Use `type`, `source`, `from` inclusive, `to` exclusive and `limit` from 1 to 100. Defaults are 24 hours and 50 records. Use RFC 3339 timestamps spanning at most seven days. Time filters use server recording time. Filtering by source excludes events without that source, including delivery attempts.
+- Pass `cursor` alone to continue. The cursor is bound to the owner session and installation. Ordering is newest recording first, then type ascending and numeric evidence key descending. Each page is internally consistent. The window and heartbeat revision ceiling stay fixed between pages. Other records may commit late or expire. Refresh the first page for current results. The heartbeat stream does not cover all timeline changes.
+- Use `GET /v1/events/normalized?id=ws1:1:2:gap.opened:315` for a single retained event in workspace 1 and location 2. IDs combine version, scope, type and evidence key. The server validates the configured scope and owner session for every lookup. Invalid requests return 400 and missing or expired evidence returns 404. An event ID grants no access.
+- `evidence.collection` and `evidence.key` identify the retained row within the scope. The key is the receipt revision for heartbeats and the row ID for the other types. A gap opening and closure have distinct event IDs. An account capture and its audit operation are separate records. Count incidents separately from events. The timeline omits credentials, certificate digests, account aliases, operator names and notification destinations.
 
 ### Compare Linux inventory
 
@@ -209,7 +234,7 @@ Under **Inventory history**, enter the source ID and open **Assessment**. CPU-01
 
 Open **Inventory history** in the owner console, enter a source ID and select **View inventory**. The result shows the latest observation, capacity readings and any CPU change. Expand **Snapshot history** for supporting revisions and timestamps. Use **Refresh inventory** for a new assessment. Results describe the time of lookup.
 
-Before upgrading, [back up](recovery.md) with the installed build. Apply migrations through 031, update the source grants and grant access to `account_snapshots`, `management_operators` and `inventory_decisions` as listed above and in the [recovery guide](recovery.md#database-access), then deploy the matching controller, access service, web bundle and archive tool. Update agents last. Older controllers reject the new fields and can cause samples to enter quarantine. Existing agents can continue sending their original payloads. Existing heartbeat grants and retention cover the new fields.
+Before upgrading, [back up](recovery.md) with the installed build. Apply migrations through 035, update the source grants and grant access to `account_snapshots`, `management_operators` and `inventory_decisions` as listed above and in the [recovery guide](recovery.md#database-access), then deploy the matching controller, access service, web bundle and archive tool. Update agents last. Older controllers reject the new fields and can cause samples to enter quarantine. Existing agents can continue sending their original payloads. Existing heartbeat grants and retention cover the new fields.
 
 With the [encrypted queue configured](#buffer-samples-on-linux), each reading is independently optional. For example, `bin/agent -watch -memory -spool-space` reports capacity once per minute with CPU inventory disabled.
 
