@@ -65,6 +65,43 @@
 .delivery-report small {
   font-size: 12px;
 }
+.delivery-history {
+  font-size: 13px;
+  line-height: 1.5;
+  --delivery-accent: var(--link, var(--accent));
+  --delivery-rule: var(--border, var(--line));
+}
+.delivery-ack {
+  background: var(--soft);
+  padding: 6px 12px;
+  margin-top: 6px;
+  border-radius: 9px;
+}
+.sample-delivery .delivery-ack {
+  background: var(--surface);
+}
+.delivery-ack small,
+.attempt-row small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.delivery-report .delivery-ack .delivery-title button,
+.sample-delivery .delivery-ack button,
+.delivery-history [role="alert"] button {
+  cursor: pointer;
+  color: var(--delivery-accent);
+  font-weight: 640;
+  min-height: 44px;
+}
+.attempt-row {
+  padding: 9px 0;
+  border-top: 1px solid var(--delivery-rule);
+}
+.delivery-status[data-state="interrupted"] {
+  color: var(--error, #a62643);
+}
+.delivery-history summary,
 .delivery-recipients summary {
   cursor: pointer;
   padding: 12px 0;
@@ -72,6 +109,7 @@
   font-weight: 600;
   min-height: 44px;
 }
+.delivery-history summary:focus-visible,
 .delivery-recipients summary:focus-visible {
   outline: 3px solid var(--delivery-accent);
   outline-offset: 2px;

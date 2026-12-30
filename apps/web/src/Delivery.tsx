@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Clock3, RefreshCw } from "lucide-react";
 import type { CaseLink, OwnerResponses } from "./OwnerResponses";
+import { DeliveryHistory } from "./DeliveryHistory";
 import "./delivery.css";
 
 const labels = {
@@ -19,11 +20,13 @@ type Outcome = {
   updated_at?: string;
 };
 type Recipient = Outcome & { number: number };
+type Escalation = Outcome & { due_at: string; stopped_at?: string };
 type Delivery = Outcome & {
   incident: string;
   version?: string;
   state?: "open" | "investigating";
   recipients?: Recipient[];
+  escalation?: Escalation;
 };
 type Report = { items: Delivery[]; more: boolean };
 const reasons = {
@@ -97,6 +100,59 @@ function Recipients({ rows }: { rows: Recipient[] }) {
   );
 }
 
+function Acknowledgement({
+  item,
+  start,
+  busy,
+}: {
+  item: Delivery;
+  start: () => void;
+  busy: boolean;
+}) {
+  const e = item.escalation;
+  const open = item.state === "open";
+  return (
+    <div className="delivery-ack">
+      <div className="delivery-title">
+        <strong>{open ? "Awaiting review" : "Acknowledged · In review"}</strong>
+        {open && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={start}
+            aria-label={"Start review of incident " + item.incident}
+          >
+            Start review
+          </button>
+        )}
+      </div>
+      {e &&
+        (e.status === "accepted" ? (
+          <small>
+            Escalation accepted by relay
+            {e.updated_at && " · " + when(e.updated_at)}
+          </small>
+        ) : e.stopped_at ? (
+          <small>
+            Escalation stopped
+            {e.status === "sending"
+              ? ". An in-flight message may finish."
+              : " · " + when(e.stopped_at)}
+          </small>
+        ) : e.status === "pending" ? (
+          <small>Escalation due {when(e.next_at ?? e.due_at)}</small>
+        ) : (
+          <>
+            <div className="delivery-title">
+              Escalation <StatusLabel status={e.status} />
+            </div>
+            <OutcomeDetails item={e} />
+          </>
+        ))}
+    </div>
+  );
+}
+
 export function DeliveryReport({
   expired,
   Review,
@@ -109,6 +165,57 @@ export function DeliveryReport({
   const [report, setReport] = useState<Report | null>(null);
   const [refresh, reload] = useState(0);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, announce] = useState("");
+  const saving = useRef<AbortController | null>(null);
+  useEffect(() => () => saving.current?.abort(), []);
+  async function acknowledge(item: Delivery) {
+    if (saving.current || !item.version || item.state !== "open") return;
+    const controller = new AbortController();
+    saving.current = controller;
+    setBusy(true);
+    setError("");
+    announce("");
+    try {
+      const res = await fetch("/v1/incidents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Wardstack": "1" },
+        body: JSON.stringify({
+          id: item.incident,
+          version: item.version,
+          action: "investigate",
+          reason: "claimed",
+        }),
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (res.status === 403) {
+        expired();
+        return;
+      }
+      if (!res.ok) throw Error();
+      const saved = await res.json();
+      if (controller.signal.aborted) return;
+      if (
+        saved.id !== item.incident ||
+        saved.state !== "investigating" ||
+        !/^\d+$/.test(saved.version)
+      )
+        throw Error();
+      restore.current = item.incident;
+      announce("Incident " + item.incident + " acknowledged. Review started.");
+      setReport(null);
+      reload((n) => n + 1);
+    } catch {
+      if (!controller.signal.aborted)
+        setError(
+          "Couldn’t confirm the review. Refresh to check the incident before trying again.",
+        );
+    } finally {
+      saving.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
   useEffect(() => {
     if (!report || linked || !restore.current) return;
     const row = document.getElementById("delivery-" + restore.current);
@@ -162,8 +269,9 @@ export function DeliveryReport({
         Active incidents
         <button
           id="delivery-refresh"
-          disabled={loading}
+          disabled={loading || busy}
           onClick={() => {
+            announce("");
             setError("");
             setReport(null);
             reload(refresh + 1);
@@ -174,11 +282,21 @@ export function DeliveryReport({
         </button>
       </div>
       {loading && <p role="status">Loading delivery status…</p>}
+      {notice && (
+        <p role="status" className="success">
+          {notice}
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {report && (
         <>
           {!report.items.length && <p role="status">No active incidents.</p>}
-          {report.items.some((item) => item.status === "failed") && (
+          {report.items.some(
+            (item) =>
+              item.status === "failed" ||
+              (item.escalation?.status === "failed" &&
+                !item.escalation.stopped_at),
+          ) && (
             <p>
               Check the worker settings and relay logs before retrying failed
               recipients.
@@ -192,6 +310,7 @@ export function DeliveryReport({
                     <button
                       type="button"
                       id={"delivery-" + item.incident}
+                      disabled={busy}
                       title="Review evidence and decisions"
                       onClick={() => {
                         openCase({
@@ -218,6 +337,14 @@ export function DeliveryReport({
                 ) : (
                   <OutcomeDetails item={item} />
                 )}
+                {item.state && item.version && (
+                  <Acknowledgement
+                    item={item}
+                    start={() => void acknowledge(item)}
+                    busy={busy || Boolean(error)}
+                  />
+                )}
+                <DeliveryHistory id={item.incident} expired={expired} />
               </li>
             ))}
           </ul>
@@ -237,12 +364,31 @@ export function DeliveryReport({
 }
 
 // The preview has no relay connection. Start the example when first viewed.
-export function useSampleDelivery(visible: boolean, active: boolean) {
+export function useSampleDelivery(
+  visible: boolean,
+  active: boolean,
+  reviewed: boolean,
+  stopped: boolean,
+  startReview: () => void,
+) {
   const [status, setStatus] = useState<Status>("retrying");
   const [started, start] = useState(false);
+  const [deadline, setDeadline] = useState(0);
+  const [escalated, setEscalated] = useState(false);
   useEffect(() => {
-    if (visible) start(true);
-  }, [visible]);
+    if (visible && !started) {
+      start(true);
+      if (active && !stopped) setDeadline(Date.now() + 5 * 60_000);
+    }
+  }, [visible, started, active, stopped]);
+  useEffect(() => {
+    if (!active || stopped || !deadline || escalated) return;
+    const timer = window.setTimeout(
+      () => setEscalated(true),
+      Math.max(0, deadline - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [active, stopped, deadline, escalated]);
   useEffect(() => {
     if (!started || !active || status === "accepted") return;
     const timer = window.setTimeout(
@@ -278,6 +424,48 @@ export function useSampleDelivery(visible: boolean, active: boolean) {
             ]}
           />
         )}
+        {active && (
+          <div className="delivery-ack">
+            <div className="delivery-title">
+              <strong>{reviewed ? "Acknowledged" : "Awaiting review"}</strong>
+              {!reviewed && (
+                <button type="button" onClick={startReview}>
+                  Start review
+                </button>
+              )}
+            </div>
+            {escalated ? (
+              <small>Sample escalation accepted by relay</small>
+            ) : stopped ? (
+              <small>No escalation pending</small>
+            ) : (
+              deadline > 0 && (
+                <small>
+                  Sample escalation due {when(new Date(deadline).toISOString())}
+                </small>
+              )
+            )}
+          </div>
+        )}
+        <details className="delivery-history">
+          <summary>Delivery history</summary>
+          {escalated && (
+            <div className="attempt-row">
+              Escalation · Attempt 1 · Relay accepted
+            </div>
+          )}
+          {status !== "retrying" && (
+            <div className="attempt-row">
+              Recipient 2 · Attempt 2 · {labels[status]}
+            </div>
+          )}
+          <div className="attempt-row">
+            Recipient 2 · Attempt 1 · Relay unavailable
+          </div>
+          <div className="attempt-row">
+            Primary · Attempt 1 · Relay accepted
+          </div>
+        </details>
         <div className="delivery-tools">
           {paused
             ? "Incident closed. No further attempts."

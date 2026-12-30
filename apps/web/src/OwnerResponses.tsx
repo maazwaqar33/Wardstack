@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, RefreshCw, ArrowLeft } from "lucide-react";
 import { PreviewCard, type OwnerPlan } from "./ResponsePreview";
+import { DeliveryHistory } from "./DeliveryHistory";
 
 const states = {
   open: "Open",
@@ -629,6 +630,7 @@ export function OwnerResponses({
           {!error && (
             <CaseDecision key={c.version} c={c} busy={saving} save={save} />
           )}
+          <DeliveryHistory key={c.id} id={c.id} expired={expired} />
           <details className="owner-case-preview">
             <summary>Response preview · No execution</summary>
             <PreviewCard

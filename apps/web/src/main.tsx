@@ -47,6 +47,7 @@ import { Badge } from "./Rows";
 import {
   CaseActions,
   activeCase,
+  statusOf,
   type CaseLog,
   type Decision,
 } from "./CaseActions";
@@ -223,6 +224,10 @@ function App() {
   const delivery = useSampleDelivery(
     panel === "alerts" || panel === "health",
     activeCase(log, incidents[0].id),
+    statusOf(log, incidents[0].id) !== "Open",
+    Boolean(log[incidents[0].id]?.length),
+    () =>
+      decide(incidents[0].id, { state: "In review", reason: "Review started" }),
   );
   const active = incidents.filter((i) => activeCase(log, i.id));
   const [empty, setEmpty] = useState(false);

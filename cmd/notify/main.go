@@ -19,7 +19,7 @@ import (
 func (q queue) batch(ctx context.Context, send func(context.Context, job) error, routing policy) error {
 	var incomplete bool
 	for i := 0; i < 10 && ctx.Err() == nil; i++ {
-		j, err := q.claim(ctx, routing)
+		j, err := q.claim(ctx, routing, i%2 == 0)
 		if errors.Is(err, sql.ErrNoRows) {
 			break
 		}
@@ -49,7 +49,7 @@ func run() error {
 	location := flag.Uint64("location", 0, "location ID")
 	watch := flag.Bool("watch", false, "check for due notifications every 15 seconds")
 	retry := flag.Uint64("retry", 0, "requeue failed recipients of an active incident and exit without sending")
-	recipient := flag.Int("recipient", 0, "with -retry, limit to one failed recipient number (1-8)")
+	recipient := flag.Int("recipient", 0, "with -retry, target one failed recipient (1-8) or acknowledgement escalation (9)")
 	flag.Parse()
 	retrySet, recipientSet := false, false
 	flag.Visit(func(f *flag.Flag) {
@@ -60,8 +60,8 @@ func run() error {
 			recipientSet = true
 		}
 	})
-	if recipientSet && (!retrySet || *recipient < 1 || *recipient > 8) {
-		return errors.New("use -recipient 1 through 8 together with -retry ID")
+	if recipientSet && (!retrySet || *recipient < 1 || *recipient > escalation) {
+		return errors.New("use -recipient 1 through 9 together with -retry ID")
 	}
 	if *workspace == 0 || *location == 0 || flag.NArg() != 0 || (retrySet && (*retry == 0 || *watch)) {
 		return errors.New("provide positive workspace and location IDs and either -watch or -retry ID for optional modes")
@@ -85,9 +85,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if len(routing.recipients) > 1 && (os.Getenv("WARDSTACK_WORKSPACE") != strconv.FormatUint(*workspace, 10) ||
+	if (len(routing.recipients) > 1 || routing.minutes != 0) && (os.Getenv("WARDSTACK_WORKSPACE") != strconv.FormatUint(*workspace, 10) ||
 		os.Getenv("WARDSTACK_LOCATION") != strconv.FormatUint(*location, 10)) {
-		return errors.New("additional recipients require WARDSTACK_WORKSPACE and WARDSTACK_LOCATION matching the worker flags")
+		return errors.New("additional recipients or escalation require WARDSTACK_WORKSPACE and WARDSTACK_LOCATION matching the worker flags")
 	}
 	send := func(ctx context.Context, j job) error {
 		destination := *relay

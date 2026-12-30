@@ -425,6 +425,15 @@ func (s *Server) transition(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A claim or closure ends the acknowledgement timer permanently. Keep
+	// in-flight outcomes and do not revive an old deadline on reopen.
+	if state != "open" {
+		_, err = tx.ExecContext(ctx, `UPDATE notification_escalations SET stopped_at=UTC_TIMESTAMP(6)
+ WHERE workspace_id=? AND location_id=? AND incident_id=? AND stopped_at IS NULL`, s.workspace, s.location, in.ID)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if err = s.audit(ctx, tx, "incident."+in.Action, c.Source); err != nil {
 		return nil, err
 	}

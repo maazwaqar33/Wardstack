@@ -20,7 +20,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with delivery attempt history and escalation for unacknowledged incidents. Preserve the current single-recipient configuration as the default. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with an optional private webhook destination, limited payloads and delivery reporting. Preserve the current single-recipient configuration as the default. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -38,7 +38,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 1 | 1A · Owner and operator access | Guided setup, source permissions, operator invitations, device registration, inventory roles and scheduled account review | Verify scope and role limits, recovery, expiry, source permissions, revocation, account export approvals, evidence gaps and re-enrollment after restore |
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
 | 3 | 1C · Incidents | Indexed change hints, optional faster polling, case filters, history and owner decisions | Measure latency and query plans under skew. Verify pagination, version conflicts and permissions |
-| 4 | 1D · Delivery and response | Per-recipient outcomes, targeted retries, quiet periods, fallback mailbox, reminders and incident links | Use a local mail sink. Verify recipient isolation, retry boundaries, rollback rehearsal, protected cases and ambiguous delivery |
+| 4 | 1D · Delivery and response | Recipient history, targeted retries, quiet periods, fallback mailbox and acknowledgement escalation | Use a local mail sink. Verify recipient isolation, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Existing archive, package and Compose paths | Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
 | 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, release codebooks, occurrence trends, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
@@ -303,6 +303,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Delivery history and acknowledgement · 30 December 2026
+
+Owners can [start review directly from delivery status](notifications.md#escalate-an-unacknowledged-incident) and inspect attempts by recipient on active and closed incidents. An optional escalation deadline starts at the first regular delivery claim. An owner decision stops further escalation claims. Relay acceptance alone leaves the timer running. The preview uses a local five-minute example.
+
+Migrations 028–029, updated grants and deployment remain pending. Verify deadline and quiet-hour boundaries, conflicting decisions, interrupted leases, no backfill of earlier attempts, targeted retries, history pagination, expiry and restoration before enabling a real route.
 
 ## Per-recipient notification routing · 30 December 2026
 

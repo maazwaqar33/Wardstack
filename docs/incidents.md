@@ -50,7 +50,7 @@ Build the [Linux commands](integrations.md#prepare-an-installation), back up the
 | Account | Additional grants |
 | --- | --- |
 | wardstack_detect | SELECT on signal_gaps, heartbeats and access_audit. SELECT, INSERT and UPDATE on incidents. |
-| wardstack_access | SELECT on signal_gaps and incidents. UPDATE only on state, version and closed_at in incidents. SELECT and INSERT on incident_steps. |
+| wardstack_access | SELECT on signal_gaps and incidents. UPDATE only on state, version and closed_at in incidents. SELECT and INSERT on incident_steps. Apply the [notification grants](notifications.md#database-grants) so starting review or closing the incident also stops escalation. |
 
 With the detector credential set in `WARDSTACK_DB_PASSWORD_FILE`, run one pass using `bin/detect -workspace 1 -location 1`. Substitute the authorized IDs. Add `-watch` to repeat 30 seconds after each pass. Each rule has six seconds and processes at most 100 changed groups per pass. Run another pass to continue after a backlog. Errors indicate incomplete coverage. This experimental worker does not guarantee detection after outages exceeding its lookback.
 

@@ -16,10 +16,12 @@ import (
 // Quiet hours only defer medium priority claims. All workers serving a
 // location must share the same route settings and UTC clock.
 type policy struct {
-	start, end int
-	fallback   string
-	attempt    int
-	recipients []string
+	start, end     int
+	fallback       string
+	attempt        int
+	recipients     []string
+	unacknowledged string
+	minutes        int
 }
 
 func loadPolicy(primary string) (policy, error) {
@@ -57,6 +59,20 @@ func loadPolicy(primary string) (policy, error) {
 			p.recipients = append(p.recipients, address)
 		}
 	}
+	p.unacknowledged = os.Getenv("WARDSTACK_UNACK_TO")
+	delay := os.Getenv("WARDSTACK_UNACK_MINUTES")
+	if p.unacknowledged != "" || delay != "" {
+		n, err := strconv.Atoi(delay)
+		if err != nil || n < 1 || n > 1440 || strconv.Itoa(n) != delay || !mailbox(p.unacknowledged) || strings.EqualFold(p.fallback, p.unacknowledged) {
+			return p, errors.New("set a distinct acknowledgement escalation mailbox and delay of 1 to 1440 minutes")
+		}
+		for _, address := range p.recipients {
+			if strings.EqualFold(address, p.unacknowledged) {
+				return p, errors.New("acknowledgement escalation must use a separate mailbox")
+			}
+		}
+		p.minutes = n
+	}
 	return p, nil
 }
 
@@ -82,6 +98,12 @@ func (p policy) destination(j job, digest []byte) string {
 	if len(digest) != sha256.Size && !(j.recipient == 1 && digest == nil) {
 		return ""
 	}
+	if j.recipient == escalation {
+		if p.minutes == 0 || p.binding(j, escalation, p.unacknowledged) != [32]byte(digest) {
+			return ""
+		}
+		return p.unacknowledged
+	}
 	if j.recipient == 1 {
 		if digest != nil && p.binding(j, 1, p.recipients[0]) != [32]byte(digest) {
 			return ""
@@ -106,7 +128,9 @@ func (q queue) reportFailure(ctx context.Context) error {
 	defer cancel()
 	var id uint64
 	err := q.db.QueryRowContext(check, `SELECT id FROM incidents i WHERE workspace_id=? AND location_id=?
- AND (notify_state='failed' OR EXISTS (SELECT 1 FROM notification_recipients r
+ AND (notify_state='failed' OR EXISTS (SELECT 1 FROM notification_escalations e
+ WHERE e.workspace_id=i.workspace_id AND e.location_id=i.location_id AND e.incident_id=i.id AND e.stopped_at IS NULL AND e.delivery_state='failed')
+ OR EXISTS (SELECT 1 FROM notification_recipients r
  WHERE r.workspace_id=i.workspace_id AND r.location_id=i.location_id AND r.incident_id=i.id AND r.delivery_state='failed'))`+active+`
  ORDER BY notify_updated_at DESC,id DESC LIMIT 1`, q.workspace, q.location).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {

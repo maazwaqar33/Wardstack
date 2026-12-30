@@ -60,7 +60,7 @@ func (q queue) initialize(ctx context.Context, tx *sql.Tx, j job, routing policy
 	if err != nil || exists {
 		return err
 	}
-	if !fresh || len(routing.recipients) == 1 {
+	if !fresh || (len(routing.recipients) == 1 && routing.minutes == 0) {
 		_, err = tx.ExecContext(ctx, `INSERT INTO notification_recipients
  (workspace_id,location_id,incident_id,recipient,delivery_state,attempts,failure,next_at,updated_at)
  SELECT workspace_id,location_id,id,1,notify_state,notify_attempts,notify_error,notify_next_at,notify_updated_at
@@ -79,7 +79,7 @@ func (q queue) initialize(ctx context.Context, tx *sql.Tx, j job, routing policy
 	return nil
 }
 
-func (q queue) claim(ctx context.Context, routing policy) (job, error) {
+func (q queue) claim(ctx context.Context, routing policy, escalationFirst bool) (job, error) {
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 	j := job{workspace: q.workspace, location: q.location}
@@ -88,26 +88,53 @@ func (q queue) claim(ctx context.Context, routing policy) (job, error) {
 		return j, err
 	}
 	defer tx.Rollback()
-	filter := ""
-	if routing.quiet(time.Now()) {
-		filter = " AND (priority=1 OR notify_attempts>=5)"
-	}
-	var fresh bool
-	err = tx.QueryRowContext(ctx, `SELECT id,priority,notify_state='pending' AND notify_updated_at IS NULL AND notify_attempts=0
- FROM incidents WHERE workspace_id=? AND location_id=? AND notify_state IN ('retrying','sending','pending')
- AND (notify_next_at IS NULL OR notify_next_at<=UTC_TIMESTAMP(6))`+active+filter+`
- ORDER BY notify_state,notify_next_at,priority,id LIMIT 1 FOR UPDATE SKIP LOCKED`, q.workspace, q.location).Scan(&j.id, &j.priority, &fresh)
-	if err != nil {
-		return j, err
-	}
-	if err = q.initialize(ctx, tx, j, routing, fresh); err != nil {
-		return j, err
-	}
+
+	// Alternate between the two queues, using the other if one is empty.
+	// The incident lock serializes claims with owner acknowledgement.
+	quiet := routing.quiet(time.Now())
 	var digest []byte
 	var due bool
-	err = tx.QueryRowContext(ctx, `SELECT recipient,route_digest,attempts,lease_version,
- delivery_state IN ('pending','sending','retrying') AND (next_at IS NULL OR next_at<=UTC_TIMESTAMP(6))`+nextRecipient,
-		q.workspace, q.location, j.id).Scan(&j.recipient, &digest, &j.attempt, &j.lease, &due)
+	for _, followup := range []bool{escalationFirst, !escalationFirst} {
+		if followup {
+			err = tx.QueryRowContext(ctx, `SELECT i.id,i.priority FROM notification_escalations e
+ JOIN incidents i ON i.workspace_id=e.workspace_id AND i.location_id=e.location_id AND i.id=e.incident_id
+ WHERE e.workspace_id=? AND e.location_id=? AND e.stopped_at IS NULL AND i.state='open'
+ AND e.delivery_state IN ('pending','retrying','sending') AND e.next_at<=UTC_TIMESTAMP(6)
+ AND (?=0 OR i.priority=1 OR e.attempts>=5)
+ ORDER BY e.next_at,i.priority,i.id LIMIT 1 FOR UPDATE OF i SKIP LOCKED`, q.workspace, q.location, quiet).Scan(&j.id, &j.priority)
+		} else {
+			var fresh, open bool
+			err = tx.QueryRowContext(ctx, `SELECT id,priority,notify_state='pending' AND notify_updated_at IS NULL AND notify_attempts=0,state='open'
+ FROM incidents WHERE workspace_id=? AND location_id=? AND notify_state IN ('retrying','sending','pending')
+ AND (notify_next_at IS NULL OR notify_next_at<=UTC_TIMESTAMP(6))`+active+`
+ AND (?=0 OR priority=1 OR notify_attempts>=5)
+ ORDER BY notify_state,notify_next_at,priority,id LIMIT 1 FOR UPDATE SKIP LOCKED`, q.workspace, q.location, quiet).Scan(&j.id, &j.priority, &fresh, &open)
+			if err == nil {
+				if err = q.initialize(ctx, tx, j, routing, fresh); err != nil {
+					return j, err
+				}
+				if fresh && open && routing.minutes > 0 {
+					if err = j.schedule(ctx, tx, routing); err != nil {
+						return j, err
+					}
+				}
+			}
+		}
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return j, err
+		}
+		source := nextRecipient
+		if followup {
+			source = ` FROM notification_escalations WHERE workspace_id=? AND location_id=? AND incident_id=? AND stopped_at IS NULL`
+		}
+		err = tx.QueryRowContext(ctx, `SELECT recipient,route_digest,attempts,lease_version,
+ delivery_state IN ('pending','sending','retrying') AND (next_at IS NULL OR next_at<=UTC_TIMESTAMP(6))`+source,
+			q.workspace, q.location, j.id).Scan(&j.recipient, &digest, &j.attempt, &j.lease, &due)
+		break
+	}
 	if err != nil {
 		return j, err
 	}
@@ -115,6 +142,16 @@ func (q queue) claim(ctx context.Context, routing policy) (job, error) {
 		return j, errors.New("inconsistent recipient queue")
 	}
 
+	if j.lease > 0 {
+		// Only a still-open attempt can be interrupted. A pre-upgrade
+		// lease has no history entry and must not create one.
+		_, err = tx.ExecContext(ctx, `UPDATE notification_attempts SET outcome='interrupted',failure='interrupted',finished_at=UTC_TIMESTAMP(6)
+ WHERE workspace_id=? AND location_id=? AND incident_id=? AND recipient=? AND lease_version=? AND outcome='sending'`,
+			j.workspace, j.location, j.id, j.recipient, j.lease)
+		if err != nil {
+			return j, err
+		}
+	}
 	if j.attempt >= maxAttempts {
 		j.failure = "interrupted"
 	} else {
@@ -125,18 +162,26 @@ func (q queue) claim(ctx context.Context, routing policy) (job, error) {
 		}
 	}
 	if j.failure != "" {
-		err = changed(tx.ExecContext(ctx, `UPDATE notification_recipients SET delivery_state='failed',failure=?,
+		err = changed(tx.ExecContext(ctx, `UPDATE `+j.table()+` SET delivery_state='failed',failure=?,
  next_at=NULL,updated_at=UTC_TIMESTAMP(6) WHERE workspace_id=? AND location_id=? AND incident_id=? AND recipient=?`,
 			j.failure, q.workspace, q.location, j.id, j.recipient))
 	} else {
 		j.lease++
-		err = changed(tx.ExecContext(ctx, `UPDATE notification_recipients SET delivery_state='sending',attempts=?,
+		err = changed(tx.ExecContext(ctx, `UPDATE `+j.table()+` SET delivery_state='sending',attempts=?,
  lease_version=?,failure=NULL,next_at=UTC_TIMESTAMP(6)+INTERVAL 1 MINUTE,updated_at=UTC_TIMESTAMP(6)
  WHERE workspace_id=? AND location_id=? AND incident_id=? AND recipient=?`,
 			j.attempt, j.lease, q.workspace, q.location, j.id, j.recipient))
 	}
 	if err != nil {
 		return j, err
+	}
+	if j.failure == "" {
+		if err = j.startAttempt(ctx, tx, routing); err != nil {
+			return j, err
+		}
+	}
+	if j.recipient == escalation {
+		return j, tx.Commit()
 	}
 	return j, q.publish(ctx, tx, j.id)
 }
@@ -180,12 +225,21 @@ func (q queue) finish(ctx context.Context, j job, sendErr error) (string, error)
 		return "", err
 	}
 	status, reason, delay := outcome(j.attempt, sendErr)
-	err = changed(tx.ExecContext(ctx, `UPDATE notification_recipients SET delivery_state=?,failure=?,
+	err = changed(tx.ExecContext(ctx, `UPDATE `+j.table()+` SET delivery_state=?,failure=?,
  next_at=TIMESTAMPADD(SECOND,?,UTC_TIMESTAMP(6)),updated_at=UTC_TIMESTAMP(6)
  WHERE workspace_id=? AND location_id=? AND incident_id=? AND recipient=? AND delivery_state='sending' AND lease_version=?`,
 		status, reason, delay, q.workspace, q.location, j.id, j.recipient, j.lease))
 	if err != nil {
 		return "", err
+	}
+	err = changed(tx.ExecContext(ctx, `UPDATE notification_attempts SET outcome=?,failure=?,finished_at=UTC_TIMESTAMP(6)
+ WHERE workspace_id=? AND location_id=? AND incident_id=? AND recipient=? AND lease_version=? AND outcome='sending'`,
+		status, reason, j.workspace, j.location, j.id, j.recipient, j.lease))
+	if err != nil {
+		return "", err
+	}
+	if j.recipient == escalation {
+		return status, tx.Commit()
 	}
 	return status, q.publish(ctx, tx, j.id)
 }
@@ -199,10 +253,24 @@ func (q queue) rearm(ctx context.Context, id uint64, recipient int) error {
 	}
 	defer tx.Rollback()
 	var locked uint64
-	err = tx.QueryRowContext(ctx, `SELECT id FROM incidents WHERE workspace_id=? AND location_id=? AND id=?`+active+` FOR UPDATE`,
+	eligible := active
+	if recipient == escalation {
+		eligible = " AND state='open'"
+	}
+	err = tx.QueryRowContext(ctx, `SELECT id FROM incidents WHERE workspace_id=? AND location_id=? AND id=?`+eligible+` FOR UPDATE`,
 		q.workspace, q.location, id).Scan(&locked)
 	if err != nil {
 		return err
+	}
+	if recipient == escalation {
+		err = changed(tx.ExecContext(ctx, `UPDATE notification_escalations SET delivery_state='pending',attempts=0,
+ failure=NULL,next_at=UTC_TIMESTAMP(6),updated_at=UTC_TIMESTAMP(6)
+ WHERE workspace_id=? AND location_id=? AND incident_id=? AND stopped_at IS NULL AND delivery_state='failed'`,
+			q.workspace, q.location, id))
+		if err != nil {
+			return err
+		}
+		return tx.Commit()
 	}
 	if err = q.initialize(ctx, tx, job{id: id}, policy{}, false); err != nil {
 		return err
