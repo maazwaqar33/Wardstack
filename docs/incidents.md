@@ -33,13 +33,23 @@ Blocked reviews keep collecting evidence. New matches can increase priority and 
 
 ### Upgrade for blocked review
 
-Stop affected services and [back up](recovery.md) with the installed build. Update the [migration grants](integrations.md#prepare-an-installation) on `incident_steps` and `incidents`. Run `bin/migrate` through 040 for the current build. Migration 036 extends the decision actions and reason codes. Migration 037 extends the incident state. Both preserve existing enum positions. Follow the [assignment rollout](#scoped-assignment) for the additional grants. Deploy matching access, web, notification worker and archive builds together. Earlier workers omit blocked incidents from delivery and older archives require their matching build.
+Stop affected services and [back up](recovery.md) with the installed build. Update the [migration grants](integrations.md#prepare-an-installation) on `incident_steps` and `incidents`. Run `bin/migrate` through 042 for the current build. See the [duplicate grouping rollout](#duplicate-incidents) for the new table permissions. Migration 036 extends the decision actions and reason codes. Migration 037 extends the incident state. Both preserve existing enum positions. Follow the [assignment rollout](#scoped-assignment) for the additional grants. Deploy matching access, web, notification worker and archive builds together. Earlier workers omit blocked incidents from delivery and older archives require their matching build.
+
+## Duplicate incidents
+
+In **Incident review**, open an incident and expand **Link duplicate incidents**. For an existing group, use its duplicate count or primary number. Choose a suggestion or enter an incident ID and select **Compare**. Suggestions show up to four eligible cases from the 24 most recent other buckets with the same rule, rule version and source. A location-wide rule matches the same location-wide scope. The owner can also compare different rules and sources within this workspace and location.
+
+Read the other evidence and owner history inline. Check both IDs and select the primary when both cases are independent. **Link cases** records the relationship on both incidents. Select a direct link and choose **Unlink cases** to remove it. Escape closes the comparison. A group allows one primary and up to 20 direct duplicates. To move a duplicate, unlink it first. To combine groups, move cases individually.
+
+Both cases remain visible in their own queues. Linking leaves states, assignments, evidence, delivery and acknowledgement deadlines unchanged. Each case can close or reopen independently. **Dismiss** with reason **Duplicate** closes the selected case without changing links. No links are inferred from past dismissals.
+
+**Rollout.** Stop affected services and back up with the installed build. Follow the [migration grants](integrations.md#prepare-an-installation) and [assignment rollout](#scoped-assignment). Apply 041 for scoped links and 042 for reciprocal decision history. Grant the access service SELECT, INSERT and DELETE on `incident_links` and update [archive permissions](recovery.md#database-access). Deploy the matching access, web and archive builds together.
 
 ## Bulk decisions
 
 In the authenticated owner console, open **Incident review** and filter to one state. Select individual checkboxes or **Select page** for up to ten incidents. The selection covers only that page. Changing filters, navigating to another page, opening a detail or refreshing clears the selection. Press Escape in the list to clear it.
 
-1. Choose **Decide** and select an action. Resolution, dismissal and blocking require a shared reason. Assignment remains an individual decision.
+1. Choose **Decide** and select an action. Resolution, dismissal and blocking require a shared reason. Assignment and duplicate links remain individual decisions.
 2. Choose **Preview**. Check the action, reason, affected sources, assignments and version of each case. Only **Ready** cases can change. **Back** changes the proposal. Closing the preview cancels it without writing decisions.
 3. Confirm within two minutes. Each case commits independently. A case that changes between preview and confirmation is skipped. A successful decision keeps its own owner history, audit entry and normal escalation behavior. Closing a case clears its assignment.
 4. Choose **Done** to refresh the filtered list. Check the last batch summary for skipped and uncertain results. **Review** opens the latest available case. Inspect **Owner history** before deciding again. Closing the page during a save can lose the result while some changes still commit.
@@ -63,7 +73,7 @@ Use the same owner session, origin, JSON content type and request header as [sin
 | not_attempted | Processing stopped before this case, for example when authorization or the request deadline expired. |
 | unknown | The service could not confirm the outcome. Check history. Remaining eligible cases are skipped. |
 
-Deploy the console and access service together on the [1.32b schema](#scoped-assignment). This change uses existing grants and migrations through 040. The sample dashboard and operator summaries do not offer bulk decisions.
+Bulk decisions use the [assignment grants](#scoped-assignment). For the current build, follow the [duplicate grouping rollout](#duplicate-incidents). The sample dashboard and operator summaries do not offer bulk decisions.
 
 ## Scoped assignment
 
@@ -102,7 +112,7 @@ Build the [Linux commands](integrations.md#prepare-an-installation), back up the
 | Account | Additional grants |
 | --- | --- |
 | wardstack_detect | SELECT on signal_gaps, heartbeats and access_audit. SELECT, INSERT and UPDATE on incidents. |
-| wardstack_access | SELECT on signal_gaps and incidents. UPDATE only on state, version, closed_at, assigned_operator and assigned_grant in incidents. SELECT and INSERT on incident_steps. Apply the [notification grants](notifications.md#database-grants) so starting review or closing the incident also stops escalation. |
+| wardstack_access | SELECT on signal_gaps and incidents. UPDATE only on state, version, closed_at, assigned_operator and assigned_grant in incidents. SELECT and INSERT on incident_steps. SELECT, INSERT and DELETE on incident_links. Apply the [notification grants](notifications.md#database-grants) so starting review or closing the incident also stops escalation. |
 
 With the detector credential set in `WARDSTACK_DB_PASSWORD_FILE`, run one pass using `bin/detect -workspace 1 -location 1`. Substitute the authorized IDs. Add `-watch` to repeat 30 seconds after each pass. Each rule has six seconds and processes at most 100 changed groups per pass. Run another pass to continue after a backlog. Errors indicate incomplete coverage. This experimental worker does not guarantee detection after outages exceeding its lookback.
 
@@ -126,12 +136,19 @@ Use the exact console origin and an active owner session. The service supplies t
 
 - `GET /v1/incidents` returns open cases ordered by priority then descending ID. Priority 1 is high and 2 is medium. Optional `state` values are `open`, `investigating`, `blocked`, `resolved` and `dismissed`. Optional filters include `priority` (1 or 2), positive `source`, `rule` (one code in the table above) and `q` (up to 48 printable ASCII characters, matched case-insensitively against fixed rule titles and codes). Use `limit` from 1 to 100, default 25. Continue with the returned `next` token as the only `cursor` parameter. Blocked cases include `blocked_reason` from the most recent block decision in both the list and detail.
 - `GET /v1/incidents?id=42` returns the case summary, up to 25 supporting observations and the last 50 owner decisions. The `response_preview` field contains the [policy result](#preview-a-response) with `execution_enabled` fixed to false. An absent source indicates a location-wide rule. A partial evidence flag can mean that records aged out or exceeded the response limit. A partial history flag indicates older decisions exist. Expand **Evidence** and **Event record** to inspect a linked observation without leaving the incident. The optional `event_id` refers to the [event timeline](integrations.md#event-timeline). A reporting gap links to its opening, an access denial to its audit entry and a queue warning to its heartbeat revision. A later lookup may report expired evidence. [Related events](integrations.md#related-events) explain why other retained observations or delivery attempts match. Confidence applies to the link and leaves incident severity unchanged.
+- Owner summaries include `duplicate_count` and, for members, the primary ID in `duplicate_of`. Detail returns `group` with the other members, primary first when applicable, and `suggestions`. Each contains summaries only. Fetch a second detail by ID for evidence.
 - Active incident details also return `candidates` with operator `name` and string `grant` pairs. The list and detail include `assignee` when set and `assignment_active` to identify stale permissions. For `assign`, send both `assignee` and `grant` from the selected candidate in addition to the four required fields. Omit both fields for every other action. A stale permission or case returns 409. Reload before retrying.
 - The separate operator route `GET /v1/assignments` returns a maximum of 20 active summaries in descending ID order for the current authorized operator. When `more` is true, pass the last ID as `before`. The server obtains operator identity and scope from the session and installation.
 - `POST /v1/incidents` accepts a JSON object with string fields `id`, `version`, `action` and `reason`. Use the current version, `Content-Type: application/json`, matching Origin and `X-Wardstack: 1`. A 409 means the version or transition is invalid. Reload the detail before deciding again. Each successful change commits the case, owner decision and audit entry together.
 
+For [link decisions](#duplicate-incidents) only, include string fields `related` and `related_version` with the other case ID and its reviewed version. Send one pair at a time. Both cases must exist in scope and have the expected versions. A missing or inaccessible case returns 404. Stale versions and invalid group membership return 409. A successful link change advances both versions in one transaction and returns the requested case ID, state and new version. Both histories record the actor, reciprocal action, `related_id` and the pre-change `related_version`. Each case also gets an audit entry. After a lost reply, reload both histories before trying again.
+
 | Action | Current state | Accepted reason | Result |
 | --- | --- | --- | --- |
+| add_duplicate | any | duplicate | Add the related case to this primary |
+| mark_duplicate | any | duplicate | Make this case a duplicate of the related primary |
+| remove_duplicate | any | distinct | Remove the related duplicate from this primary |
+| unmark_duplicate | any | distinct | Detach this duplicate from the related primary |
 | assign | open, investigating or blocked | assigned | Assign or replace the operator, state unchanged |
 | unassign | open, investigating or blocked | cleared | Clear the assignment, state unchanged |
 | investigate | open | claimed | investigating, assignment unchanged |

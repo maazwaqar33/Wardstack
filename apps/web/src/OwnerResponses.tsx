@@ -10,6 +10,12 @@ import {
   type Reason,
 } from "./CaseActions";
 import { EventReference } from "./EventTimeline";
+import {
+  DuplicateIncidents,
+  groupLabel,
+  linkLabels,
+  type LinkChoice,
+} from "./DuplicateIncidents";
 
 const states = {
   open: "Open",
@@ -26,6 +32,8 @@ const rules = {
 };
 type Candidate = { name: string; grant: string };
 type Case = {
+  duplicate_of?: string;
+  duplicate_count: number;
   assignee?: string;
   assignment_active: boolean;
   id: string;
@@ -40,7 +48,9 @@ type Case = {
   hits: number;
 };
 type Page = { incidents: Case[]; next?: string };
-type Detail = {
+export type Detail = {
+  group: Case[];
+  suggestions: Case[];
   candidates: Candidate[];
   incident: Case;
   response_preview?: OwnerPlan;
@@ -56,6 +66,8 @@ type Detail = {
     resolution?: string;
   }[];
   history: {
+    related_id?: string;
+    related_version?: string;
     previous_operator?: string;
     next_operator?: string;
     actor?: string;
@@ -75,7 +87,9 @@ function scope(c: Case) {
   );
 }
 
-class PreviewError extends Error {}
+class PreviewError extends Error {
+  name = "PreviewError";
+}
 
 async function readCases<T>(
   query: string,
@@ -96,6 +110,35 @@ async function readCases<T>(
           : "Couldn’t load incidents. Try again.",
     );
   return res.json();
+}
+
+async function readDetail(
+  id: string,
+  signal: AbortSignal,
+  expired: () => void,
+) {
+  const data = await readCases<Detail>(
+    "id=" + encodeURIComponent(id),
+    signal,
+    expired,
+  );
+  const p = data.response_preview;
+  if (
+    data.incident?.id !== id ||
+    !data.incident.version ||
+    !Array.isArray(data.group) ||
+    !Array.isArray(data.suggestions) ||
+    !p ||
+    p.execution_enabled !== false ||
+    p.policy_version !== 1 ||
+    !["preview", "inactive", "unavailable", "protected"].includes(p.status) ||
+    !Array.isArray(data.evidence) ||
+    !Array.isArray(data.history) ||
+    !Array.isArray(data.candidates)
+  )
+    throw Error();
+
+  return data;
 }
 
 const reasons: Record<string, string> = {
@@ -125,6 +168,7 @@ const clean = {
 };
 type Filter = typeof clean;
 type Choice =
+  | LinkChoice
   | { action: string; reason: Reason }
   | { action: "assign"; reason: "assigned"; assignee: string; grant: string }
   | { action: "unassign"; reason: "cleared" };
@@ -228,17 +272,20 @@ function BlockReason({ c }: { c: Case }) {
 }
 
 function CaseEvidence({
+  comparing = false,
   detail,
   expired,
 }: {
+  comparing?: boolean;
   detail: Detail;
   expired: () => void;
 }) {
   return (
     <>
-      <details className="owner-case-evidence">
+      <details className="owner-case-evidence" open={comparing}>
         <summary>
-          Evidence · {detail.evidence.length}
+          Evidence {comparing && "for #" + detail.incident.id + " "}·{" "}
+          {detail.evidence.length}
           {detail.evidence_partial ? " shown" : ""}
         </summary>
         {detail.evidence_partial && (
@@ -275,7 +322,8 @@ function CaseEvidence({
       </details>
       <details className="owner-case-evidence">
         <summary>
-          Owner history · {detail.history.length}
+          Owner history {comparing && "for #" + detail.incident.id + " "}·{" "}
+          {detail.history.length}
           {detail.history_partial ? " shown" : ""}
         </summary>
         {detail.history_partial && (
@@ -286,7 +334,14 @@ function CaseEvidence({
           <div key={step.version}>
             <b>
               {step.action === "block" && "Blocked · "}
-              {reasons[step.reason] ?? step.action}
+              {step.related_id
+                ? (linkLabels[step.action as LinkChoice["action"]] ??
+                    step.action) +
+                  " #" +
+                  step.related_id +
+                  " · v" +
+                  step.related_version
+                : (reasons[step.reason] ?? step.action)}
               {step.next_operator && " to " + step.next_operator}
               {step.previous_operator &&
                 " · Previously " + step.previous_operator}
@@ -392,34 +447,16 @@ export function OwnerResponses({
     async function load() {
       try {
         if (target) {
-          const data = await readCases<Detail>(
-            "id=" + encodeURIComponent(target.id),
-            signal,
-            expiredRef.current,
-          );
+          const data = await readDetail(target.id, signal, expiredRef.current);
           if (signal.aborted) return;
           if (
-            data.incident?.id !== target.id ||
-            (target.version !== undefined &&
-              (data.incident?.version !== target.version ||
-                data.incident?.state !== target.state))
+            target.version !== undefined &&
+            (data.incident.version !== target.version ||
+              data.incident.state !== target.state)
           )
             throw new PreviewError(
               "This incident changed. Return to the previous view for the latest version.",
             );
-          const p = data.response_preview;
-          if (
-            !p ||
-            p.execution_enabled !== false ||
-            p.policy_version !== 1 ||
-            !["preview", "inactive", "unavailable", "protected"].includes(
-              p.status,
-            ) ||
-            !Array.isArray(data.evidence) ||
-            !Array.isArray(data.history) ||
-            !Array.isArray(data.candidates)
-          )
-            throw Error();
           show(data);
         } else {
           const params = new URLSearchParams({
@@ -479,9 +516,11 @@ export function OwnerResponses({
       }
       if (response.status === 409 || response.status === 404) {
         fail(
-          target
-            ? "The incident or operator access changed. Go back and reload."
-            : "The incident changed. Refresh the list before deciding again.",
+          "related" in choice
+            ? "One of the cases changed or is unavailable. Go back and reload both cases."
+            : target
+              ? "The incident or operator access changed. Go back and reload."
+              : "The incident changed. Refresh the list before deciding again.",
         );
         return;
       }
@@ -491,7 +530,9 @@ export function OwnerResponses({
       if (
         saved.id !== record.id ||
         saved.state !==
-          (choice.action === "assign" || choice.action === "unassign"
+          ("related" in choice ||
+          choice.action === "assign" ||
+          choice.action === "unassign"
             ? record.state
             : outcomes[choice.action]) ||
         !/^\d+$/.test(saved.version)
@@ -508,7 +549,9 @@ export function OwnerResponses({
           record.id +
           " · " +
           (choice.action === "block" ? "Blocked · " : "") +
-          reasons[choice.reason] +
+          ("related" in choice
+            ? linkLabels[choice.action] + " #" + choice.related
+            : reasons[choice.reason]) +
           ("assignee" in choice ? " to " + choice.assignee : ""),
       );
     } catch {
@@ -743,6 +786,9 @@ export function OwnerResponses({
                       {row.assignee}
                     </small>
                   )}
+                  {groupLabel(row) && (
+                    <small className="case-group">{groupLabel(row)}</small>
+                  )}
                   <BlockReason c={row} />
                 </span>
                 <span className={"response-priority p" + row.priority}>
@@ -832,6 +878,30 @@ export function OwnerResponses({
             />
           )}
           <CaseEvidence detail={detail} expired={expired} />
+          {!error && (
+            <DuplicateIncidents
+              key={c.id + ":" + c.version}
+              detail={detail}
+              busy={saving}
+              read={(id, signal) => readDetail(id, signal, expiredRef.current)}
+              save={(choice) => save(c, choice)}
+              describe={(peer) => (
+                <>
+                  <strong>
+                    #{peer.id} · {rules[peer.rule]}
+                  </strong>
+                  <small>
+                    {states[peer.state]} ·{" "}
+                    {peer.source ? "Source " + peer.source : "Entire location"}{" "}
+                    · {stamp(peer.last_at)}
+                  </small>
+                </>
+              )}
+              evidence={(peer) => (
+                <CaseEvidence comparing detail={peer} expired={expired} />
+              )}
+            />
+          )}
           <DeliveryHistory key={c.id} id={c.id} expired={expired} />
           <details className="owner-case-preview">
             <summary>Response preview · No execution</summary>

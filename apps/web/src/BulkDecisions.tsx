@@ -33,7 +33,7 @@ const effects = {
   resolve:
     "Closes each incident, clears its assignment and stops new delivery attempts.",
   dismiss:
-    "Clears assignments and stops new delivery attempts. New matches in the same group stay dismissed.",
+    "Clears assignments and stops new delivery attempts. New matches in each detection window stay dismissed.",
   reopen:
     "Returns incidents to Open without restoring prior assignments or escalation timers.",
 };
@@ -359,7 +359,11 @@ export function BulkDecisions({
                   </select>
                 </label>
               )}
-              <small>{effects[action]}</small>
+              <small>
+                {effects[action]}
+                {selectedReason === "duplicate" &&
+                  " Dismissal does not link cases."}
+              </small>
             </>
           ) : stage === "previewing" ? (
             <div

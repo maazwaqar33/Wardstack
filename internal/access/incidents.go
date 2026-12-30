@@ -34,6 +34,8 @@ func incidentError(w http.ResponseWriter, err error) bool {
 }
 
 type incident struct {
+	DuplicateOf      uint64     `json:"duplicate_of,omitempty,string"`
+	DuplicateCount   int        `json:"duplicate_count"`
 	Assignee         string     `json:"assignee,omitempty"`
 	AssignmentActive bool       `json:"assignment_active"`
 	ID               uint64     `json:"id,string"`
@@ -60,11 +62,15 @@ const caseSelect = `SELECT id,source_id,rule_code,rule_version,bucket_at,first_a
  AND s.action='block' AND s.version<=i.version ORDER BY s.version DESC LIMIT 1) END,
  COALESCE(i.assigned_operator,''),EXISTS(SELECT 1 FROM management_operators o
  WHERE o.workspace_id=i.workspace_id AND o.location_id=i.location_id AND o.operator_name=i.assigned_operator
- AND o.incident_grant=i.assigned_grant AND o.revoked_at IS NULL AND o.registered_at IS NOT NULL)
+ AND o.incident_grant=i.assigned_grant AND o.revoked_at IS NULL AND o.registered_at IS NOT NULL),
+ COALESCE((SELECT l.primary_id FROM incident_links l WHERE l.workspace_id=i.workspace_id
+ AND l.location_id=i.location_id AND l.duplicate_id=i.id),0),
+ (SELECT COUNT(*) FROM incident_links l WHERE l.workspace_id=i.workspace_id
+ AND l.location_id=i.location_id AND l.primary_id=i.id)
  FROM incidents i WHERE workspace_id=? AND location_id=?`
 
 func (c *incident) read(row interface{ Scan(...any) error }) error {
-	return row.Scan(&c.ID, &c.Source, &c.Rule, &c.RuleVersion, &c.Bucket, &c.First, &c.Last, &c.Hits, &c.Peak, &c.Priority, &c.State, &c.Version, &c.Closed, &c.BlockedReason, &c.Assignee, &c.AssignmentActive)
+	return row.Scan(&c.ID, &c.Source, &c.Rule, &c.RuleVersion, &c.Bucket, &c.First, &c.Last, &c.Hits, &c.Peak, &c.Priority, &c.State, &c.Version, &c.Closed, &c.BlockedReason, &c.Assignee, &c.AssignmentActive, &c.DuplicateOf, &c.DuplicateCount)
 }
 
 type casePage struct {
@@ -257,14 +263,16 @@ type evidence struct {
 	Resolution *string    `json:"resolution,omitempty"`
 }
 type step struct {
-	Actor    *string   `json:"actor,omitempty"`
-	Previous *string   `json:"previous_operator,omitempty"`
-	Next     *string   `json:"next_operator,omitempty"`
-	Version  uint64    `json:"version,string"`
-	At       time.Time `json:"at"`
-	Action   string    `json:"action"`
-	Reason   string    `json:"reason"`
-	Hits     uint64    `json:"hits"`
+	Related        *uint64   `json:"related_id,omitempty,string"`
+	RelatedVersion *uint64   `json:"related_version,omitempty,string"`
+	Actor          *string   `json:"actor,omitempty"`
+	Previous       *string   `json:"previous_operator,omitempty"`
+	Next           *string   `json:"next_operator,omitempty"`
+	Version        uint64    `json:"version,string"`
+	At             time.Time `json:"at"`
+	Action         string    `json:"action"`
+	Reason         string    `json:"reason"`
+	Hits           uint64    `json:"hits"`
 }
 
 // Keep the summary, history and supporting records on a single snapshot.
@@ -280,7 +288,7 @@ func (s *Server) investigation(ctx context.Context, id uint64) (any, error) {
 		return nil, err
 	}
 	history := make([]step, 0)
-	rows, err := tx.QueryContext(ctx, `SELECT version,changed_at,action,reason,hits,actor_name,previous_operator,next_operator FROM incident_steps
+	rows, err := tx.QueryContext(ctx, `SELECT version,changed_at,action,reason,hits,actor_name,previous_operator,next_operator,related_id,related_version FROM incident_steps
  WHERE workspace_id=? AND location_id=? AND incident_id=? ORDER BY version DESC LIMIT 51`, s.workspace, s.location, id)
 	if err != nil {
 		return nil, err
@@ -288,7 +296,7 @@ func (s *Server) investigation(ctx context.Context, id uint64) (any, error) {
 	defer rows.Close()
 	for rows.Next() {
 		var v step
-		if err = rows.Scan(&v.Version, &v.At, &v.Action, &v.Reason, &v.Hits, &v.Actor, &v.Previous, &v.Next); err != nil {
+		if err = rows.Scan(&v.Version, &v.At, &v.Action, &v.Reason, &v.Hits, &v.Actor, &v.Previous, &v.Next, &v.Related, &v.RelatedVersion); err != nil {
 			return nil, err
 		}
 		history = append(history, v)
@@ -350,7 +358,11 @@ func (s *Server) investigation(ctx context.Context, id uint64) (any, error) {
 			return nil, err
 		}
 	}
-	return map[string]any{"candidates": list, "incident": c, "response_preview": preview, "evidence": items, "evidence_partial": uint64(len(items)) < c.Hits,
+	group, suggestions, err := s.duplicateContext(ctx, tx, c)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"group": group, "suggestions": suggestions, "candidates": list, "incident": c, "response_preview": preview, "evidence": items, "evidence_partial": uint64(len(items)) < c.Hits,
 		"history": history[:min(len(history), 50)], "history_partial": len(history) > 50}, tx.Commit()
 }
 
@@ -387,10 +399,11 @@ func nextState(current, action, reason string) string {
 }
 
 type decision struct {
-	Assignee       string
-	Grant          uint64
-	ID, Version    uint64
-	Action, Reason string
+	Related, RelatedVersion uint64
+	Assignee                string
+	Grant                   uint64
+	ID, Version             uint64
+	Action, Reason          string
 }
 
 // Require each field exactly once. Duplicate keys must not let two parsers
@@ -402,8 +415,8 @@ func parseDecision(body io.Reader) (decision, error) {
 	if err != nil || token != json.Delim('{') {
 		return in, badCase
 	}
-	var id, version, grant string
-	fields := map[string]*string{"assignee": &in.Assignee, "grant": &grant, "id": &id, "version": &version, "action": &in.Action, "reason": &in.Reason}
+	var id, version, grant, related, relatedVersion string
+	fields := map[string]*string{"related": &related, "related_version": &relatedVersion, "assignee": &in.Assignee, "grant": &grant, "id": &id, "version": &version, "action": &in.Action, "reason": &in.Reason}
 	for dec.More() {
 		token, err = dec.Token()
 		name, ok := token.(string)
@@ -413,6 +426,26 @@ func parseDecision(body io.Reader) (decision, error) {
 		delete(fields, name)
 	}
 	token, err = dec.Token()
+	if link, ok := linkActions[in.Action]; ok {
+		if in.Reason != link.reason {
+			return in, badCase
+		}
+		var parseErr error
+		in.Related, parseErr = strconv.ParseUint(related, 10, 64)
+		if parseErr != nil || in.Related == 0 || strconv.FormatUint(in.Related, 10) != related {
+			return in, badCase
+		}
+		in.RelatedVersion, parseErr = strconv.ParseUint(relatedVersion, 10, 64)
+		if parseErr != nil || in.RelatedVersion == 0 || strconv.FormatUint(in.RelatedVersion, 10) != relatedVersion {
+			return in, badCase
+		}
+	} else {
+		if related != "" || relatedVersion != "" {
+			return in, badCase
+		}
+		delete(fields, "related")
+		delete(fields, "related_version")
+	}
 	if in.Action == "assign" {
 		n, parseErr := strconv.ParseUint(grant, 10, 64)
 		if parseErr != nil || n == 0 || strconv.FormatUint(n, 10) != grant || !names.MatchString(in.Assignee) || strings.ToLower(in.Assignee) != in.Assignee || in.Reason != "assigned" {
@@ -430,7 +463,7 @@ func parseDecision(body io.Reader) (decision, error) {
 		return in, badCase
 	}
 	in.ID, err = strconv.ParseUint(id, 10, 64)
-	if err != nil || in.ID == 0 {
+	if err != nil || in.ID == 0 || in.ID == in.Related {
 		return in, badCase
 	}
 	in.Version, err = strconv.ParseUint(version, 10, 64)
@@ -469,6 +502,9 @@ func (s *Server) saveDecision(r *http.Request, in decision) (any, error) {
 	actor, err := s.openOwner(new(owner), blob)
 	if err != nil {
 		return nil, err
+	}
+	if link, ok := linkActions[in.Action]; ok {
+		return s.changeLink(ctx, tx, actor.Name, in, link)
 	}
 	var c incident
 	if err = c.read(tx.QueryRowContext(ctx, caseSelect+" AND id=? FOR UPDATE", s.workspace, s.location, in.ID)); err != nil {

@@ -1,0 +1,99 @@
+.duplicate-cases {
+  border-top: 1px solid var(--response-border);
+}
+.duplicate-cases small {
+  display: block;
+}
+.duplicate-cases[open] {
+  padding-bottom: 12px;
+}
+.duplicate-cases > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 12px 0;
+  min-height: 44px;
+  color: var(--response-link);
+}
+.duplicate-cases form,
+.compare-heading,
+.duplicate-cases .duplicate-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.duplicate-cases form input {
+  margin: 0;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 16px;
+}
+.duplicate-cases form button,
+.compare-heading button,
+.duplicate-cases .duplicate-row {
+  min-height: 44px;
+  color: var(--response-link);
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+.duplicate-cases form button {
+  background: var(--soft);
+}
+.duplicate-rows {
+  max-height: min(34vh, 250px);
+  overflow: auto;
+  margin: 4px 0;
+}
+.duplicate-cases .duplicate-row {
+  width: 100%;
+  text-align: left;
+  font-size: 13px;
+  border: 1px solid transparent;
+}
+.duplicate-cases .duplicate-row:is(:hover, :focus-visible) {
+  background: var(--soft);
+  border-color: var(--response-border);
+  outline-offset: -2px;
+}
+.duplicate-comparison {
+  margin: 10px 0;
+  border-radius: 10px;
+  border: 1px solid var(--response-border);
+  padding: 0 12px 12px;
+  scroll-margin-block: 16px;
+}
+.duplicate-comparison:focus-visible {
+  outline: 2px solid var(--response-link);
+}
+.compared-case + .compared-case {
+  border-top: 1px solid var(--response-border);
+  padding-top: 8px;
+  margin-top: 8px;
+}
+.duplicate-comparison .owner-case-evidence {
+  margin-top: 8px;
+}
+.duplicate-cases .link-decision {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--response-border);
+}
+.link-decision label,
+.link-decision .primary {
+  margin: 0;
+}
+.link-decision select {
+  font-size: 16px;
+}
+.duplicate-cases .link-decision .primary {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+}
+.response-case small.case-group {
+  color: var(--response-link);
+  font-weight: 600;
+}

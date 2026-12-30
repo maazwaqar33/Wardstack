@@ -40,11 +40,12 @@ var sections = []section{
 	{"heartbeats", "workspace_id,location_id,source_id,event_id,observed_at,received_at,revision,linux_arch,logical_cpus,pending,quarantined,refused,memory_total_mib,memory_available_mib,spool_total_mib,spool_available_mib"},
 	{"signal_gaps", "id,workspace_id,location_id,source_id,cert_sha256,last_seen,opened_at,closed_at,resolution,rule_version"},
 	{"incidents", "id,workspace_id,location_id,source_id,rule_code,rule_version,bucket_at,first_at,last_at,hits,peak,priority,state,version,closed_at,notify_state,notify_attempts,notify_error,notify_next_at,notify_updated_at,assigned_operator,assigned_grant"},
+	{"incident_links", "workspace_id,location_id,primary_id,duplicate_id,linked_at"},
 	{"notification_recipients", "workspace_id,location_id,incident_id,recipient,route_digest,delivery_state,attempts,failure,next_at,updated_at,lease_version"},
 	{"notification_attempts", "id,workspace_id,location_id,incident_id,recipient,lease_version,attempt,route_kind,started_at,finished_at,outcome,failure"},
 	{"notification_escalations", "workspace_id,location_id,incident_id,recipient,route_digest,due_at,stopped_at,delivery_state,attempts,failure,next_at,updated_at,lease_version"},
 	{"notification_webhooks", "workspace_id,location_id,incident_id,recipient,route_digest,webhook_only,priority,delivery_state,attempts,failure,next_at,updated_at,lease_version"},
-	{"incident_steps", "workspace_id,location_id,incident_id,version,changed_at,action,reason,hits,actor_name,previous_operator,next_operator"},
+	{"incident_steps", "workspace_id,location_id,incident_id,version,changed_at,action,reason,hits,actor_name,previous_operator,next_operator,related_id,related_version"},
 	{"access_audit", "id,occurred_at,operation,workspace_id,location_id,source_id,operator_name"},
 }
 
@@ -266,6 +267,17 @@ func reconcile(ctx context.Context, tx *sql.Tx, counts map[string]int64) (map[st
 	var bad bool
 	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM heartbeats h LEFT JOIN signal_clock c
  USING(workspace_id,location_id) WHERE h.revision IS NOT NULL AND (c.revision IS NULL OR h.revision>c.revision))`).Scan(&bad)
+	if err != nil {
+		return nil, err
+	}
+	if bad {
+		return nil, invalidArchive
+	}
+	// Foreign keys enforce scope. Reject chains (including cycles and
+	// self-links) and groups that exceed the incident review limit.
+	err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM incident_links a JOIN incident_links b
+ ON b.workspace_id=a.workspace_id AND b.location_id=a.location_id AND b.duplicate_id=a.primary_id)
+ OR EXISTS(SELECT 1 FROM incident_links GROUP BY workspace_id,location_id,primary_id HAVING COUNT(*)>20)`).Scan(&bad)
 	if err != nil {
 		return nil, err
 	}

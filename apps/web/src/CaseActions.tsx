@@ -95,11 +95,13 @@ type Prompt = keyof typeof reasons;
 type Summary = Pick<Incident, "id" | "title" | "asset">;
 
 function Confirmation({
+  owner,
   incident,
   choice,
   confirm,
   cancel,
 }: {
+  owner: boolean;
   incident: Summary;
   choice: Prompt;
   confirm: (reason: Reason) => void;
@@ -153,6 +155,11 @@ function Confirmation({
             {choice === "Blocked" && (
               <span className="decision-note">
                 Only review pauses. The incident stays active.
+              </span>
+            )}
+            {owner && reason === "duplicate" && (
+              <span className="decision-note">
+                Dismissal only. Link duplicates in incident details.
               </span>
             )}
           </Dialog.Description>
@@ -336,6 +343,7 @@ export function DecisionMenu({
       </Dropdown.Root>
       {choice && (
         <Confirmation
+          owner={owner}
           incident={incident}
           choice={choice}
           cancel={cancel}
