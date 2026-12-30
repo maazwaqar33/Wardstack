@@ -8,10 +8,10 @@ Use the private TLS settings in the installation guide. Point `WARDSTACK_DB_PASS
 
 | Account | Grants in the wardstack schema |
 | --- | --- |
-| wardstack_retention | SELECT and DELETE on heartbeats, signal_gaps, incidents and review_history. SELECT, INSERT and DELETE on access_audit. SELECT, INSERT and UPDATE on retention_state. |
+| wardstack_retention | SELECT and DELETE on heartbeats, signal_gaps, incidents, review_history and inventory_decisions. SELECT, INSERT and DELETE on access_audit. SELECT, INSERT and UPDATE on retention_state. |
 | wardstack_export | SELECT on workspace_id, location_id, source_id, event_id, received_at and observed_at in heartbeats. SELECT and INSERT on access_audit. |
-| wardstack_backup | SELECT on wardstack_schema, sources, heartbeats, signal_clock, signal_gaps, incidents, incident_steps, review_history and retention_state. SELECT on singleton, revision and protected_record in installation_owner. SELECT and INSERT on access_audit. |
-| wardstack_restore | On a fresh recovery target only, SELECT across the schema. INSERT on installation_owner, sources, retention_state, signal_clock, heartbeats, signal_gaps, incidents, incident_steps, review_history and access_audit. DELETE on heartbeats, signal_gaps, incidents, review_history and access_audit for expiry during recovery. Remove this account after the drill. |
+| wardstack_backup | SELECT on wardstack_schema, sources, heartbeats, signal_clock, signal_gaps, incidents, incident_steps, review_history, inventory_decisions and retention_state. SELECT on singleton, revision and protected_record in installation_owner. SELECT and INSERT on access_audit. |
+| wardstack_restore | On a fresh recovery target only, SELECT across the schema. INSERT on installation_owner, sources, retention_state, signal_clock, heartbeats, signal_gaps, incidents, incident_steps, review_history, inventory_decisions and access_audit. DELETE on heartbeats, signal_gaps, incidents, review_history, inventory_decisions and access_audit for expiry during recovery. Remove this account after the drill. |
 
 Backups and restores have installation-wide audit entries at workspace and location zero. Export, hold and deletion entries use the selected location. The audit records an approved archive creation before publication. Keep the successful command receipt as evidence of the completed file.
 
@@ -23,6 +23,7 @@ Backups and restores have installation-wide audit entries at workspace and locat
 | Resolved gaps | Over 90 days | Closing time |
 | Resolved or dismissed incidents and their decision history | Over 90 days | Case closing time |
 | Agent review history | Over 180 days | Change time |
+| Inventory decisions | Over 180 days by default | Stored UTC expiry set when the owner decides |
 | Location audit | Over 180 days | Operation time |
 
 These are lab defaults. Confirm the policy before enabling deletion. Review the preview for one location with
@@ -44,6 +45,8 @@ bin/archive -workspace 1 -location 1 -apply retention
 ```
 
 Each batch checks the hold again and commits the deletion, cumulative counters and audit entry together. Preview again to check the backlog. There is no background deletion or backup rotation. Manage exported files, backup media and installation audit history separately.
+
+Inventory decisions use the expiry recorded when saved. Expired decisions leave the owner history even if a location hold preserves their database rows. The same holds and expiry apply during restore. Evidence revisions can refer to heartbeats that have already aged out. The audit export includes `inventory.reviewed` and `inventory.follow_up`.
 
 ## Set up the archive keys
 
@@ -68,7 +71,7 @@ Exports stop at 100,000 rows. Split larger windows. All archive outputs require 
 
 ## Back up and recover
 
-1. Avoid concurrent schema changes. With the backup account, run `bin/archive -file "$BACKUP" backup`. Keep the receipt and the matching Wardstack build. The consistent InnoDB snapshot includes the encrypted owner record, sources with review schedules and pending evidence, review history, observations, revision clocks, gap history, incidents including their notification state, owner decisions, audit and retention state. It excludes sessions, unredeemed grants, service keys, configuration, agent queues and database accounts. The lab limit is one million rows across all sections.
+1. Avoid concurrent schema changes. With the backup account, run `bin/archive -file "$BACKUP" backup`. Keep the receipt and the matching Wardstack build. The consistent InnoDB snapshot includes the encrypted owner record, sources with review schedules and pending evidence, review history, inventory decisions, observations, revision clocks, gap history, incidents including their notification state, owner decisions, audit and retention state. It excludes sessions, unredeemed grants, service keys, configuration, agent queues and database accounts. The lab limit is one million rows across all sections.
 2. On the recovery machine set the archive identity. Run `bin/archive -file "$BACKUP" -sha256 "$TRUSTED_DIGEST" verify` without database access. Compare the counts with the receipt. This checks decryption, the schema fingerprint, complete stream and section counts. Rehearse an actual restore to validate database compatibility.
 3. Prepare a separate, empty MySQL 8.4 target with strict SQL mode and verified TLS. Run the matching `bin/migrate` first. Keep all services stopped. Check the target address and use its temporary restore account. Review changes to holds, owner credentials and deletions since the snapshot. A backup cannot know about later changes. If a newer hold affects the snapshot, preserve it and resolve the hold before proceeding.
 4. Run `bin/archive -file "$BACKUP" -sha256 "$TRUSTED_DIGEST" -apply restore`. The command refuses populated tables and checks the migration journal, storage engine, row counts and revision clocks. It reapplies expiry at recovery time, respects holds captured in the backup and reports the expired counts separately. The restore audit entry adds one row after reconciliation.

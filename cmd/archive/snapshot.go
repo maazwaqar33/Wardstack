@@ -30,6 +30,7 @@ var sections = []section{
 	{"installation_owner", "singleton,revision,protected_record"},
 	{"sources", "cert_sha256,workspace_id,location_id,source_id,revoked_at,last_seen,review_days,review_version,review_due_at,review_captured_at,review_signal_at,review_outcome"},
 	{"review_history", "workspace_id,location_id,source_id,version,changed_at,action,reason,review_days,due_at,captured_at,signal_at"},
+	{"inventory_decisions", "workspace_id,location_id,source_id,revision,reference_revision,observed_at,decided_at,expires_at,decision,cpu_version,memory_version,spool_version,threshold_percent,cpu_result,memory_result,spool_result"},
 	{"signal_clock", "workspace_id,location_id,revision"},
 	{"heartbeats", "workspace_id,location_id,source_id,event_id,observed_at,received_at,revision,linux_arch,logical_cpus,pending,quarantined,refused,memory_total_mib,memory_available_mib,spool_total_mib,spool_available_mib"},
 	{"signal_gaps", "id,workspace_id,location_id,source_id,cert_sha256,last_seen,opened_at,closed_at,resolution,rule_version"},

@@ -2,6 +2,7 @@ package access
 
 import (
 	"context"
+	"database/sql"
 	"net/http"
 	"net/url"
 	"sort"
@@ -42,11 +43,12 @@ type capacityReading struct {
 }
 
 type inventoryHistory struct {
-	Prior      []capacityReading  `json:"prior_capacity"`
-	Assessment capacityAssessment `json:"assessment"`
-	Source     uint64             `json:"source,string"`
-	Versions   []inventoryVersion `json:"versions"`
-	Partial    bool               `json:"partial"`
+	Decisions  []inventoryDecision `json:"decisions"`
+	Prior      []capacityReading   `json:"prior_capacity"`
+	Assessment capacityAssessment  `json:"assessment"`
+	Source     uint64              `json:"source,string"`
+	Versions   []inventoryVersion  `json:"versions"`
+	Partial    bool                `json:"partial"`
 }
 
 func sameTotal(a, b *uint64) bool {
@@ -146,31 +148,39 @@ func (s *Server) inventory(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
+	samples, err := s.inventorySamples(ctx, s.db, source, high)
+	if err != nil {
+		reply(w, nil, err)
+		return
+	}
+	history := inventoryVersions(samples, source)
+	history.assess(time.Now().UTC(), len(samples) > maxInventorySamples)
+	history.Decisions, err = s.inventoryDecisions(ctx, source)
+	reply(w, history, err)
+}
+
+type inventoryReader interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
+func (s *Server) inventorySamples(ctx context.Context, db inventoryReader, source, high uint64) ([]observation, error) {
 	// Match the source_window index and bound the work before reordering.
-	rows, err := s.db.QueryContext(ctx, `SELECT revision,observed_at,linux_arch,logical_cpus,memory_total_mib,memory_available_mib,spool_total_mib,spool_available_mib
+	rows, err := db.QueryContext(ctx, `SELECT revision,observed_at,linux_arch,logical_cpus,memory_total_mib,memory_available_mib,spool_total_mib,spool_available_mib
  FROM heartbeats WHERE workspace_id=? AND location_id=? AND source_id=?
  AND received_at>=UTC_TIMESTAMP(6)-INTERVAL 1 DAY AND received_at<=UTC_TIMESTAMP(6)
  AND revision<=? ORDER BY received_at DESC,revision DESC LIMIT ?`,
 		s.workspace, s.location, source, high, maxInventorySamples+1)
 	if err != nil {
-		reply(w, nil, err)
-		return
+		return nil, err
 	}
 	defer rows.Close()
 	var samples []observation
 	for rows.Next() {
 		var sample observation
 		if err := rows.Scan(&sample.Revision, &sample.Observed, &sample.Arch, &sample.CPUs, &sample.MemoryTotal, &sample.MemoryAvailable, &sample.SpoolTotal, &sample.SpoolAvailable); err != nil {
-			reply(w, nil, err)
-			return
+			return nil, err
 		}
 		samples = append(samples, sample)
 	}
-	if err := rows.Err(); err != nil {
-		reply(w, nil, err)
-		return
-	}
-	history := inventoryVersions(samples, source)
-	history.assess(time.Now().UTC(), len(samples) > maxInventorySamples)
-	reply(w, history, nil)
+	return samples, rows.Err()
 }

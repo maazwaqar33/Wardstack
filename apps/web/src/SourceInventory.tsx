@@ -2,6 +2,12 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Inventory, type History, type Capacity } from "./Inventory";
 import { assess, type Assessment } from "./inventoryRules";
 import { Search } from "lucide-react";
+import {
+  InventoryDecisions,
+  decisionRequest,
+  validDecision,
+  type SavedAssessment,
+} from "./InventoryDecisions";
 
 const watchLimit = 10;
 function validHistory(h: History, source: string) {
@@ -19,6 +25,10 @@ function validHistory(h: History, source: string) {
     ].every((n) => n === undefined || (Number.isSafeInteger(n) && n >= 0));
   return (
     h?.source === source &&
+    (h.decisions === undefined ||
+      (Array.isArray(h.decisions) &&
+        h.decisions.length <= 20 &&
+        h.decisions.every(validDecision))) &&
     typeof h.partial === "boolean" &&
     assessment &&
     validDate(assessment.assessed_at) &&
@@ -63,11 +73,17 @@ export function SourceInventory({ expired }: { expired: () => void }) {
   } | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const [decisionError, setDecisionError] = useState("");
   const [remaining, schedule] = useState(0);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   function clear() {
     request.current?.abort();
+    setSaving(false);
+    setChoosing(false);
+    setDecisionError("");
     setPending(false);
     setError("");
     setResult(null);
@@ -75,10 +91,12 @@ export function SourceInventory({ expired }: { expired: () => void }) {
   }
 
   async function load(source: string) {
+    if (saving || choosing) return;
     request.current?.abort();
     const current = new AbortController();
     request.current = current;
     setError("");
+    setDecisionError("");
     setPending(true);
     try {
       const res = await fetch(
@@ -107,7 +125,10 @@ export function SourceInventory({ expired }: { expired: () => void }) {
       if (!current.signal.aborted)
         setResult((old) => ({
           history,
-          assessment: assess(history, old?.assessment),
+          assessment: assess(
+            history,
+            decisionError ? undefined : old?.assessment,
+          ),
         }));
     } catch {
       if (!current.signal.aborted) {
@@ -118,16 +139,79 @@ export function SourceInventory({ expired }: { expired: () => void }) {
       if (!current.signal.aborted) setPending(false);
     }
   }
+  async function saveDecision(decision: SavedAssessment["decision"]) {
+    if (!result?.history.assessment || pending || saving || decisionError)
+      return;
+    const payload = decisionRequest(
+      result.assessment,
+      result.history.assessment.threshold_percent,
+      decision,
+    );
+    const current = new AbortController();
+    request.current = current;
+    setSaving(true);
+    try {
+      const res = await fetch("/v1/inventory/decisions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Wardstack": "1" },
+        signal: current.signal,
+        body: JSON.stringify(payload),
+      });
+      if (current.signal.aborted) return;
+      if (res.status === 403) {
+        clear();
+        expired();
+        return;
+      }
+      if (!res.ok) {
+        schedule(0);
+        setDecisionError(
+          res.status === 409
+            ? "This reading changed, expired or was already reviewed. Refresh inventory to see the latest result."
+            : res.status === 404
+              ? "This source is no longer active."
+              : res.status === 429
+                ? "Wait one minute, then refresh inventory."
+                : "Couldn’t confirm the decision. Refresh inventory before trying again.",
+        );
+        return;
+      }
+      const saved: SavedAssessment = await res.json();
+      if (current.signal.aborted) return;
+      if (
+        !validDecision(saved) ||
+        saved.revision !== payload.revision ||
+        saved.decision !== decision
+      )
+        throw Error();
+      setResult({
+        ...result,
+        history: {
+          ...result.history,
+          decisions: [saved, ...(result.history.decisions ?? [])].slice(0, 20),
+        },
+      });
+    } catch {
+      if (!current.signal.aborted) {
+        schedule(0);
+        setDecisionError(
+          "Couldn’t confirm the decision. Refresh inventory before trying again.",
+        );
+      }
+    } finally {
+      if (!current.signal.aborted) setSaving(false);
+    }
+  }
   useEffect(() => {
     const source = result?.history.source;
-    if (!remaining || pending || !source || error) return;
+    if (!remaining || pending || saving || choosing || !source || error) return;
     const t = window.setInterval(() => {
       if (document.hidden) return;
       schedule((n) => n - 1);
       void load(source);
     }, 60000);
     return () => window.clearInterval(t);
-  }, [result, remaining, pending, error]);
+  }, [result, remaining, pending, saving, choosing, error]);
 
   function lookup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -145,10 +229,11 @@ export function SourceInventory({ expired }: { expired: () => void }) {
             inputMode="numeric"
             pattern="[1-9][0-9]{0,19}"
             placeholder="Positive numeric ID"
+            disabled={saving}
             onChange={clear}
           />
         </label>
-        <button className="primary" disabled={pending}>
+        <button className="primary" disabled={pending || saving}>
           <Search size={17} />
           {pending
             ? "Loading inventory…"
@@ -188,7 +273,16 @@ export function SourceInventory({ expired }: { expired: () => void }) {
             </small>
           </div>
           <div aria-live="polite" aria-busy={pending}>
-            <Inventory history={result.history} findings={result.assessment} />
+            <Inventory history={result.history} findings={result.assessment}>
+              <InventoryDecisions
+                history={result.history}
+                saving={saving}
+                pending={pending}
+                error={decisionError}
+                onOpen={setChoosing}
+                onSave={saveDecision}
+              />
+            </Inventory>
           </div>
         </>
       )}

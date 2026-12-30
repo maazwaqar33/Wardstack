@@ -7,6 +7,8 @@ import {
   CircleCheck,
 } from "lucide-react";
 import "./inventory.css";
+import type { ReactNode } from "react";
+import type { SavedAssessment } from "./InventoryDecisions";
 import { Findings } from "./InventoryFindings";
 import { assess, type Assessment } from "./inventoryRules";
 
@@ -32,6 +34,7 @@ export type Version = Capacity & {
 type Reading = "ok" | "low" | "stale" | "unknown" | "incomplete";
 export type History = {
   source?: string;
+  decisions?: SavedAssessment[];
   prior_capacity?: CapacityReading[];
   assessment?: {
     assessed_at: string;
@@ -160,8 +163,10 @@ export function Inventory({
   history,
   sample = false,
   findings,
+  children,
 }: {
   history: History;
+  children?: ReactNode;
   findings?: Assessment;
   sample?: boolean;
 }) {
@@ -215,6 +220,7 @@ export function Inventory({
         assessment={findings ?? assess(history)}
         threshold={assessment?.threshold_percent}
       />
+      {children}
       {latest && (
         <details>
           <summary>

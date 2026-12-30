@@ -1,0 +1,25 @@
+CREATE TABLE inventory_decisions (
+  workspace_id BIGINT UNSIGNED NOT NULL,
+  location_id BIGINT UNSIGNED NOT NULL,
+  source_id BIGINT UNSIGNED NOT NULL,
+  revision BIGINT UNSIGNED NOT NULL,
+  reference_revision BIGINT UNSIGNED NULL,
+  observed_at DATETIME(6) NOT NULL,
+  decided_at DATETIME(6) NOT NULL,
+  expires_at DATETIME(6) NOT NULL,
+  decision ENUM('reviewed','follow_up') NOT NULL,
+  cpu_version SMALLINT UNSIGNED NOT NULL,
+  memory_version SMALLINT UNSIGNED NOT NULL,
+  spool_version SMALLINT UNSIGNED NOT NULL,
+  threshold_percent TINYINT UNSIGNED NOT NULL,
+  cpu_result ENUM('Pass','Fail','Unknown','Not applicable') NOT NULL,
+  memory_result ENUM('Pass','Fail','Unknown') NOT NULL,
+  spool_result ENUM('Pass','Fail','Unknown') NOT NULL,
+  PRIMARY KEY (workspace_id,location_id,source_id,revision),
+  KEY inventory_recent (workspace_id,location_id,source_id,decided_at,revision),
+  KEY inventory_expiry (workspace_id,location_id,expires_at,source_id,revision),
+  CONSTRAINT inventory_source FOREIGN KEY (workspace_id,location_id,source_id)
+    REFERENCES sources (workspace_id,location_id,source_id),
+  CONSTRAINT inventory_threshold CHECK (threshold_percent BETWEEN 1 AND 100),
+  CONSTRAINT inventory_expiration CHECK (expires_at > decided_at)
+) ENGINE=InnoDB

@@ -21,6 +21,8 @@ var rules = []expiry{
 	{"signal_gaps", "closed_at", "closed_at,id", 90},
 	{"incidents", "closed_at", "closed_at,id", 90},
 	{"review_history", "changed_at", "changed_at,source_id,version", 180},
+	// Each assessment carries the expiry set by the policy at decision time.
+	{"inventory_decisions", "expires_at", "expires_at,source_id,revision", 0},
 	{"access_audit", "occurred_at", "occurred_at,id", 180},
 }
 

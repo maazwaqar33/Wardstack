@@ -224,6 +224,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var result any
 	var err error
 	switch r.URL.Path {
+	case "/v1/inventory/decisions":
+		r.Body = http.MaxBytesReader(w, r.Body, 2048)
+		result, err = s.recordInventoryDecision(r)
+		if incidentError(w, err) {
+			return
+		}
 	case "/v1/reviews":
 		r.Body = http.MaxBytesReader(w, r.Body, 2048)
 		result, err = s.recordReview(r)
