@@ -31,6 +31,10 @@ func mailbox(value string) bool {
 }
 
 func loadRelay() (*relay, error) {
+	if os.Getenv("WARDSTACK_SMTP_ADDR") == "" && os.Getenv("WARDSTACK_SMTP_CA") == "" &&
+		os.Getenv("WARDSTACK_SMTP_FROM") == "" && os.Getenv("WARDSTACK_SMTP_TO") == "" {
+		return nil, nil
+	}
 	address, err := secure.Address(os.Getenv("WARDSTACK_SMTP_ADDR"))
 	if err != nil {
 		return nil, err

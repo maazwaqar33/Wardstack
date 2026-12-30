@@ -20,9 +20,9 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with an optional private webhook destination, limited payloads and delivery reporting. Preserve the current single-recipient configuration as the default. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with normalized event types. Document source and scope identifiers, timestamps and outcomes before correlating evidence. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
-3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
+3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
 
 **Proposed lab targets.** Revisit the budgets with the owner on representative hardware. Measure 30 minutes of idle agent operation against 1% of one CPU core, 64 MiB RSS and 2 KiB/s. Then exercise ten synthetic agents at 100 events per second in aggregate for 30 minutes and a one-minute burst at 500 per second. Reconcile acknowledged IDs, deferrals and duplicates. Measure p95 time to a case against five seconds and missed heartbeat notification against two reporting intervals plus 15 seconds. Use a safe resource limit and stop on disk or memory pressure. These are targets, not capacity claims.
@@ -38,7 +38,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 1 | 1A · Owner and operator access | Guided setup, source permissions, operator invitations, device registration, inventory roles and scheduled account review | Verify scope and role limits, recovery, expiry, source permissions, revocation, account export approvals, evidence gaps and re-enrollment after restore |
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
 | 3 | 1C · Incidents | Indexed change hints, optional faster polling, case filters, history and owner decisions | Measure latency and query plans under skew. Verify pagination, version conflicts and permissions |
-| 4 | 1D · Delivery and response | Recipient history, targeted retries, quiet periods, fallback mailbox and acknowledgement escalation | Use a local mail sink. Verify recipient isolation, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
+| 4 | 1D · Delivery and response | Recipient history, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation and private webhooks | Use isolated receivers. Verify scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Existing archive, package and Compose paths | Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
 | 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, release codebooks, occurrence trends, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
@@ -117,7 +117,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 - [x] Deliver scoped queued notifications through a local TLS receiver with competing workers and bounded retries.
 - [x] Verify outage recovery, accepted-message suppression and delivery status reporting.
 - [ ] Configure approved recipients, escalation schedules, quiet periods and persistent failure alerts.
-- [ ] Verify an approved relay and document ambiguous deliveries and post-restore reconciliation.
+- [ ] Verify the relay and private webhook and document ambiguous deliveries and post-restore reconciliation.
 - [x] Preview case responses with protected-owner checks, impact, cancellation and rollback guidance.
 - [ ] Validate policy restrictions for the last administrator, service dependencies and emergency access.
 - [ ] Simulate two distinct approvers, expiry, conflict, cancellation, rollback and post-action verification without executing changes.
@@ -127,7 +127,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 - [ ] Set retention by signal and verify disk-pressure handling, key rotation, deletion and reapplication of holds after restore.
 - [ ] Verify independent audit continuity and separate receipt custody through a recovery drill.
 - [x] Time the encrypted restore command separately and verify the restored synthetic records.
-- [ ] Measure recovery point and recovery time, including replay, re-enrollment and pending mail reconciliation.
+- [ ] Measure recovery point and recovery time, including replay, re-enrollment and pending notification reconciliation.
 
 ### 1E · Operator experience and deployment
 
@@ -303,6 +303,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Private webhook delivery · 30 December 2026
+
+The [notification worker](notifications.md#private-webhook) can send a limited incident summary to a private HTTPS receiver on its own or alongside email. The owner report separates webhook acceptance from email delivery and human acknowledgement. The sample shows an accepted webhook while one email retries.
+
+Migrations 030–031, role grants, deployment and verification remain pending. Use an isolated receiver to check certificate and scope requirements, payload limits, retries, duplicate handling, route changes and recovery across both delivery modes.
 
 ## Delivery history and acknowledgement · 30 December 2026
 

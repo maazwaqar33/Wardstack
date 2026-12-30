@@ -43,6 +43,7 @@ var sections = []section{
 	{"notification_recipients", "workspace_id,location_id,incident_id,recipient,route_digest,delivery_state,attempts,failure,next_at,updated_at,lease_version"},
 	{"notification_attempts", "id,workspace_id,location_id,incident_id,recipient,lease_version,attempt,route_kind,started_at,finished_at,outcome,failure"},
 	{"notification_escalations", "workspace_id,location_id,incident_id,recipient,route_digest,due_at,stopped_at,delivery_state,attempts,failure,next_at,updated_at,lease_version"},
+	{"notification_webhooks", "workspace_id,location_id,incident_id,recipient,route_digest,webhook_only,priority,delivery_state,attempts,failure,next_at,updated_at,lease_version"},
 	{"incident_steps", "workspace_id,location_id,incident_id,version,changed_at,action,reason,hits"},
 	{"access_audit", "id,occurred_at,operation,workspace_id,location_id,source_id,operator_name"},
 }

@@ -7,9 +7,15 @@ import (
 
 // Reserve a separate route for the acknowledgement deadline. It never
 // contributes to the normal recipient count or primary retry schedule.
-const escalation = 9
+const (
+	escalation       = 9
+	webhookRecipient = 10
+)
 
 func (j job) table() string {
+	if j.recipient == webhookRecipient {
+		return "notification_webhooks"
+	}
 	if j.recipient == escalation {
 		return "notification_escalations"
 	}
@@ -28,6 +34,8 @@ func (j job) schedule(ctx context.Context, tx *sql.Tx, p policy) error {
 func (j job) startAttempt(ctx context.Context, tx *sql.Tx, p policy) error {
 	kind := "additional"
 	switch {
+	case j.recipient == webhookRecipient:
+		kind = "webhook"
 	case j.recipient == escalation:
 		kind = "escalation"
 	case j.recipient == 1 && p.attempt > 0 && j.attempt >= p.attempt:

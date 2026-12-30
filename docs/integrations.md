@@ -24,8 +24,8 @@ Each command that uses MySQL takes `WARDSTACK_DB_ADDR` (private IP and port), `W
 
 | Command and database account | Required access |
 | --- | --- |
-| migrate · wardstack_migrate | CREATE and REFERENCES on the schema. Grant CREATE, ALTER and INSERT together on sources, heartbeats, signal_gaps, incidents, access_audit, inventory_decisions and enrollment_grants, including when pre-granting before table creation. SELECT, INSERT and UPDATE on wardstack_schema. |
-| access · wardstack_access | SELECT, INSERT, UPDATE on installation_owner and management_operators. SELECT, INSERT, DELETE on enrollment_grants. SELECT and INSERT on access_audit. SELECT and INSERT on sources with UPDATE limited to cert_sha256, revoked_at, last_seen, review_days, review_version, review_due_at, review_captured_at, review_signal_at, review_outcome, account_version, account_days, account_due_at, account_feed and collection_mask. SELECT and INSERT on account_snapshots with UPDATE limited to decision and decided_at. SELECT and INSERT on review_history and inventory_decisions. SELECT on signal_clock and heartbeats. Apply [delivery and acknowledgement grants](notifications.md#database-grants) even with mail disabled. |
+| migrate · wardstack_migrate | CREATE and REFERENCES on the schema. Grant CREATE, ALTER and INSERT together on sources, heartbeats, signal_gaps, incidents, access_audit, inventory_decisions, enrollment_grants and notification_attempts, including when pre-granting before table creation. SELECT, INSERT and UPDATE on wardstack_schema. |
+| access · wardstack_access | SELECT, INSERT, UPDATE on installation_owner and management_operators. SELECT, INSERT, DELETE on enrollment_grants. SELECT and INSERT on access_audit. SELECT and INSERT on sources with UPDATE limited to cert_sha256, revoked_at, last_seen, review_days, review_version, review_due_at, review_captured_at, review_signal_at, review_outcome, account_version, account_days, account_due_at, account_feed and collection_mask. SELECT and INSERT on account_snapshots with UPDATE limited to decision and decided_at. SELECT and INSERT on review_history and inventory_decisions. SELECT on signal_clock and heartbeats. Apply [delivery and acknowledgement grants](notifications.md#database-grants) even with notification delivery disabled. |
 | control-plane · wardstack_ingest | SELECT on sources and UPDATE on last_seen. SELECT and INSERT on heartbeats, signal_clock and signal_gaps. UPDATE on signal_clock.revision and the id, closed_at and resolution columns of signal_gaps. |
 | coverage · wardstack_reader | SELECT on workspace_id, location_id, source_id, last_seen and revoked_at in sources. SELECT on id, workspace_id, location_id, source_id, last_seen, opened_at, closed_at, resolution and rule_version in signal_gaps. This account can read all lab locations. |
 
@@ -59,7 +59,7 @@ The owner record stores the names and profile encrypted with the installation va
 
 #### Upgrade to scoped readings
 
-Drain agent queues where possible, stop affected services and [back up](recovery.md) with the installed build. Update the migration grants and run `bin/migrate` through 029. Update the access grants above and the [notification grants](notifications.md#database-grants). Deploy matching controller, access service, web and archive builds together before restarting agents. Keep older controllers offline. They cannot enforce per-source approvals.
+Drain agent queues where possible, stop affected services and [back up](recovery.md) with the installed build. Update the migration grants and run `bin/migrate` through 031. Update the access grants above and the [notification grants](notifications.md#database-grants). Deploy matching controller, access service, web, notification and archive builds together before restarting agents. Keep older controllers offline. They cannot enforce per-source approvals.
 
 Migrations 024–025 preserve the previous three optional permissions for existing sources and default new sources to heartbeat and delivery counters only. Migration 026 invalidates unused enrollment and rotation codes from older builds. Issue new codes as needed. Review active permissions in Inventory history. Rotate a source certificate to change permissions.
 
@@ -69,7 +69,7 @@ If one key is lost, sign in with the other and use **Replace a passkey**. A forg
 
 ### Operators and devices
 
-Before upgrading, back up with the installed build. Apply migrations through 029. Migration 019 adds the operator directory, 020 records the operator name on audit events and 021 attributes inventory decisions. Update the access and [archive grants](recovery.md#database-access) before deploying the matching access service, console and archive command.
+Before upgrading, back up with the installed build. Apply migrations through 031. Migration 019 adds the operator directory, 020 records the operator name on audit events and 021 attributes inventory decisions. Update the access and [archive grants](recovery.md#database-access) before deploying the matching access service, console and archive command.
 
 An installation owner can delegate inventory work within the configured workspace and location. The directory accepts up to 100 active accounts and pending invitations combined. Operators can read every source in that location. There is no per-source assignment.
 
@@ -209,7 +209,7 @@ Under **Inventory history**, enter the source ID and open **Assessment**. CPU-01
 
 Open **Inventory history** in the owner console, enter a source ID and select **View inventory**. The result shows the latest observation, capacity readings and any CPU change. Expand **Snapshot history** for supporting revisions and timestamps. Use **Refresh inventory** for a new assessment. Results describe the time of lookup.
 
-Before upgrading, [back up](recovery.md) with the installed build. Apply migrations through 029, update the source grants and grant access to `account_snapshots`, `management_operators` and `inventory_decisions` as listed above and in the [recovery guide](recovery.md#database-access), then deploy the matching controller, access service, web bundle and archive tool. Update agents last. Older controllers reject the new fields and can cause samples to enter quarantine. Existing agents can continue sending their original payloads. Existing heartbeat grants and retention cover the new fields.
+Before upgrading, [back up](recovery.md) with the installed build. Apply migrations through 031, update the source grants and grant access to `account_snapshots`, `management_operators` and `inventory_decisions` as listed above and in the [recovery guide](recovery.md#database-access), then deploy the matching controller, access service, web bundle and archive tool. Update agents last. Older controllers reject the new fields and can cause samples to enter quarantine. Existing agents can continue sending their original payloads. Existing heartbeat grants and retention cover the new fields.
 
 With the [encrypted queue configured](#buffer-samples-on-linux), each reading is independently optional. For example, `bin/agent -watch -memory -spool-space` reports capacity once per minute with CPU inventory disabled.
 
@@ -241,7 +241,7 @@ The owner or reviewer sends `POST /v1/inventory/decisions` with the standard con
 
 Refresh inventory after a conflict (HTTP 409) or an uncertain save. Check the latest reading and history before deciding again. An inactive source cannot accept new decisions. [Retention and holds](recovery.md#preview-retention) govern deletion.
 
-See [local notification delivery](notifications.md) for the optional SMTP worker and owner status report. See [detection and incident review](incidents.md) for detector and owner grants. See [retention, exports and recovery](recovery.md) for dedicated accounts, hold controls and the restore drill. Retention runs on demand. Monitor database growth. Production installation, external identity providers, a distributed session store and tamper-resistant audit evidence remain future work.
+See [local notification delivery](notifications.md) for the optional worker, owner status report and [private webhook](notifications.md#private-webhook). See [detection and incident review](incidents.md) for detector and owner grants. See [retention, exports and recovery](recovery.md) for dedicated accounts, hold controls and the restore drill. Retention runs on demand. Monitor database growth. Production installation, external identity providers, a distributed session store and tamper-resistant audit evidence remain future work.
 
 ## Package and install on Linux
 
@@ -289,7 +289,7 @@ Commands are in `/usr/lib/wardstack/bin`. Each daemon runs as `wardstack-<role>`
 | access | core | 65001 | 512 MiB, 1 CPU | [Owner settings](#start-the-owner-console) and access database role. The web directory is supplied. |
 | control-plane | core | 65002 | 256 MiB, 1 CPU | Ingestion database role, listener, server certificate and key, agent CA and approved agent network |
 | detect | core | 65003 | 128 MiB, half a CPU | [Detector grants](incidents.md#run-detection-in-an-isolated-installation) and scope IDs |
-| notify | mail | 65004 | 128 MiB, half a CPU | [Relay settings and grants](notifications.md), scope IDs and approved test recipients |
+| notify | mail | 65004 | 128 MiB, half a CPU | [Notification settings and grants](notifications.md), scope IDs and an approved SMTP relay, private webhook receiver or both |
 | agent | agent | 65005 | 128 MiB, quarter CPU | [Enrolled agent](#enroll-an-agent), controller address and [queue settings](#buffer-samples-on-linux) |
 | migrate | maintenance | 65006 | 128 MiB, half a CPU in Compose | Dedicated migration role. Run explicitly, never as a daemon. |
 
@@ -297,7 +297,7 @@ Native service units and Compose profiles set a 64-task limit, 1,024 file descri
 
 1. Prepare the database and [role grants](#prepare-an-installation). Back up an existing installation before migrating. Run `/usr/lib/wardstack/bin/migrate` with only its dedicated settings.
 2. Initialize vault and setup files as the access identity using the [owner procedure](#start-the-owner-console). Set `WARDSTACK_WORKSPACE` and `WARDSTACK_LOCATION` consistently in access, detect and notify environments. Start `systemctl start wardstack-access wardstack-control-plane wardstack-detect` and verify the owner origin and enrollment listener.
-3. Enroll the agent and initialize its spool key as the agent identity. Start `systemctl start wardstack-agent`. The default collects a minute heartbeat. Add only approved inventory flags through an agent unit override replacing `ExecStart`. Start `wardstack-notify` separately after the relay drill. Enable boot startup only after validation.
+3. Enroll the agent and initialize its spool key as the agent identity. Start `systemctl start wardstack-agent`. The default collects a minute heartbeat. Add only approved inventory flags through an agent unit override replacing `ExecStart`. Start `wardstack-notify` separately after a delivery drill with isolated receivers. Enable boot startup only after validation.
 
 ### Compose services
 
@@ -322,12 +322,12 @@ docker compose --profile agent up -d --pull never
 
 Start the core services first. Verify the owner HTTPS endpoint and check the controller logs before starting the agent. If the controller is unavailable at startup, the agent can keep the first sample pending until its next minute tick. Confirm delivery with the coverage reader or owner inventory. A running container alone does not confirm that the sample arrived.
 
-Use `--profile mail` only with an approved relay. Avoid starting all profiles at once. Build solely from the extracted application directory. The image starts from scratch and contains the packaged output. The repository root is excluded from Docker builds. Protect the local image store and record the built image ID.
+The `mail` profile runs the notification worker for both SMTP and private webhooks. Use `--profile mail` only with approved destinations. For webhooks, set the matching workspace and location IDs in `notify/service.env` as well as in the Compose environment. Mount the issuer, client certificate and private key under `/etc/wardstack/notify` for the worker. Avoid starting all profiles at once. Build solely from the extracted application directory. The image starts from scratch and contains the packaged output. The repository root is excluded from Docker builds. Protect the local image store and record the built image ID.
 
 ### Verify, upgrade and roll back
 
 Check service logs for startup failures and repeated restarts. Verify the HTTPS name and certificate with the configured trust root. Confirm access setup or sign-in, the enrolled source ID, a fresh heartbeat and a successful detector pass. Use the [coverage reader](#enroll-an-agent) or owner inventory to confirm receipt. With the agent stopped, verify pending, quarantined and refused counts using `agent -status`. Preserve state across restarts. A running process alone is insufficient evidence of delivery.
 
-Before upgrading, verify both packages and preserve the previous image ID, configuration, encrypted backup, vault key, certificates and queue. Stop affected services, including the optional mail worker, before changing binaries. Drain queues where possible. Use the new package and migrate once with the dedicated account. Start the controller and owner service before newer agents. Repeat the checks above before enabling mail.
+Before upgrading, verify both packages and preserve the previous image ID, configuration, encrypted backup, vault key, certificates and queue. Stop affected services, including the optional notification worker, before changing binaries. Drain queues where possible. Use the new package and migrate once with the dedicated account. Start the controller and owner service before newer agents. Repeat the checks above before enabling delivery.
 
 If verification fails, stop the affected services. With a compatible schema, use `bash deploy/release.sh rollback "$previous_version" "$previous_deb" "$TRUSTED_PUBLIC_KEY"`, reload systemd and restore matching configuration. Compose operators can extract and rebuild the previous signed package or select the retained verified image with its matching Compose file. Recreate only the selected services. A package downgrade cannot reverse schema changes. If the schema changed, use the [matching backup and empty-target recovery procedure](recovery.md) before restarting the earlier version. Reconcile pending notifications, queue state and any events since the backup before resuming delivery.

@@ -27,7 +27,7 @@ The preview keeps changes in memory until reload. It does not contact agents or 
 
 ### Try a delayed notification
 
-Open the bell or **System health**. Expand **1 of 2 accepted** on INC-1048 to see the primary recipient’s acceptance and recipient 2’s scheduled retry. Choose **Retry recipient 2** or wait one minute. Both views show **Relay accepted** after the simulated retry. Expand **Delivery history** for the individual outcomes. On an untouched case, the first view starts a five-minute sample escalation timer. Choose **Start review** to acknowledge the incident and stop escalation. Closing the incident pauses pending attempts. Marking notifications read does not change delivery. Reload to repeat the example. No message leaves the preview. The [owner delivery report](notifications.md) uses a separate installation.
+Open the bell or **System health**. Expand **1 of 2 accepted** on INC-1048 to see the primary recipient’s acceptance and recipient 2’s scheduled retry. The separate **Private webhook** already shows **Receiver accepted**. Choose **Retry recipient 2** or wait one minute. Both views show **Relay accepted** after the simulated retry. Expand **Delivery history** to compare the webhook and email attempts. On an untouched case, the first view starts a five-minute sample escalation timer. Choose **Start review** to acknowledge the incident and stop escalation. Closing the incident pauses pending attempts. Marking notifications read does not change delivery. Reload to repeat the example. The preview sends no mail or webhook requests. The [owner delivery report](notifications.md) uses a separate installation.
 
 ## Interface conventions
 

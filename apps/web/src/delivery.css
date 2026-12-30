@@ -19,6 +19,22 @@
   justify-content: space-between;
   flex-wrap: wrap;
 }
+.delivery-channel {
+  padding-block: 6px;
+}
+.delivery-channel strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.delivery-channel strong svg {
+  color: var(--muted);
+}
+.sample-delivery .delivery-channel {
+  border-top: 1px solid var(--delivery-rule);
+  padding-block: 10px;
+}
 .delivery-status {
   font-weight: 640;
   color: var(--delivery-accent);
@@ -132,7 +148,7 @@
   padding: 15px;
   margin: 16px 0;
 }
-.sample-delivery > .delivery-title > span:last-child {
+.sample-delivery > .delivery-title[role="status"] > span:last-child {
   color: var(--muted);
   font-size: 12px;
 }

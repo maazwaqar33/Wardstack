@@ -11,8 +11,10 @@ type delivery struct {
 	Version uint64 `json:"version,string"`
 	State   string `json:"state"`
 	deliveryOutcome
-	Recipients []recipientOutcome `json:"recipients,omitempty"`
-	Escalation *escalationOutcome `json:"escalation,omitempty"`
+	Recipients  []recipientOutcome `json:"recipients,omitempty"`
+	Escalation  *escalationOutcome `json:"escalation,omitempty"`
+	Webhook     *deliveryOutcome   `json:"webhook,omitempty"`
+	WebhookOnly bool               `json:"webhook_only,omitempty"`
 }
 
 type escalationOutcome struct {
@@ -46,7 +48,9 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 	// a partially failed incident. The scheduler can still be retrying a sibling.
 	rows, err := s.db.QueryContext(ctx, `WITH page AS (
  SELECT id,workspace_id,location_id,version,state,notify_state,notify_attempts,notify_error,notify_next_at,notify_updated_at,
- (notify_state='failed' OR EXISTS (SELECT 1 FROM notification_escalations e
+ (notify_state='failed' OR EXISTS (SELECT 1 FROM notification_webhooks h
+ WHERE h.workspace_id=i.workspace_id AND h.location_id=i.location_id AND h.incident_id=i.id AND h.delivery_state='failed')
+ OR EXISTS (SELECT 1 FROM notification_escalations e
  WHERE e.workspace_id=i.workspace_id AND e.location_id=i.location_id AND e.incident_id=i.id AND e.stopped_at IS NULL AND e.delivery_state='failed')
  OR EXISTS (SELECT 1 FROM notification_recipients f
  WHERE f.workspace_id=i.workspace_id AND f.location_id=i.location_id AND f.incident_id=i.id AND f.delivery_state='failed')) AS has_failure
@@ -55,11 +59,14 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
  SELECT p.id,p.version,p.state,COALESCE(r.recipient,1),COALESCE(r.delivery_state,p.notify_state),
  COALESCE(r.attempts,p.notify_attempts),IF(r.recipient IS NULL,p.notify_error,r.failure),
  IF(r.recipient IS NULL,p.notify_next_at,r.next_at),IF(r.recipient IS NULL,p.notify_updated_at,r.updated_at),
- e.due_at,e.stopped_at,COALESCE(e.delivery_state,''),COALESCE(e.attempts,0),e.failure,e.next_at,e.updated_at
+ e.due_at,e.stopped_at,COALESCE(e.delivery_state,''),COALESCE(e.attempts,0),e.failure,e.next_at,e.updated_at,
+ COALESCE(h.webhook_only,0),COALESCE(h.delivery_state,''),COALESCE(h.attempts,0),h.failure,h.next_at,h.updated_at
  FROM page p LEFT JOIN notification_recipients r
  ON r.workspace_id=p.workspace_id AND r.location_id=p.location_id AND r.incident_id=p.id
  LEFT JOIN notification_escalations e
  ON e.workspace_id=p.workspace_id AND e.location_id=p.location_id AND e.incident_id=p.id
+ LEFT JOIN notification_webhooks h
+ ON h.workspace_id=p.workspace_id AND h.location_id=p.location_id AND h.incident_id=p.id
  ORDER BY p.has_failure DESC,p.notify_state,p.notify_updated_at DESC,p.id DESC,r.recipient`, s.workspace, s.location)
 	if err != nil {
 		reply(w, nil, err)
@@ -75,8 +82,10 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 		var d delivery
 		var route recipientOutcome
 		var e escalationOutcome
+		var hook deliveryOutcome
 		if err := rows.Scan(&d.ID, &d.Version, &d.State, &route.Number, &route.Status, &route.Attempts, &route.Reason, &route.Next, &route.Updated,
-			&e.Due, &e.Stopped, &e.Status, &e.Attempts, &e.Reason, &e.Next, &e.Updated); err != nil {
+			&e.Due, &e.Stopped, &e.Status, &e.Attempts, &e.Reason, &e.Next, &e.Updated,
+			&d.WebhookOnly, &hook.Status, &hook.Attempts, &hook.Reason, &hook.Next, &hook.Updated); err != nil {
 			reply(w, nil, err)
 			return
 		}
@@ -90,9 +99,18 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 			if e.Due != nil {
 				d.Escalation = &e
 			}
+			if hook.Status != "" {
+				d.Webhook = &hook
+			}
+			if d.WebhookOnly {
+				d.deliveryOutcome = hook
+			}
 			result.Items = append(result.Items, d)
 		}
 		current := &result.Items[len(result.Items)-1]
+		if current.WebhookOnly {
+			continue
+		}
 		if rank[route.Status] < rank[current.Status] {
 			current.deliveryOutcome = route.deliveryOutcome
 		}

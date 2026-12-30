@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Clock3, RefreshCw } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock3,
+  Mail,
+  RefreshCw,
+  Webhook,
+} from "lucide-react";
 import type { CaseLink, OwnerResponses } from "./OwnerResponses";
 import { DeliveryHistory } from "./DeliveryHistory";
 import "./delivery.css";
@@ -27,6 +34,8 @@ type Delivery = Outcome & {
   state?: "open" | "investigating";
   recipients?: Recipient[];
   escalation?: Escalation;
+  webhook?: Outcome;
+  webhook_only?: boolean;
 };
 type Report = { items: Delivery[]; more: boolean };
 const reasons = {
@@ -36,7 +45,18 @@ const reasons = {
   route_changed:
     "Approved route changed. Check worker settings before retrying.",
 };
-function StatusLabel({ status }: { status: Status }) {
+const webhookReasons = {
+  ...reasons,
+  unavailable: "Receiver unavailable",
+  rejected: "Receiver rejected the webhook",
+};
+function StatusLabel({
+  status,
+  webhook = false,
+}: {
+  status: Status;
+  webhook?: boolean;
+}) {
   const Icon =
     status === "accepted"
       ? CheckCircle2
@@ -48,7 +68,7 @@ function StatusLabel({ status }: { status: Status }) {
   return (
     <span className="delivery-status" data-state={status}>
       <Icon size={16} />
-      {labels[status]}
+      {webhook && status === "accepted" ? "Receiver accepted" : labels[status]}
     </span>
   );
 }
@@ -58,12 +78,19 @@ function when(value: string) {
     timeStyle: "short",
   });
 }
-function OutcomeDetails({ item }: { item: Outcome }) {
+function OutcomeDetails({
+  item,
+  webhook = false,
+}: {
+  item: Outcome;
+  webhook?: boolean;
+}) {
+  const descriptions = webhook ? webhookReasons : reasons;
   return (
     <>
       <small>
         {item.attempts} {item.attempts === 1 ? "attempt" : "attempts"}
-        {item.reason && " · " + reasons[item.reason]}
+        {item.reason && " · " + descriptions[item.reason]}
         {item.updated_at && " · " + when(item.updated_at)}
       </small>
       {item.status === "retrying" && item.next_at && (
@@ -71,6 +98,49 @@ function OutcomeDetails({ item }: { item: Outcome }) {
       )}
       {item.status === "sending" && item.next_at && (
         <small>Worker lease expires {when(item.next_at)}</small>
+      )}
+    </>
+  );
+}
+
+function ChannelStatus({
+  status,
+  webhook = false,
+}: {
+  status: Status;
+  webhook?: boolean;
+}) {
+  const Icon = webhook ? Webhook : Mail;
+  return (
+    <div className="delivery-title delivery-channel">
+      <strong>
+        <Icon aria-hidden="true" size={15} />
+        {webhook ? "Private webhook" : "Email"}
+      </strong>
+      <StatusLabel status={status} webhook={webhook} />
+    </div>
+  );
+}
+
+function DeliveryOutcomes({ item }: { item: Delivery }) {
+  const webhook = item.webhook ?? (item.webhook_only ? item : undefined);
+  return (
+    <>
+      {!item.webhook_only && (
+        <>
+          {webhook && <ChannelStatus status={item.status} />}
+          {item.recipients ? (
+            <Recipients rows={item.recipients} />
+          ) : (
+            <OutcomeDetails item={item} />
+          )}
+        </>
+      )}
+      {webhook && (
+        <>
+          <ChannelStatus status={webhook.status} webhook />
+          <OutcomeDetails item={webhook} webhook />
+        </>
       )}
     </>
   );
@@ -294,12 +364,13 @@ export function DeliveryReport({
           {report.items.some(
             (item) =>
               item.status === "failed" ||
+              item.webhook?.status === "failed" ||
               (item.escalation?.status === "failed" &&
                 !item.escalation.stopped_at),
           ) && (
             <p>
-              Check the worker settings and relay logs before retrying failed
-              recipients.
+              Check worker settings and the destination logs before retrying
+              failed deliveries.
             </p>
           )}
           <ul>
@@ -330,13 +401,11 @@ export function DeliveryReport({
                   ) : (
                     <strong>Incident {item.incident}</strong>
                   )}
-                  <StatusLabel status={item.status} />
+                  {!item.webhook && !item.webhook_only && (
+                    <StatusLabel status={item.status} />
+                  )}
                 </div>
-                {item.recipients ? (
-                  <Recipients rows={item.recipients} />
-                ) : (
-                  <OutcomeDetails item={item} />
-                )}
+                <DeliveryOutcomes item={item} />
                 {item.state && item.version && (
                   <Acknowledgement
                     item={item}
@@ -354,7 +423,7 @@ export function DeliveryReport({
           {!!report.items.length && (
             <small>
               The notification worker must be running to process queued
-              messages. Acceptance confirms handoff to the relay only.
+              messages. Acceptance confirms handoff to the destination only.
             </small>
           )}
         </>
@@ -424,6 +493,7 @@ export function useSampleDelivery(
             ]}
           />
         )}
+        <ChannelStatus status="accepted" webhook />
         {active && (
           <div className="delivery-ack">
             <div className="delivery-title">
@@ -459,6 +529,9 @@ export function useSampleDelivery(
               Recipient 2 · Attempt 2 · {labels[status]}
             </div>
           )}
+          <div className="attempt-row">
+            Private webhook · Attempt 1 · Receiver accepted
+          </div>
           <div className="attempt-row">
             Recipient 2 · Attempt 1 · Relay unavailable
           </div>

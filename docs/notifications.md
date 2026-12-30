@@ -1,13 +1,17 @@
 # Local incident notifications
 
-Delivery is optional. The sample dashboard uses a timer and never sends mail. The operator worker connects to a configured private SMTP relay and sends a separate message to each approved recipient of an active incident. By default there is one recipient. The message contains numeric workspace, location, incident and priority values. It omits raw evidence, asset details and links.
+Delivery is optional. For each workspace and location, configure email, a [private webhook](#private-webhook) or both. Each route has its own delivery record. An accepted notification leaves the incident open until someone acts on it. The sample dashboard uses local examples and sends no requests to these destinations.
 
 ## Prepare the worker
 
-1. Stop all notification workers. Follow the [installation guide](integrations.md#prepare-an-installation). Back up with the matching build, then apply migrations through 029. Migration 027 adds recipient state, 028 adds attempt history and 029 adds acknowledgement deadlines. Deploy the matching worker, console, access and archive builds together. Older workers cannot interpret the new queue. Review active cases before resuming mail.
+1. Stop all notification workers. Back up with the installed build. Check the [migration grants](integrations.md#prepare-an-installation), including ALTER on `notification_attempts`, then apply migrations through 031. On an existing 028 or 029 installation, check `SHOW CREATE TABLE notification_attempts` before upgrading. Migration 030 expects the recipient range check created by 028 to be named `notification_attempts_chk_1`. Investigate any schema drift before starting the migration. Migration 030 extends attempt history for webhook delivery and 031 adds the webhook queue. Deploy the matching worker, console, access and archive builds together. Older workers cannot interpret the new queue.
 2. Update the [database grants below](#database-grants) and [archive roles](recovery.md#database-access). Use the normal private MySQL connection settings with each account's own password file.
-3. Configure one approved local relay route per workspace and location. The relay must accept implicit TLS 1.3 and authorize the worker host without SMTP credentials. Restrict permitted senders, destinations and worker hosts at the relay. The worker does not use STARTTLS, plaintext fallback or SMTP authentication.
-4. Start with an isolated test recipient. Check the worker’s workspace, location and current backlog before enabling additional recipients. Never configure a real mailbox for a sample demonstration.
+3. Select the approved destinations. Set identical private configuration on every worker serving this scope. Check the workspace, location and current backlog. Untouched incidents already in the queue can use newly configured destinations when first claimed.
+4. Start with isolated receivers and synthetic incidents. Keep the worker stopped if no destination is approved.
+
+## Email
+
+For email, configure the settings below. The worker sends a separate message to each approved recipient. Each message contains numeric workspace, location, incident and priority values. It omits raw evidence, asset details and links. The private relay must support implicit TLS 1.3 and authorize the worker host without SMTP credentials. Restrict senders, destinations and worker hosts at the relay. The worker does not use STARTTLS or plaintext fallback.
 
 | Worker setting | Required value |
 | --- | --- |
@@ -16,16 +20,54 @@ Delivery is optional. The sample dashboard uses a timer and never sends mail. Th
 | WARDSTACK_SMTP_FROM | One plain ASCII sender address |
 | WARDSTACK_SMTP_TO | One approved plain ASCII primary recipient address |
 
+## Private webhook
+
+The webhook is off by default. Configure one approved receiver in the private notification worker environment. For standalone webhook delivery, omit all SMTP settings, including email fallback and acknowledgement escalation. To use both routes, also configure [email](#email). The worker requires all four webhook settings together.
+
+| Setting | Value |
+| --- | --- |
+| `WARDSTACK_WORKSPACE`, `WARDSTACK_LOCATION` | Decimal IDs matching the `-workspace` and `-location` flags. Set these in the worker environment even if Compose already passes both flags. |
+| `WARDSTACK_WEBHOOK_ADDR` | Private or loopback IP and port, without a scheme or path. Use brackets for IPv6. |
+| `WARDSTACK_WEBHOOK_CA` | PEM issuer bundle for the receiver. Its server certificate must cover the configured IP. |
+| `WARDSTACK_WEBHOOK_CERT` | PEM client certificate chain for the worker. |
+| `WARDSTACK_WEBHOOK_KEY` | Matching PEM private key in a regular, worker-owned file with mode 0600, outside the checkout. |
+
+The worker posts directly to `/v1/wardstack/incidents` over HTTPS with mutual TLS 1.3. Configure the receiver to require and verify the client certificate, then authorize that identity for the workspace and location. If the receiver does not request the certificate, the worker ends the connection before sending the payload. The worker uses a ten-second timeout and bypasses proxy settings. It never follows redirects. Keep response headers below 16 KiB. The worker ignores response bodies.
+
+### Receiver contract
+
+The worker sends `Content-Type: application/json` and an `Idempotency-Key` containing 64 lowercase hexadecimal characters. The three IDs are decimal strings. Priority is a number captured at first claim. The payload excludes evidence, asset details, mailbox addresses and credentials.
+
+```json
+{"type":"incident.review_required","workspace":"1","location":"2","incident":"42","priority":1}
+```
+
+The key stays stable for the destination, workspace, location and incident, including after client certificate rotation. Record it with the accepted work and return success for duplicates without repeating the action. Keep that record through the retry and backup recovery window. If several Wardstack installations share one receiver, separate their records by authenticated installation identity.
+
+| Receiver result | Worker action |
+| --- | --- |
+| HTTP 2xx | Mark **Receiver accepted**. Further processing belongs to the receiver. |
+| HTTP 408, 425, 429 or 5xx, timeout, network or TLS failure | Retry using the regular delivery schedule and attempt limit. |
+| Other responses, including redirects | Stop automatic retries and report rejection. |
+
+### Route changes and retries
+
+The first regular claim of an untouched active incident records the webhook route and priority. Adding a webhook later leaves previously claimed incidents unchanged. Email and webhook outcomes remain independent. The worker checks the original destination before each send. If a running worker can no longer match the approved destination, it marks that delivery failed with `route_changed` at the next claim. With no configured destination, the worker cannot start. Never redirect a pending delivery to a replacement receiver.
+
+Before a manual retry, reconcile uncertain results with the receiver and restore the original approved settings. Use `bin/notify -workspace 1 -location 1 -retry 42 -recipient 10` for a failed webhook on incident 42. Requeuing resets its attempt count and preserves attempt history. The next send reuses the original key. A plain `-retry ID` affects only regular email recipients.
+
 ## Database grants
 
 | Account | Required access |
 | --- | --- |
 | `wardstack_notify` | SELECT on the ID, workspace, location, state, priority and delivery columns of `incidents`. Limit UPDATE to `notify_state`, `notify_attempts`, `notify_error`, `notify_next_at` and `notify_updated_at`. |
-| `wardstack_notify` | SELECT and INSERT on `notification_recipients` and `notification_escalations`. Limit UPDATE to `delivery_state`, `attempts`, `failure`, `next_at`, `updated_at` and `lease_version`. |
+| `wardstack_notify` | SELECT and INSERT on `notification_recipients`, `notification_escalations` and `notification_webhooks`. Limit UPDATE to `delivery_state`, `attempts`, `failure`, `next_at`, `updated_at` and `lease_version`. |
 | `wardstack_notify` | SELECT and INSERT on `notification_attempts`. Limit UPDATE to `outcome`, `failure` and `finished_at`. |
-| `wardstack_access` | Keep the [incident grants](incidents.md). Grant SELECT on `notification_attempts` and on `workspace_id`, `location_id`, `incident_id`, `recipient`, `delivery_state`, `attempts`, `failure`, `next_at` and `updated_at` in both recipient and escalation tables. Grant SELECT on `due_at` and `stopped_at` and UPDATE on `stopped_at` in `notification_escalations`. These permissions are needed for incident decisions even if mail is off. |
+| `wardstack_access` | Keep the [incident grants](incidents.md). Grant SELECT on `notification_attempts` and on `workspace_id`, `location_id`, `incident_id`, `recipient`, `delivery_state`, `attempts`, `failure`, `next_at` and `updated_at` in `notification_recipients`, `notification_escalations` and `notification_webhooks`. Grant SELECT on `webhook_only` in `notification_webhooks`. Keep `route_digest` outside the owner service grants. Grant SELECT on `due_at` and `stopped_at` and UPDATE on `stopped_at` in `notification_escalations`. These permissions are needed for incident decisions even when delivery is disabled. |
 
 ## Route to multiple recipients
+
+These settings apply to email only. Webhook delivery uses a separate route.
 
 Set `WARDSTACK_SMTP_ADDITIONAL` in the private notification worker environment to a comma-separated list of one to seven approved addresses. Set `WARDSTACK_WORKSPACE` and `WARDSTACK_LOCATION` in that same environment to the decimal IDs passed via `-workspace` and `-location`. Compose users must supply those IDs in the notify service environment file as well. Missing or mismatched scope IDs stop multi-recipient delivery. Empty entries, display names, duplicate addresses ignoring case and reuse of the primary or fallback address are rejected. Use identical settings on all workers for the scope.
 
@@ -35,7 +77,7 @@ With multiple recipients or a configured acknowledgement deadline the worker sto
 
 ## Optional delivery policy
 
-Configure identical settings on all workers for the same location. Defaults preserve the original route and allow claims at all hours. These new options await isolated relay testing.
+Configure identical settings on all workers for the same location. Defaults preserve the original route and allow claims at all hours. Quiet hours also apply to the webhook. Email fallback and escalation require an SMTP route.
 
 | Optional setting | Effect |
 | --- | --- |
@@ -47,42 +89,47 @@ The retry fallback applies only to recipient 1 and follows the existing retry sc
 
 ## Escalate an unacknowledged incident
 
-By default there is no acknowledgement deadline. To enable one, set both `WARDSTACK_UNACK_TO` and `WARDSTACK_UNACK_MINUTES` in the worker environment. Use a separate relay-approved address distinct from all recipients and the retry fallback, and a whole number of minutes from 1 through 1440. The worker requires `WARDSTACK_WORKSPACE` and `WARDSTACK_LOCATION` matching its flags even for a single primary recipient with escalation enabled.
+By default there is no acknowledgement deadline. To enable one with email, set both `WARDSTACK_UNACK_TO` and `WARDSTACK_UNACK_MINUTES` in the worker environment. Use a separate relay-approved address distinct from all recipients and the retry fallback, and a whole number of minutes from 1 through 1440. The worker requires `WARDSTACK_WORKSPACE` and `WARDSTACK_LOCATION` matching its flags even for a single primary recipient with escalation enabled.
 
 The first normal claim of an untouched open incident schedules one deadline using the database UTC clock. Previously claimed incidents receive no retroactive deadline. The timer runs independently of relay acceptance and normal retries. Changing the delay affects future schedules only. If the original mailbox is removed or changed, the worker records a route change at claim time and withholds delivery.
 
 Choose **Start review** in the delivery list or incident detail to acknowledge the incident and begin investigation. Closing a case also stops pending escalation. The decision and stop time commit together. A message already claimed may still finish. Reopening keeps prior outcomes and never restarts a stopped timer. Reading an email or opening an incident leaves acknowledgement unchanged.
 
-At or after the deadline the worker can claim a separate escalation message while the incident remains open. Quiet hours, priority, the one-minute lease and bounded retries apply. There is no second fallback. After checking the relay logs, use `-retry ID -recipient 9` to requeue a failed escalation for an open, unstopped incident. A plain `-retry ID` affects only regular recipients.
+At or after the deadline the worker can claim a separate escalation message while the incident remains open. Quiet hours, priority, the one-minute lease and bounded retries apply. There is no second fallback. After checking the relay logs, use `-retry ID -recipient 9` to requeue a failed escalation for an open, unstopped incident. A plain `-retry ID` affects only regular email recipients.
 
 ## Run and inspect
 
-`bin/notify -workspace 1 -location 1` attempts up to ten due recipient deliveries and exits. It can send real mail. A nonzero exit may include partial success. Add `-watch` to wait 15 seconds between batches. Use a supervised worker and review its local logs. A queued status alone does not show that the worker is running.
+`bin/notify -workspace 1 -location 1` attempts up to ten due deliveries and exits. It can send real email and webhook requests. A nonzero exit may include partial success. Add `-watch` to wait 15 seconds between batches. Use a supervised worker and review its local logs. A queued status alone does not show that the worker is running.
 
 Open **Notification delivery** in the owner console and select **Refresh**. The authenticated `GET /v1/notifications` endpoint returns up to 50 active incidents in the configured scope, failures first. The `more` flag indicates additional rows. Select an incident number to review its evidence and decisions, then return to the refreshed delivery list. The console displays local times. The API uses UTC.
 
-For multiple recipients, expand the accepted count to see the latest outcome, attempt count and timing for each numbered recipient. Failures expand automatically. One failure keeps the incident visible as failed while other recipients can continue. The API returns these outcomes in `recipients` only for multi-recipient incidents. The top-level outcome is the first in order of failed, retrying, sending, pending and accepted. The response omits addresses, route digests and relay replies.
+Look for **Private webhook** to check receiver status. The API includes the `webhook` outcome for incidents with a webhook route. For webhook-only incidents, `webhook_only` is true and the top-level status represents that route. With both channels, the top-level outcome describes email. The response omits addresses, route digests and receiver responses.
 
-Expand **Delivery history** on a delivery row or a retained incident, including a closed one. Filter by recipient to see each attempt’s route, start and end time, outcome and failure reason. Primary and fallback attempts share recipient 1. The timeline preserves attempts across manual retries. It starts with the upgraded worker. Older summaries cannot reconstruct individual attempts.
+For multiple email recipients, expand the accepted count to see the latest outcome, attempt count and timing for each numbered recipient. Failures expand automatically. One failure keeps the incident visible as failed while other recipients can continue. The API returns these outcomes in `recipients` only for multi-recipient incidents. The email outcome is the first in order of failed, retrying, sending, pending and accepted.
 
-The owner-only `GET /v1/notifications/history?incident=42` endpoint lists 20 attempts per page in descending record order. Supply `recipient` from 1 to 9 to filter. Pass the returned `next` value as `before` to continue. No addresses or relay responses appear in the timeline. An entry records the worker claim, which can precede network activity. An expired lease without a recorded result displays **Outcome unknown**. Reconcile with the relay before a manual retry.
+Expand **Delivery history** on a delivery row or a retained incident, including a closed one. Filter by recipient to see each attempt’s route, start and end time, outcome and failure reason. Primary and fallback attempts share recipient 1. When multiple destinations have recorded attempts, select **Private webhook** to see the receiver history. The timeline preserves attempts across manual retries. It starts with the upgraded worker. Older summaries cannot reconstruct individual attempts.
+
+The owner-only `GET /v1/notifications/history?incident=42` endpoint lists 20 attempts per page in descending record order. Supply `recipient` from 1 to 8 for regular email, 9 for escalation or 10 for the webhook. Pass the returned `next` value as `before` to continue. No addresses or relay responses appear in the timeline. An entry records the worker claim, which can precede network activity. An expired lease without a recorded result displays **Outcome unknown**. Reconcile with the relay or receiver before a manual retry.
 
 | State | Operator action |
 | --- | --- |
 | Queued | Check that the worker is configured and running for this scope. |
 | Sending | Allow the attempt to finish. An interrupted worker leaves a one-minute lease before another attempt becomes eligible. |
-| Retry scheduled | Check connectivity, the trusted issuer, the IP certificate and relay availability. The next attempt becomes eligible after 1, 5, 15 or 60 minutes, in that order. |
-| Delivery failed | Inspect relay logs for rejection, exhausted retries or an interrupted final attempt. Check for prior acceptance before requeuing. |
+| Retry scheduled | Check connectivity, the trusted issuer, the IP certificate and destination availability. The next attempt becomes eligible after 1, 5, 15 or 60 minutes, in that order. |
+| Delivery failed | Inspect relay or receiver logs for rejection, exhausted retries or an interrupted final attempt. Check for prior acceptance before requeuing. |
 | Relay accepted | The relay acknowledged the message. Downstream delivery and reading are outside Wardstack's visibility. |
+| Receiver accepted | The webhook receiver returned success. Verify downstream processing there if needed. |
 
-The worker checks for unresolved final failures after the first batch and every 15 minutes in watch mode. It logs the latest affected active incident ID for local supervision. Use the console for the full status list. These reminders do not depend on another successful SMTP delivery.
+The worker checks for unresolved final failures after the first batch and every 15 minutes in watch mode. It logs the latest affected active incident ID for local supervision. Use the console for the full status list. These reminders do not depend on successful notification delivery.
 
-A permanent SMTP rejection stops that recipient’s retries. A transient failure allows up to five attempts per recipient. Check for earlier acceptance before retrying. For example, `bin/notify -workspace 1 -location 1 -retry 42 -recipient 2` resets only failed recipient 2. Omit `-recipient` to requeue all failed regular recipients of that active incident. The command resets their attempt counters without sending. A running worker may claim them immediately. The report remains read-only.
+A permanent SMTP rejection stops that recipient’s retries. A transient failure allows up to five attempts per recipient. Check for earlier acceptance before retrying. For example, `bin/notify -workspace 1 -location 1 -retry 42 -recipient 2` resets only failed recipient 2. Omit `-recipient` to requeue all failed regular email recipients of that active incident. The command resets their attempt counters without sending. A running worker may claim them immediately. The delivery report supports incident acknowledgement. Requeuing is a worker command.
 
 Only open and investigating incidents are eligible at claim time. Closing an incident stops further claims. An in-flight delivery may finish. Reopening retains the previous delivery state. New evidence on an accepted incident does not send another notification.
 
 ## Recovery limits
 
-The queue stores recipient outcomes, attempt history and escalation deadlines. Incident expiry removes these rows. Worker restarts reuse that state. The message ID stays stable for the incident, recipient number and sender domain. Recipient 1 retains the original ID. Delivery can repeat if a relay accepted mail before a connection loss, database write failure or restore from an earlier backup. Check the relay log before retrying uncertain outcomes. Keep the worker stopped during [restoration](recovery.md#back-up-and-recover) and reconcile each restored recipient against the private routing record and relay logs before reconnecting it.
+The queue stores email and webhook outcomes, attempt history and escalation deadlines. Incident expiry removes these rows. Worker restarts reuse that state. The email message ID stays stable for the incident, recipient number and sender domain. Recipient 1 retains the original ID. Delivery can repeat if a destination accepted a message before a connection loss, database write failure or restore from an earlier backup. Check the relay or receiver log before retrying uncertain outcomes. Keep the worker stopped during [restoration](recovery.md#back-up-and-recover) and reconcile each restored recipient against the private routing record, relay logs and receiver idempotency records before reconnecting it.
 
 For lab acceptance, use synthetic cases and a controlled sink. Exercise a temporary refusal followed by acceptance, a permanent rejection, two workers competing for the same case, shutdown during delivery, a closed case and a separate scope. Confirm only the expected messages arrive. Check mixed outcomes, targeted retry, list changes, scope mismatch, closed incidents, concurrent leases and restoration. Check acknowledgement before and after the deadline, concurrent owner decisions, escalation during relay outage, history pagination and retention after closure.
+
+With a private test receiver, verify webhook-only and combined delivery, incorrect scope, certificate checks, response handling, unchanged keys and priorities across retries, timeout after acceptance, route changes, history filtering and recovery from an earlier backup.

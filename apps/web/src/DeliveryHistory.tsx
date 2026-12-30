@@ -6,6 +6,7 @@ const routes = {
   additional: "Recipient",
   fallback: "Primary fallback",
   escalation: "Escalation",
+  webhook: "Private webhook",
 };
 const results = {
   accepted: "Relay accepted",
@@ -25,6 +26,36 @@ type Attempt = {
   reason?: "unavailable" | "rejected" | "interrupted";
 };
 type Page = { items: Attempt[]; next?: string; recipients: number[] };
+
+function recipientLabel(number: number) {
+  switch (number) {
+    case 1:
+      return "Primary and fallback";
+    case 9:
+      return routes.escalation;
+    case 10:
+      return routes.webhook;
+    default:
+      return "Recipient " + number;
+  }
+}
+
+function attemptNote(attempt: Attempt) {
+  const webhook = attempt.route === "webhook";
+  if (attempt.status === "interrupted") {
+    return webhook
+      ? "Check the receiver log before retrying."
+      : "Check the relay log before retrying.";
+  }
+  if (attempt.reason === "rejected") {
+    return webhook
+      ? "Receiver rejected the webhook"
+      : "Relay rejected the message";
+  }
+  if (attempt.reason === "unavailable") {
+    return webhook ? "Receiver unavailable" : "Relay unavailable";
+  }
+}
 
 function timestamp(iso: string) {
   return new Date(iso).toLocaleString(undefined, {
@@ -92,11 +123,7 @@ function HistoryPage({ id, expired }: { id: string; expired: () => void }) {
           <option value="">All recipients</option>
           {choices.map((n) => (
             <option key={n} value={n}>
-              {n === 9
-                ? "Escalation"
-                : n === 1
-                  ? "Primary and fallback"
-                  : "Recipient " + n}
+              {recipientLabel(n)}
             </option>
           ))}
         </select>
@@ -117,39 +144,34 @@ function HistoryPage({ id, expired }: { id: string; expired: () => void }) {
               No recorded attempts. History starts with the upgraded worker.
             </small>
           )}
-          {page.items.map((a) => (
-            <div className="attempt-row" key={a.id}>
-              <div className="delivery-title">
-                <strong>
-                  {a.route === "additional"
-                    ? "Recipient " + a.recipient
-                    : routes[a.route]}{" "}
-                  · Attempt {a.attempt}
-                </strong>
-                <span className="delivery-status" data-state={a.status}>
-                  {results[a.status]}
-                </span>
+          {page.items.map((a) => {
+            const note = attemptNote(a);
+            return (
+              <div className="attempt-row" key={a.id}>
+                <div className="delivery-title">
+                  <strong>
+                    {a.route === "additional"
+                      ? "Recipient " + a.recipient
+                      : routes[a.route]}{" "}
+                    · Attempt {a.attempt}
+                  </strong>
+                  <span className="delivery-status" data-state={a.status}>
+                    {a.route === "webhook" && a.status === "accepted"
+                      ? "Receiver accepted"
+                      : results[a.status]}
+                  </span>
+                </div>
+                <small>
+                  Started {timestamp(a.started_at)}
+                  {a.finished_at &&
+                    (a.status === "interrupted"
+                      ? " · Interrupted "
+                      : " · Finished ") + timestamp(a.finished_at)}
+                </small>
+                {note && <small>{note}</small>}
               </div>
-              <small>
-                Started {timestamp(a.started_at)}
-                {a.finished_at &&
-                  (a.status === "interrupted"
-                    ? " · Interrupted "
-                    : " · Finished ") + timestamp(a.finished_at)}
-              </small>
-              {a.status === "interrupted" ? (
-                <small>Check the relay log before retrying.</small>
-              ) : (
-                a.reason && (
-                  <small>
-                    {a.reason === "rejected"
-                      ? "Relay rejected the message"
-                      : "Relay unavailable"}
-                  </small>
-                )
-              )}
-            </div>
-          ))}
+            );
+          })}
           {(cursor.length > 0 || page.next) && (
             <div className="delivery-tools">
               <button

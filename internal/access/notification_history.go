@@ -50,7 +50,7 @@ func (s *Server) notificationHistory(w http.ResponseWriter, r *http.Request) {
 		case "before":
 			before = n
 		case "recipient":
-			if n > 9 {
+			if n > 10 {
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}

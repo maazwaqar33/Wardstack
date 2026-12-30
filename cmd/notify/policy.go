@@ -22,6 +22,7 @@ type policy struct {
 	recipients     []string
 	unacknowledged string
 	minutes        int
+	hook           *webhook
 }
 
 func loadPolicy(primary string) (policy, error) {
@@ -35,6 +36,14 @@ func loadPolicy(primary string) (policy, error) {
 		}
 		p.start = start.Hour()*60 + start.Minute()
 		p.end = end.Hour()*60 + end.Minute()
+	}
+	if primary == "" {
+		for _, key := range []string{"WARDSTACK_SMTP_ESCALATE_TO", "WARDSTACK_ESCALATE_ATTEMPT", "WARDSTACK_SMTP_ADDITIONAL", "WARDSTACK_UNACK_TO", "WARDSTACK_UNACK_MINUTES"} {
+			if os.Getenv(key) != "" {
+				return p, errors.New("mail recipients and acknowledgement escalation require a mail relay")
+			}
+		}
+		return p, nil
 	}
 	p.fallback = os.Getenv("WARDSTACK_SMTP_ESCALATE_TO")
 	when := os.Getenv("WARDSTACK_ESCALATE_ATTEMPT")
@@ -98,6 +107,15 @@ func (p policy) destination(j job, digest []byte) string {
 	if len(digest) != sha256.Size && !(j.recipient == 1 && digest == nil) {
 		return ""
 	}
+	if j.recipient == webhookRecipient {
+		if p.hook == nil || p.hook.binding(j) != [32]byte(digest) {
+			return ""
+		}
+		return p.hook.endpoint
+	}
+	if len(p.recipients) == 0 {
+		return ""
+	}
 	if j.recipient == escalation {
 		if p.minutes == 0 || p.binding(j, escalation, p.unacknowledged) != [32]byte(digest) {
 			return ""
@@ -128,7 +146,9 @@ func (q queue) reportFailure(ctx context.Context) error {
 	defer cancel()
 	var id uint64
 	err := q.db.QueryRowContext(check, `SELECT id FROM incidents i WHERE workspace_id=? AND location_id=?
- AND (notify_state='failed' OR EXISTS (SELECT 1 FROM notification_escalations e
+ AND (notify_state='failed' OR EXISTS (SELECT 1 FROM notification_webhooks h
+ WHERE h.workspace_id=i.workspace_id AND h.location_id=i.location_id AND h.incident_id=i.id AND h.delivery_state='failed')
+ OR EXISTS (SELECT 1 FROM notification_escalations e
  WHERE e.workspace_id=i.workspace_id AND e.location_id=i.location_id AND e.incident_id=i.id AND e.stopped_at IS NULL AND e.delivery_state='failed')
  OR EXISTS (SELECT 1 FROM notification_recipients r
  WHERE r.workspace_id=i.workspace_id AND r.location_id=i.location_id AND r.incident_id=i.id AND r.delivery_state='failed'))`+active+`
