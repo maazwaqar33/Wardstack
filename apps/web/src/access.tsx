@@ -38,6 +38,7 @@ import { AccessReviews } from "./AccessReviews";
 import { OwnerResponses } from "./OwnerResponses";
 import { SourceInventory } from "./SourceInventory";
 import { OperatorDirectory } from "./OperatorDirectory";
+import { AssignedCases } from "./AssignedCases";
 
 type Mode =
   | "loading"
@@ -70,6 +71,7 @@ type Options = {
 type State = {
   installation?: Installation | null;
   operator?: string;
+  assignments?: boolean;
   role?: "viewer" | "reviewer";
   setup?: boolean;
   active?: boolean;
@@ -111,7 +113,7 @@ const actions = [
     "operators",
     Users,
     "Operators and devices",
-    "Invite inventory viewers or reviewers and revoke access.",
+    "Manage inventory access, assigned summaries and devices.",
   ],
   [
     "enroll",
@@ -302,6 +304,7 @@ function App() {
           !current.active ||
           current.operator !== scope.operator ||
           current.role !== scope.role ||
+          current.assignments !== scope.assignments ||
           current.workspace !== scope.workspace ||
           current.location !== scope.location
         ) {
@@ -361,7 +364,10 @@ function App() {
   }
   function start(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
+    const form = new FormData(
+      e.currentTarget,
+      (e.nativeEvent as SubmitEvent).submitter,
+    );
     const readings =
       mode === "enroll" || mode === "rotate"
         ? form
@@ -417,7 +423,15 @@ function App() {
         mode === "operators"
           ? (data.action === "operator.invite"
               ? "Invite " + String(data.name).toLowerCase() + " · " + data.role
-              : "Revoke " + data.name + " and cancel device access") +
+              : data.action === "operator.cases.allow"
+                ? "Allow " +
+                  data.name +
+                  " to read assigned incident summaries. Ends their session."
+                : data.action === "operator.cases.remove"
+                  ? "Remove assigned summaries for " +
+                    data.name +
+                    " and end their session. Existing assignments will become inactive."
+                  : "Revoke " + data.name + " and cancel device access") +
               " · Workspace " +
               scope.workspace +
               " · Location " +
@@ -490,7 +504,7 @@ function App() {
     }
     if (mode === "operators") {
       await refresh(
-        "Operator access and any pending invitation revoked.",
+        "Operator access updated. Review the directory below.",
         true,
       );
       return;
@@ -676,6 +690,14 @@ function App() {
             <p>
               Workspace {scope.workspace} · Location {scope.location}
             </p>
+            {mode === "inventory" && scope.operator && scope.assignments && (
+              <AssignedCases
+                operator={scope.operator}
+                expired={() =>
+                  void refresh("Access changed. Check your sign-in.")
+                }
+              />
+            )}
             {mode === "responses" ? (
               <OwnerResponses
                 expired={() => void refresh("Sign in to review incidents.")}

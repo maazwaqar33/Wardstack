@@ -3,6 +3,7 @@ import { UserPlus, ShieldOff } from "lucide-react";
 import "./operators.css";
 
 type Operator = {
+  assignments: boolean;
   name: string;
   role: "viewer" | "reviewer";
   version: string;
@@ -135,7 +136,6 @@ export function OperatorDirectory({
       ) : null}
       {shown.map((v) => (
         <form key={v.name} className="operator-row" onSubmit={start}>
-          <input type="hidden" name="action" value="operator.revoke" />
           <input type="hidden" name="name" value={v.name} />
           <input type="hidden" name="version" value={v.version} />
           <div>
@@ -148,6 +148,8 @@ export function OperatorDirectory({
             </small>
           </div>
           <button
+            name="action"
+            value="operator.revoke"
             disabled={busy}
             aria-label={
               (v.registered_at
@@ -158,6 +160,25 @@ export function OperatorDirectory({
             <ShieldOff size={16} />
             {v.registered_at ? "Revoke" : "Cancel"}
           </button>
+          {v.registered_at && (
+            <button
+              className="assignment-access"
+              name="action"
+              value={
+                v.assignments ? "operator.cases.remove" : "operator.cases.allow"
+              }
+              disabled={busy}
+              aria-label={
+                (v.assignments
+                  ? "Remove assigned summaries for "
+                  : "Allow assigned summaries for ") + v.name
+              }
+            >
+              {v.assignments
+                ? "Remove assigned summaries"
+                : "Allow assigned summaries"}
+            </button>
+          )}
         </form>
       ))}
     </div>

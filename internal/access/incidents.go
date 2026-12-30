@@ -34,20 +34,22 @@ func incidentError(w http.ResponseWriter, err error) bool {
 }
 
 type incident struct {
-	ID            uint64     `json:"id,string"`
-	Source        uint64     `json:"source,omitempty,string"`
-	Rule          string     `json:"rule"`
-	RuleVersion   int        `json:"rule_version"`
-	Bucket        time.Time  `json:"bucket_at"`
-	First         time.Time  `json:"first_at"`
-	Last          time.Time  `json:"last_at"`
-	Hits          uint64     `json:"hits"`
-	Peak          uint64     `json:"peak,omitempty"`
-	Priority      int        `json:"priority"`
-	State         string     `json:"state"`
-	BlockedReason *string    `json:"blocked_reason,omitempty"`
-	Version       uint64     `json:"version,string"`
-	Closed        *time.Time `json:"closed_at,omitempty"`
+	Assignee         string     `json:"assignee,omitempty"`
+	AssignmentActive bool       `json:"assignment_active"`
+	ID               uint64     `json:"id,string"`
+	Source           uint64     `json:"source,omitempty,string"`
+	Rule             string     `json:"rule"`
+	RuleVersion      int        `json:"rule_version"`
+	Bucket           time.Time  `json:"bucket_at"`
+	First            time.Time  `json:"first_at"`
+	Last             time.Time  `json:"last_at"`
+	Hits             uint64     `json:"hits"`
+	Peak             uint64     `json:"peak,omitempty"`
+	Priority         int        `json:"priority"`
+	State            string     `json:"state"`
+	BlockedReason    *string    `json:"blocked_reason,omitempty"`
+	Version          uint64     `json:"version,string"`
+	Closed           *time.Time `json:"closed_at,omitempty"`
 }
 
 // New signals can advance the case version without writing an owner decision.
@@ -55,11 +57,14 @@ type incident struct {
 const caseSelect = `SELECT id,source_id,rule_code,rule_version,bucket_at,first_at,last_at,hits,peak,priority,state,version,closed_at,
  CASE WHEN i.state='blocked' THEN (SELECT s.reason FROM incident_steps s
  WHERE s.workspace_id=i.workspace_id AND s.location_id=i.location_id AND s.incident_id=i.id
- AND s.action='block' AND s.version<=i.version ORDER BY s.version DESC LIMIT 1) END
+ AND s.action='block' AND s.version<=i.version ORDER BY s.version DESC LIMIT 1) END,
+ COALESCE(i.assigned_operator,''),EXISTS(SELECT 1 FROM management_operators o
+ WHERE o.workspace_id=i.workspace_id AND o.location_id=i.location_id AND o.operator_name=i.assigned_operator
+ AND o.incident_grant=i.assigned_grant AND o.revoked_at IS NULL AND o.registered_at IS NOT NULL)
  FROM incidents i WHERE workspace_id=? AND location_id=?`
 
 func (c *incident) read(row interface{ Scan(...any) error }) error {
-	return row.Scan(&c.ID, &c.Source, &c.Rule, &c.RuleVersion, &c.Bucket, &c.First, &c.Last, &c.Hits, &c.Peak, &c.Priority, &c.State, &c.Version, &c.Closed, &c.BlockedReason)
+	return row.Scan(&c.ID, &c.Source, &c.Rule, &c.RuleVersion, &c.Bucket, &c.First, &c.Last, &c.Hits, &c.Peak, &c.Priority, &c.State, &c.Version, &c.Closed, &c.BlockedReason, &c.Assignee, &c.AssignmentActive)
 }
 
 type casePage struct {
@@ -252,11 +257,14 @@ type evidence struct {
 	Resolution *string    `json:"resolution,omitempty"`
 }
 type step struct {
-	Version uint64    `json:"version,string"`
-	At      time.Time `json:"at"`
-	Action  string    `json:"action"`
-	Reason  string    `json:"reason"`
-	Hits    uint64    `json:"hits"`
+	Actor    *string   `json:"actor,omitempty"`
+	Previous *string   `json:"previous_operator,omitempty"`
+	Next     *string   `json:"next_operator,omitempty"`
+	Version  uint64    `json:"version,string"`
+	At       time.Time `json:"at"`
+	Action   string    `json:"action"`
+	Reason   string    `json:"reason"`
+	Hits     uint64    `json:"hits"`
 }
 
 // Keep the summary, history and supporting records on a single snapshot.
@@ -272,7 +280,7 @@ func (s *Server) investigation(ctx context.Context, id uint64) (any, error) {
 		return nil, err
 	}
 	history := make([]step, 0)
-	rows, err := tx.QueryContext(ctx, `SELECT version,changed_at,action,reason,hits FROM incident_steps
+	rows, err := tx.QueryContext(ctx, `SELECT version,changed_at,action,reason,hits,actor_name,previous_operator,next_operator FROM incident_steps
  WHERE workspace_id=? AND location_id=? AND incident_id=? ORDER BY version DESC LIMIT 51`, s.workspace, s.location, id)
 	if err != nil {
 		return nil, err
@@ -280,7 +288,7 @@ func (s *Server) investigation(ctx context.Context, id uint64) (any, error) {
 	defer rows.Close()
 	for rows.Next() {
 		var v step
-		if err = rows.Scan(&v.Version, &v.At, &v.Action, &v.Reason, &v.Hits); err != nil {
+		if err = rows.Scan(&v.Version, &v.At, &v.Action, &v.Reason, &v.Hits, &v.Actor, &v.Previous, &v.Next); err != nil {
 			return nil, err
 		}
 		history = append(history, v)
@@ -335,7 +343,14 @@ func (s *Server) investigation(ctx context.Context, id uint64) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"incident": c, "response_preview": preview, "evidence": items, "evidence_partial": uint64(len(items)) < c.Hits,
+	list := []candidate{}
+	if c.State != "resolved" && c.State != "dismissed" {
+		list, err = s.candidates(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return map[string]any{"candidates": list, "incident": c, "response_preview": preview, "evidence": items, "evidence_partial": uint64(len(items)) < c.Hits,
 		"history": history[:min(len(history), 50)], "history_partial": len(history) > 50}, tx.Commit()
 }
 
@@ -372,6 +387,8 @@ func nextState(current, action, reason string) string {
 }
 
 type decision struct {
+	Assignee       string
+	Grant          uint64
 	ID, Version    uint64
 	Action, Reason string
 }
@@ -385,8 +402,8 @@ func parseDecision(body io.Reader) (decision, error) {
 	if err != nil || token != json.Delim('{') {
 		return in, badCase
 	}
-	var id, version string
-	fields := map[string]*string{"id": &id, "version": &version, "action": &in.Action, "reason": &in.Reason}
+	var id, version, grant string
+	fields := map[string]*string{"assignee": &in.Assignee, "grant": &grant, "id": &id, "version": &version, "action": &in.Action, "reason": &in.Reason}
 	for dec.More() {
 		token, err = dec.Token()
 		name, ok := token.(string)
@@ -396,6 +413,19 @@ func parseDecision(body io.Reader) (decision, error) {
 		delete(fields, name)
 	}
 	token, err = dec.Token()
+	if in.Action == "assign" {
+		n, parseErr := strconv.ParseUint(grant, 10, 64)
+		if parseErr != nil || n == 0 || strconv.FormatUint(n, 10) != grant || !names.MatchString(in.Assignee) || strings.ToLower(in.Assignee) != in.Assignee || in.Reason != "assigned" {
+			return in, badCase
+		}
+		in.Grant = n
+	} else {
+		if grant != "" || in.Assignee != "" || (in.Action == "unassign" && in.Reason != "cleared") {
+			return in, badCase
+		}
+		delete(fields, "grant")
+		delete(fields, "assignee")
+	}
 	if err != nil || token != json.Delim('}') || len(fields) != 0 || dec.Decode(new(any)) != io.EOF {
 		return in, badCase
 	}
@@ -421,12 +451,16 @@ func (s *Server) transition(r *http.Request) (any, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	var one int
-	err = tx.QueryRowContext(ctx, `SELECT singleton FROM installation_owner WHERE singleton=1
- AND session_digest=? AND session_expiry>UTC_TIMESTAMP(6) FOR SHARE`, s.sessionDigest(cookie(r, sessionCookie))).Scan(&one)
+	var blob []byte
+	err = tx.QueryRowContext(ctx, `SELECT protected_record FROM installation_owner WHERE singleton=1
+ AND session_digest=? AND session_expiry>UTC_TIMESTAMP(6) FOR SHARE`, s.sessionDigest(cookie(r, sessionCookie))).Scan(&blob)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, denied
 	}
+	if err != nil {
+		return nil, err
+	}
+	actor, err := s.openOwner(new(owner), blob)
 	if err != nil {
 		return nil, err
 	}
@@ -434,24 +468,40 @@ func (s *Server) transition(r *http.Request) (any, error) {
 	if err = c.read(tx.QueryRowContext(ctx, caseSelect+" AND id=? FOR UPDATE", s.workspace, s.location, in.ID)); err != nil {
 		return nil, err
 	}
-	state := nextState(c.State, in.Action, in.Reason)
-	if c.Version != in.Version || state == "" {
+	if c.Version != in.Version {
 		return nil, conflict
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE incidents SET state=?,version=version+1,
- closed_at=IF(? IN ('resolved','dismissed'),UTC_TIMESTAMP(6),NULL)
- WHERE workspace_id=? AND location_id=? AND id=?`, state, state, s.workspace, s.location, in.ID)
+	state := c.State
+	assignment := in.Action == "assign" || in.Action == "unassign"
+	previous, next := "", ""
+	if assignment {
+		previous, next = c.Assignee, in.Assignee
+		err = s.assign(ctx, tx, c, in)
+	} else {
+		state = nextState(c.State, in.Action, in.Reason)
+		if state == "" {
+			return nil, conflict
+		}
+		closing := state == "resolved" || state == "dismissed"
+		if closing {
+			previous = c.Assignee
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE incidents SET state=?,version=version+1,
+ closed_at=IF(?,UTC_TIMESTAMP(6),NULL),assigned_operator=IF(?,NULL,assigned_operator),
+ assigned_grant=IF(?,NULL,assigned_grant) WHERE workspace_id=? AND location_id=? AND id=?`,
+			state, closing, closing, closing, s.workspace, s.location, in.ID)
+	}
 	if err != nil {
 		return nil, err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO incident_steps(workspace_id,location_id,incident_id,version,changed_at,action,reason,hits)
- VALUES(?,?,?,?,UTC_TIMESTAMP(6),?,?,?)`, s.workspace, s.location, in.ID, in.Version+1, in.Action, in.Reason, c.Hits)
+	_, err = tx.ExecContext(ctx, `INSERT INTO incident_steps(workspace_id,location_id,incident_id,version,changed_at,action,reason,hits,actor_name,previous_operator,next_operator)
+ VALUES(?,?,?,?,UTC_TIMESTAMP(6),?,?,?,?,NULLIF(?,''),NULLIF(?,''))`, s.workspace, s.location, in.ID, in.Version+1, in.Action, in.Reason, c.Hits, actor.Name, previous, next)
 	if err != nil {
 		return nil, err
 	}
 	// A claim or closure ends the acknowledgement timer permanently. Keep
 	// in-flight outcomes and do not revive an old deadline on reopen.
-	if state != "open" {
+	if !assignment && state != "open" {
 		_, err = tx.ExecContext(ctx, `UPDATE notification_escalations SET stopped_at=UTC_TIMESTAMP(6)
  WHERE workspace_id=? AND location_id=? AND incident_id=? AND stopped_at IS NULL`, s.workspace, s.location, in.ID)
 		if err != nil {

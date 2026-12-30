@@ -113,7 +113,7 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) (any, error) {
 		}
 		f.days, f.scheduleVersion = in.Days, in.Version
 		f.action = accountActions[in.Days]
-	case "operator.invite", "operator.revoke":
+	case "operator.invite", "operator.revoke", "operator.cases.allow", "operator.cases.remove":
 		if !same(o.session, s.sessionDigest(cookie(r, sessionCookie))) {
 			return nil, denied
 		}
@@ -351,7 +351,7 @@ func (s *Server) finish(w http.ResponseWriter, r *http.Request) (any, error) {
 			" AND revoked_at IS NULL", s.workspace, s.location); err != nil {
 			return nil, err
 		}
-	case "operator.invite", "operator.revoke":
+	case "operator.invite", "operator.revoke", "operator.cases.allow", "operator.cases.remove":
 		if !same(current.session, s.sessionDigest(cookie(r, sessionCookie))) {
 			return nil, denied
 		}

@@ -2,6 +2,10 @@
 
 Use `bin/archive` from a trusted Linux operator account in the isolated installation. Build it with the [other commands](integrations.md#prepare-an-installation). The preview dashboard stays on synthetic data. These operations run only when invoked.
 
+## Restoring assigned incidents
+
+From migrations 038–040 onward the archive contains assigned operator names, permission generation references and decision history, including the owner's name. Protect this material with the same retention and access controls as other case evidence. The archive omits the directory permission itself. Restored operator accounts are revoked, and restored assignments are inactive. After device enrollment, explicitly allow assigned summaries and review each inactive case before assigning it again. An incident's history expires with its parent case.
+
 ## Database access
 
 Use the private TLS settings in the installation guide. Point `WARDSTACK_DB_PASSWORD_FILE` at the credential for the selected operation. Restrict each account to its operator host. Database roles span locations, so give them only to trusted operators. The workspace and location flags select data within that authority.

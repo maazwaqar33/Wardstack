@@ -12,12 +12,13 @@ import (
 const operatorLimit = 100
 
 type operatorEntry struct {
-	Name       string     `json:"name"`
-	Role       string     `json:"role"`
-	Version    uint64     `json:"version,string"`
-	Device     string     `json:"device"`
-	Registered *time.Time `json:"registered_at"`
-	Expires    *time.Time `json:"expires_at"`
+	Assignments bool       `json:"assignments"`
+	Name        string     `json:"name"`
+	Role        string     `json:"role"`
+	Version     uint64     `json:"version,string"`
+	Device      string     `json:"device"`
+	Registered  *time.Time `json:"registered_at"`
+	Expires     *time.Time `json:"expires_at"`
 }
 
 type operatorFlow struct {
@@ -42,7 +43,7 @@ func (s *Server) operators(w http.ResponseWriter, r *http.Request) {
 		reply(w, nil, err)
 		return
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT operator_name,inventory_role,revision,COALESCE(device_label,''),registered_at,invite_expiry
+	rows, err := s.db.QueryContext(ctx, `SELECT operator_name,inventory_role,revision,COALESCE(device_label,''),registered_at,invite_expiry,incident_grant IS NOT NULL
  FROM management_operators`+openOperators+" ORDER BY operator_name LIMIT ?", s.workspace, s.location, operatorLimit)
 	if err != nil {
 		reply(w, nil, err)
@@ -52,7 +53,7 @@ func (s *Server) operators(w http.ResponseWriter, r *http.Request) {
 	entries := []operatorEntry{}
 	for rows.Next() {
 		var v operatorEntry
-		if err = rows.Scan(&v.Name, &v.Role, &v.Version, &v.Device, &v.Registered, &v.Expires); err != nil {
+		if err = rows.Scan(&v.Name, &v.Role, &v.Version, &v.Device, &v.Registered, &v.Expires, &v.Assignments); err != nil {
 			reply(w, nil, err)
 			return
 		}
@@ -65,9 +66,25 @@ func (s *Server) operators(w http.ResponseWriter, r *http.Request) {
 // the directory. A new invitation cannot replace an active operator.
 func (s *Server) manageOperator(ctx context.Context, tx *sql.Tx, f *flow) (string, error) {
 	v := f.operator
+	if f.action == "operator.cases.allow" || f.action == "operator.cases.remove" {
+		// A fresh grant uses the next directory revision. Later logins change
+		// revision but preserve the grant. Re-enrollment never reuses it.
+		enable := f.action == "operator.cases.allow"
+		res, err := tx.ExecContext(ctx, `UPDATE management_operators
+ SET incident_grant=IF(?,revision+1,NULL),revision=revision+1,session_digest=NULL,session_expiry=NULL`+
+			operatorScope+` AND operator_name=? AND revision=? AND revoked_at IS NULL
+ AND registered_at IS NOT NULL AND (incident_grant IS NULL)=?`, enable, s.workspace, s.location, v.Name, v.Version, enable)
+		if err != nil {
+			return "", err
+		}
+		if n, err := res.RowsAffected(); err != nil || n != 1 {
+			return "", conflict
+		}
+		return "", s.operatorAudit(ctx, tx, f.action, v.Name, 0)
+	}
 	if f.action == "operator.revoke" {
 		res, err := tx.ExecContext(ctx, `UPDATE management_operators SET revision=revision+1,revoked_at=UTC_TIMESTAMP(6),
-  invite_digest=NULL,invite_expiry=NULL,device_label=NULL,registered_at=NULL,protected_record=NULL,session_digest=NULL,session_expiry=NULL`+
+  incident_grant=NULL,invite_digest=NULL,invite_expiry=NULL,device_label=NULL,registered_at=NULL,protected_record=NULL,session_digest=NULL,session_expiry=NULL`+
 			operatorScope+" AND operator_name=? AND revision=? AND revoked_at IS NULL", s.workspace, s.location, v.Name, v.Version)
 		if err != nil {
 			return "", err
@@ -97,7 +114,7 @@ func (s *Server) manageOperator(ctx context.Context, tx *sql.Tx, f *flow) (strin
 	case !reusable:
 		return "", conflict
 	default:
-		_, err = tx.ExecContext(ctx, `UPDATE management_operators SET inventory_role=?,revision=revision+1,revoked_at=NULL,
+		_, err = tx.ExecContext(ctx, `UPDATE management_operators SET inventory_role=?,revision=revision+1,revoked_at=NULL,incident_grant=NULL,
    invite_digest=?,invite_expiry=UTC_TIMESTAMP(6)+INTERVAL 5 MINUTE`+operatorScope+" AND operator_name=?",
 			v.Role, digest(code), s.workspace, s.location, v.Name)
 	}
@@ -111,19 +128,19 @@ type operatorQuery interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
-// Only the inventory handlers use this fallback. Other management routes
+// Inventory and assigned summaries can use an operator session. Other management routes
 // continue to require a session in installation_owner.
 func (s *Server) operatorSession(ctx context.Context, db operatorQuery, token string, lock bool) (operatorEntry, error) {
 	var v operatorEntry
 	if token == "" {
 		return v, denied
 	}
-	query := "SELECT operator_name,inventory_role FROM management_operators" + operatorScope +
+	query := "SELECT operator_name,inventory_role,incident_grant IS NOT NULL FROM management_operators" + operatorScope +
 		" AND session_digest=? AND session_expiry>UTC_TIMESTAMP(6) AND revoked_at IS NULL AND registered_at IS NOT NULL"
 	if lock {
 		query += " FOR SHARE"
 	}
-	err := db.QueryRowContext(ctx, query, s.workspace, s.location, s.sessionDigest(token)).Scan(&v.Name, &v.Role)
+	err := db.QueryRowContext(ctx, query, s.workspace, s.location, s.sessionDigest(token)).Scan(&v.Name, &v.Role, &v.Assignments)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && v.Role != "viewer" && v.Role != "reviewer") {
 		return v, denied
 	}
@@ -156,7 +173,7 @@ func operatorRequest(in request, o *owner) (*operatorFlow, error) {
 	if in.Action == "operator.invite" && v.Role != "viewer" && v.Role != "reviewer" {
 		return nil, denied
 	}
-	if in.Action == "operator.revoke" && v.Version == 0 {
+	if in.Action != "operator.invite" && v.Version == 0 {
 		return nil, denied
 	}
 	return v, nil

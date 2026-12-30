@@ -39,12 +39,12 @@ var sections = []section{
 	{"signal_clock", "workspace_id,location_id,revision"},
 	{"heartbeats", "workspace_id,location_id,source_id,event_id,observed_at,received_at,revision,linux_arch,logical_cpus,pending,quarantined,refused,memory_total_mib,memory_available_mib,spool_total_mib,spool_available_mib"},
 	{"signal_gaps", "id,workspace_id,location_id,source_id,cert_sha256,last_seen,opened_at,closed_at,resolution,rule_version"},
-	{"incidents", "id,workspace_id,location_id,source_id,rule_code,rule_version,bucket_at,first_at,last_at,hits,peak,priority,state,version,closed_at,notify_state,notify_attempts,notify_error,notify_next_at,notify_updated_at"},
+	{"incidents", "id,workspace_id,location_id,source_id,rule_code,rule_version,bucket_at,first_at,last_at,hits,peak,priority,state,version,closed_at,notify_state,notify_attempts,notify_error,notify_next_at,notify_updated_at,assigned_operator,assigned_grant"},
 	{"notification_recipients", "workspace_id,location_id,incident_id,recipient,route_digest,delivery_state,attempts,failure,next_at,updated_at,lease_version"},
 	{"notification_attempts", "id,workspace_id,location_id,incident_id,recipient,lease_version,attempt,route_kind,started_at,finished_at,outcome,failure"},
 	{"notification_escalations", "workspace_id,location_id,incident_id,recipient,route_digest,due_at,stopped_at,delivery_state,attempts,failure,next_at,updated_at,lease_version"},
 	{"notification_webhooks", "workspace_id,location_id,incident_id,recipient,route_digest,webhook_only,priority,delivery_state,attempts,failure,next_at,updated_at,lease_version"},
-	{"incident_steps", "workspace_id,location_id,incident_id,version,changed_at,action,reason,hits"},
+	{"incident_steps", "workspace_id,location_id,incident_id,version,changed_at,action,reason,hits,actor_name,previous_operator,next_operator"},
 	{"access_audit", "id,occurred_at,operation,workspace_id,location_id,source_id,operator_name"},
 }
 

@@ -33,7 +33,17 @@ Blocked reviews keep collecting evidence. New matches can increase priority and 
 
 ### Upgrade for blocked review
 
-Stop affected services and [back up](recovery.md) with the installed build. Update the [migration grants](integrations.md#prepare-an-installation) on `incident_steps` and `incidents`. Run `bin/migrate` through 037. Migration 036 extends the decision actions and reason codes. Migration 037 extends the incident state. Both preserve existing enum positions. No new runtime grants are needed. Deploy matching access, web, notification worker and archive builds together. Earlier workers omit blocked incidents from delivery and older archives require their matching build.
+Stop affected services and [back up](recovery.md) with the installed build. Update the [migration grants](integrations.md#prepare-an-installation) on `incident_steps` and `incidents`. Run `bin/migrate` through 040 for the current build. Migration 036 extends the decision actions and reason codes. Migration 037 extends the incident state. Both preserve existing enum positions. Follow the [assignment rollout](#scoped-assignment) for the additional grants. Deploy matching access, web, notification worker and archive builds together. Earlier workers omit blocked incidents from delivery and older archives require their matching build.
+
+## Scoped assignment
+
+1. In **Operators and devices**, choose **Allow assigned summaries** for a registered operator. Verify the name and location with the owner passkey. Both inventory roles start without this permission. Granting or removing it signs the operator out.
+2. In **Incident review**, open an active case and choose an **Assigned operator**. Select **Assign** or **Reassign**. Choose **Unassigned** and **Clear assignment** to remove responsibility. Only the owner can change assignments. Each change increments the case version. The owner history records the actor and previous and new operator where applicable.
+3. On the operator's next sign-in, **Assigned to me** shows active summaries above inventory. The operator can read incident number, type, priority, state and last signal time. Evidence, source details, other assignments, delivery data, review decisions and response previews stay owner-only. The visible view refreshes every 30 seconds.
+
+Assignment leaves review state, acknowledgement deadlines and delivery unchanged. Closing a case clears the assignment. Reopening requires a fresh assignment. Removing permission or revoking a device makes its existing assignments inactive. The owner sees the former name and can clear or reassign the case. Granting access again, even to the same operator, never reactivates earlier assignments.
+
+**Rollout.** Stop affected services and make a backup with the installed build. Grant the migration role the documented [table permissions](integrations.md#prepare-an-installation) including ALTER on `management_operators`, `incidents` and `incident_steps`. Apply 038 for permission generations, 039 for assignment columns and the scoped lookup index, then 040 for decision history. Grant the access service UPDATE on `assigned_operator` and `assigned_grant` in `incidents`. Keep the existing directory grants. Deploy matching access, console and archive builds. Older backups require their corresponding build before upgrading.
 
 ## Preview a response
 
@@ -62,7 +72,7 @@ Build the [Linux commands](integrations.md#prepare-an-installation), back up the
 | Account | Additional grants |
 | --- | --- |
 | wardstack_detect | SELECT on signal_gaps, heartbeats and access_audit. SELECT, INSERT and UPDATE on incidents. |
-| wardstack_access | SELECT on signal_gaps and incidents. UPDATE only on state, version and closed_at in incidents. SELECT and INSERT on incident_steps. Apply the [notification grants](notifications.md#database-grants) so starting review or closing the incident also stops escalation. |
+| wardstack_access | SELECT on signal_gaps and incidents. UPDATE only on state, version, closed_at, assigned_operator and assigned_grant in incidents. SELECT and INSERT on incident_steps. Apply the [notification grants](notifications.md#database-grants) so starting review or closing the incident also stops escalation. |
 
 With the detector credential set in `WARDSTACK_DB_PASSWORD_FILE`, run one pass using `bin/detect -workspace 1 -location 1`. Substitute the authorized IDs. Add `-watch` to repeat 30 seconds after each pass. Each rule has six seconds and processes at most 100 changed groups per pass. Run another pass to continue after a backlog. Errors indicate incomplete coverage. This experimental worker does not guarantee detection after outages exceeding its lookback.
 
@@ -86,11 +96,15 @@ Use the exact console origin and an active owner session. The service supplies t
 
 - `GET /v1/incidents` returns open cases ordered by priority then descending ID. Priority 1 is high and 2 is medium. Optional `state` values are `open`, `investigating`, `blocked`, `resolved` and `dismissed`. Optional filters include `priority` (1 or 2), positive `source`, `rule` (one code in the table above) and `q` (up to 48 printable ASCII characters, matched case-insensitively against fixed rule titles and codes). Use `limit` from 1 to 100, default 25. Continue with the returned `next` token as the only `cursor` parameter. Blocked cases include `blocked_reason` from the most recent block decision in both the list and detail.
 - `GET /v1/incidents?id=42` returns the case summary, up to 25 supporting observations and the last 50 owner decisions. The `response_preview` field contains the [policy result](#preview-a-response) with `execution_enabled` fixed to false. An absent source indicates a location-wide rule. A partial evidence flag can mean that records aged out or exceeded the response limit. A partial history flag indicates older decisions exist. Expand **Evidence** and **Event record** to inspect a linked observation without leaving the incident. The optional `event_id` refers to the [event timeline](integrations.md#event-timeline). A reporting gap links to its opening, an access denial to its audit entry and a queue warning to its heartbeat revision. A later lookup may report expired evidence. [Related events](integrations.md#related-events) explain why other retained observations or delivery attempts match. Confidence applies to the link and leaves incident severity unchanged.
+- Active incident details also return `candidates` with operator `name` and string `grant` pairs. The list and detail include `assignee` when set and `assignment_active` to identify stale permissions. For `assign`, send both `assignee` and `grant` from the selected candidate in addition to the four required fields. Omit both fields for every other action. A stale permission or case returns 409. Reload before retrying.
+- The separate operator route `GET /v1/assignments` returns a maximum of 20 active summaries in descending ID order for the current authorized operator. When `more` is true, pass the last ID as `before`. The server obtains operator identity and scope from the session and installation.
 - `POST /v1/incidents` accepts a JSON object with string fields `id`, `version`, `action` and `reason`. Use the current version, `Content-Type: application/json`, matching Origin and `X-Wardstack: 1`. A 409 means the version or transition is invalid. Reload the detail before deciding again. Each successful change commits the case, owner decision and audit entry together.
 
 | Action | Current state | Accepted reason | Result |
 | --- | --- | --- | --- |
-| investigate | open | claimed | investigating, assigned to the single installation owner |
+| assign | open, investigating or blocked | assigned | Assign or replace the operator, state unchanged |
+| unassign | open, investigating or blocked | cleared | Clear the assignment, state unchanged |
+| investigate | open | claimed | investigating, assignment unchanged |
 | block | investigating | awaiting_evidence, awaiting_approval or dependency | blocked |
 | resume | blocked | resumed | investigating |
 | resolve | investigating | recovered or corrected | resolved |

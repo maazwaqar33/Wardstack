@@ -4,7 +4,7 @@ Last reviewed 30 December 2026. **Phases 1 and 2 are in development.** Module te
 
 ## Contributor handoff
 
-**Current module · Incident management.** The latest implementation is 1.32a. **Next up is 1.32b, scoped assignment.** The table tracks implementation separately from release checks. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Incident management.** The latest implementation is 1.32b. **Next up is 1.32c, bulk decisions.** The table tracks implementation separately from release checks. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -12,13 +12,13 @@ Last reviewed 30 December 2026. **Phases 1 and 2 are in development.** Module te
 | 1.24a–b · Event evidence | Implemented, acceptance pending | Six event types and eight relationship rules. Measure accuracy and scope isolation under 1.24c. |
 | 1.30–31 · Dashboard | Deferred | Measure keyboard, touch and assistive technology workflows. Live dashboard integration requires explicit approval. |
 | 1.32a · [Blocked review](incidents.md#blocked-review) | Implemented, rollout pending | Owners can block with a reason, see it in the list and resume review. Both decisions enter history and audit. Apply migrations 036–037 before deployment. |
-| 1.32b · Assignment | Next | Let owners assign, reassign and clear an eligible operator in the same scope. Record who changed the assignment and preserve version checks. |
-| 1.32c · Bulk decisions | Planned | Preview selected incidents, check authorization and version for each, and show individual outcomes. |
+| 1.32b · [Scoped assignment](incidents.md#scoped-assignment) | Implemented, rollout pending | Owners manage assignment separately from review. Operators can read assigned summaries with an explicit grant. Apply 038–040 and the incident grants. |
+| 1.32c · Bulk decisions | Next | Preview selected incidents, check authorization and version for each, and show individual outcomes. |
 | 1.32d · Acceptance | Deferred | Verify scope and permissions, concurrent edits, blocked delivery retries, escalation, history, keyboard and mobile access, retention and restore. |
 
 ### Where to continue
 
-Start with the [owner API](incidents.md#owner-api) and [operator directory](../internal/access/operators.go). The existing operator roles cover inventory only. Define incident permissions and eligibility before exposing assignments. Recheck scope and revocation in the transaction. Keep assignment separate from starting review.
+Start with the [owner API](incidents.md#owner-api) and the [decision menu](../apps/web/src/CaseActions.tsx). Add bounded multi-selection to the owner list. Preview the action, applicable cases and reason before confirmation. Recheck scope, authorization and version for every incident. Preserve individual audit records and escalation behavior. Keep failed cases visible for review and avoid repeating successful decisions.
 
 | Area | Entry point |
 | --- | --- |
@@ -46,7 +46,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [scoped assignment](#where-to-continue) in the owner console. Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [bulk decisions](#where-to-continue) in the owner console. Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -63,7 +63,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | --- | --- | --- | --- |
 | 1 | 1A · Owner and operator access | Guided setup, source permissions, operator invitations, device registration, inventory roles and scheduled account review | Verify scope and role limits, recovery, expiry, source permissions, revocation, account export approvals, evidence gaps and re-enrollment after restore |
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
-| 3 | 1C · Incidents | Normalized event timeline, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, blocking and resuming review | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
+| 3 | 1C · Incidents | Normalized event timeline, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, blocking, resuming review and scoped assignments | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
 | 4 | 1D · Delivery and response | Recipient history, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation and private webhooks | Use isolated receivers. Verify scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Existing archive, package and Compose paths | Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
@@ -329,6 +329,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Scoped assignment · 30 December 2026
+
+Milestone 1.32b adds an owner-approved permission for active case summaries. The owner can change or clear the assigned operator independently of review state. Case history records the owner and operator changes. The [rollout guide](incidents.md#scoped-assignment) covers migrations 038–040, additional grants, assignment visibility and recovery.
+
+Module checks remain deferred. Cover both inventory roles with and without the permission, revoked and re-invited names, simultaneous edits, scope isolation, acknowledgement timers, closure and reopening, keyboard and mobile navigation, retention and restored assignments. No new verified checks are claimed.
 
 ## Blocked review · 30 December 2026
 

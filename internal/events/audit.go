@@ -12,6 +12,7 @@ func AuditOperation(operation string) string {
 		"accounts.daily", "accounts.weekly", "accounts.monthly30", "accounts.pause",
 		"accounts.capture", "accounts.reviewed", "accounts.follow_up",
 		"operator.invite.viewer", "operator.invite.reviewer", "operator.revoke",
+		"operator.cases.allow", "operator.cases.remove", "incident.assign", "incident.unassign",
 		"operator.activate", "operator.login", "operator.logout",
 		"incident.investigate", "incident.block", "incident.resume", "incident.resolve", "incident.dismiss", "incident.reopen":
 		return operation

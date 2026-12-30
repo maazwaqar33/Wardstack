@@ -23,7 +23,10 @@ const rules = {
   queue_backlog: "Queue backlog",
   access_denials: "Access denials",
 };
+type Candidate = { name: string; grant: string };
 type Case = {
+  assignee?: string;
+  assignment_active: boolean;
   id: string;
   version: string;
   source?: string;
@@ -37,6 +40,7 @@ type Case = {
 };
 type Page = { incidents: Case[]; next?: string };
 type Detail = {
+  candidates: Candidate[];
   incident: Case;
   response_preview?: OwnerPlan;
   evidence_partial: boolean;
@@ -51,6 +55,9 @@ type Detail = {
     resolution?: string;
   }[];
   history: {
+    previous_operator?: string;
+    next_operator?: string;
+    actor?: string;
     version: string;
     at: string;
     action: string;
@@ -90,7 +97,11 @@ async function readCases<T>(
   return res.json();
 }
 
-const reasons: Record<string, string> = decisionReasons;
+const reasons: Record<string, string> = {
+  ...decisionReasons,
+  assigned: "Assigned",
+  cleared: "Assignment cleared",
+};
 const outcomes: Record<string, State> = {
   investigate: "investigating",
   block: "blocked",
@@ -112,7 +123,74 @@ const clean = {
   source: "",
 };
 type Filter = typeof clean;
-type Choice = { action: string; reason: Reason };
+type Choice =
+  | { action: string; reason: Reason }
+  | { action: "assign"; reason: "assigned"; assignee: string; grant: string }
+  | { action: "unassign"; reason: "cleared" };
+
+function Assignment({
+  detail,
+  saving,
+  save,
+}: {
+  detail: Detail;
+  saving: boolean;
+  save: (c: Case, choice: Choice) => void;
+}) {
+  const c = detail.incident;
+  const current = c.assignment_active ? (c.assignee ?? "") : "";
+  const [selected, choose] = useState(current);
+  const candidate = detail.candidates.find((v) => v.name === selected);
+  if (c.state === "resolved" || c.state === "dismissed") return null;
+  return (
+    <form
+      className="case-assignee"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (selected && candidate && selected !== current)
+          save(c, {
+            action: "assign",
+            reason: "assigned",
+            assignee: selected,
+            grant: candidate.grant,
+          });
+        else if (!selected && c.assignee)
+          save(c, { action: "unassign", reason: "cleared" });
+      }}
+    >
+      <label>
+        Assigned operator
+        <select
+          disabled={saving || detail.candidates.length === 0}
+          value={selected}
+          onChange={(e) => choose(e.target.value)}
+        >
+          <option value="">Unassigned</option>
+          {detail.candidates.map((entry) => (
+            <option key={entry.name} value={entry.name}>
+              {entry.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {(selected !== current || (c.assignee && !c.assignment_active)) && (
+        <button className="primary" disabled={saving} type="submit">
+          {!selected ? "Clear assignment" : c.assignee ? "Reassign" : "Assign"}
+        </button>
+      )}
+      {c.assignee && !c.assignment_active && (
+        <small>
+          {c.assignee} no longer has access. Clear or reassign this case.
+        </small>
+      )}
+      <small>
+        {!detail.candidates.length
+          ? "Allow assigned summaries for a registered operator in Operators and devices."
+          : "Shares a read-only summary. Review and escalation stay unchanged."}
+      </small>
+    </form>
+  );
+}
 function CaseDecision({
   c,
   busy,
@@ -213,8 +291,12 @@ function CaseEvidence({
             <b>
               {step.action === "block" && "Blocked · "}
               {reasons[step.reason] ?? step.action}
+              {step.next_operator && " to " + step.next_operator}
+              {step.previous_operator &&
+                " · Previously " + step.previous_operator}
             </b>
             <small>
+              {step.actor && step.actor + " · "}
               {stamp(step.at)} · v{step.version} · {step.hits} matches
             </small>
           </div>
@@ -312,7 +394,8 @@ export function OwnerResponses({
               p.status,
             ) ||
             !Array.isArray(data.evidence) ||
-            !Array.isArray(data.history)
+            !Array.isArray(data.history) ||
+            !Array.isArray(data.candidates)
           )
             throw Error();
           show(data);
@@ -375,7 +458,7 @@ export function OwnerResponses({
       if (response.status === 409 || response.status === 404) {
         fail(
           target
-            ? "The incident changed. Go back to load the latest version."
+            ? "The incident or operator access changed. Go back and reload."
             : "The incident changed. Refresh the list before deciding again.",
         );
         return;
@@ -385,7 +468,10 @@ export function OwnerResponses({
       if (controller.signal.aborted) return;
       if (
         saved.id !== record.id ||
-        saved.state !== outcomes[choice.action] ||
+        saved.state !==
+          (choice.action === "assign" || choice.action === "unassign"
+            ? record.state
+            : outcomes[choice.action]) ||
         !/^\d+$/.test(saved.version)
       )
         throw Error();
@@ -400,7 +486,8 @@ export function OwnerResponses({
           record.id +
           " · " +
           (choice.action === "block" ? "Blocked · " : "") +
-          reasons[choice.reason],
+          reasons[choice.reason] +
+          ("assignee" in choice ? " to " + choice.assignee : ""),
       );
     } catch {
       if (!controller.signal.aborted)
@@ -540,6 +627,14 @@ export function OwnerResponses({
                   <small>
                     {scope(row)} · {stamp(row.last_at)}
                   </small>
+                  {row.assignee && (
+                    <small>
+                      {row.assignment_active
+                        ? "Assigned · "
+                        : "Inactive assignment · "}
+                      {row.assignee}
+                    </small>
+                  )}
                   <BlockReason c={row} />
                 </span>
                 <span className={"response-priority p" + row.priority}>
@@ -617,6 +712,14 @@ export function OwnerResponses({
               <strong>Decision</strong>
               <CaseDecision key={c.version} c={c} busy={saving} save={save} />
             </div>
+          )}
+          {!error && (
+            <Assignment
+              key={c.version}
+              detail={detail}
+              saving={saving}
+              save={save}
+            />
           )}
           <CaseEvidence detail={detail} expired={expired} />
           <DeliveryHistory key={c.id} id={c.id} expired={expired} />
