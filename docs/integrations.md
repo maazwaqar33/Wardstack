@@ -25,7 +25,7 @@ Each command that uses MySQL takes `WARDSTACK_DB_ADDR` (private IP and port), `W
 | Command and database account | Required access |
 | --- | --- |
 | migrate · wardstack_migrate | CREATE and REFERENCES on the schema. Grant CREATE, ALTER and INSERT together on sources, heartbeats, signal_gaps and incidents, including when pre-granting before table creation. SELECT, INSERT and UPDATE on wardstack_schema. |
-| access · wardstack_access | SELECT, INSERT, UPDATE on installation_owner and management_operators. SELECT, INSERT, DELETE on enrollment_grants. SELECT and INSERT on access_audit. SELECT and INSERT on sources with UPDATE limited to cert_sha256, revoked_at, last_seen, review_days, review_version, review_due_at, review_captured_at, review_signal_at and review_outcome. SELECT and INSERT on review_history and inventory_decisions. SELECT on signal_clock and heartbeats. |
+| access · wardstack_access | SELECT, INSERT, UPDATE on installation_owner and management_operators. SELECT, INSERT, DELETE on enrollment_grants. SELECT and INSERT on access_audit. SELECT and INSERT on sources with UPDATE limited to cert_sha256, revoked_at, last_seen, review_days, review_version, review_due_at, review_captured_at, review_signal_at, review_outcome, account_version, account_days, account_due_at and account_feed. SELECT and INSERT on account_snapshots with UPDATE limited to decision and decided_at. SELECT and INSERT on review_history and inventory_decisions. SELECT on signal_clock and heartbeats. |
 | control-plane · wardstack_ingest | SELECT on sources and UPDATE on last_seen. SELECT and INSERT on heartbeats, signal_clock and signal_gaps. UPDATE on signal_clock.revision and the id, closed_at and resolution columns of signal_gaps. |
 | coverage · wardstack_reader | SELECT on workspace_id, location_id, source_id, last_seen and revoked_at in sources. SELECT on id, workspace_id, location_id, source_id, last_seen, opened_at, closed_at, resolution and rule_version in signal_gaps. This account can read all lab locations. |
 
@@ -42,6 +42,7 @@ Set the following environment variables for the access command. Address values u
 | WARDSTACK_ENROLL_ADDR, WARDSTACK_AGENT_NETWORK | Separate enrollment listener and permitted agent network |
 | WARDSTACK_WORKSPACE, WARDSTACK_LOCATION | Fixed positive numeric scope IDs |
 | WARDSTACK_WEB_DIR | Absolute path to the built apps/web/dist directory |
+| WARDSTACK_ACCOUNT_DIR | Optional absolute directory for prepared WSA1 exports, private to the access service. Leave unset to disable scheduled reads. |
 | WARDSTACK_CERT, WARDSTACK_KEY, WARDSTACK_AGENT_CA | Server certificate, private key and trusted agent CA |
 | WARDSTACK_VAULT_KEY, WARDSTACK_BOOTSTRAP_FILE | Separate private files for the encryption key and one-time setup code |
 
@@ -54,7 +55,7 @@ If one key is lost, sign in with the other and use **Replace a passkey**. A forg
 
 ### Operators and devices
 
-Before upgrading, back up with the installed build. Apply migrations through 021. Migration 019 adds the operator directory, 020 records the operator name on audit events and 021 attributes inventory decisions. Update the access and [archive grants](recovery.md#database-access) before deploying the matching access service, console and archive command.
+Before upgrading, back up with the installed build. Apply migrations through 023. Migration 019 adds the operator directory, 020 records the operator name on audit events and 021 attributes inventory decisions. Update the access and [archive grants](recovery.md#database-access) before deploying the matching access service, console and archive command.
 
 An installation owner can delegate inventory work within the configured workspace and location. The directory accepts up to 100 active accounts and pending invitations combined. Operators can read every source in that location. There is no per-source assignment.
 
@@ -143,7 +144,24 @@ WSA1,1,1,12,2026-12-28T09:00:00Z,partial,1
 101,person,enabled,yes,2,2|9
 ```
 
-Review the difference against the approved change record. Equal key counts cannot establish whether a key was replaced. File comparison is point-in-time evidence. Automatic account collection, scheduled operating system reviews and durable account decisions remain open in the [development checklist](progress.md).
+Review the difference against the approved change record. Equal key counts cannot establish whether a key was replaced. Browser comparison remains independent of the scheduled review queue.
+
+### Schedule Linux account snapshots
+
+The owner can schedule reviews of approved, de-identified WSA1 exports. This reads prepared local files. Wardstack does not sign in to hosts, read operating system account databases or generate exports. The owner must verify the publisher and keep account and group aliases stable. A file fingerprint identifies identical bytes and cannot authenticate the publisher.
+
+1. Back up before upgrading. Apply migrations 022 and 023, update the access and [archive grants](recovery.md#database-access) and deploy the matching access, web and archive builds. Existing sources start with scheduling off.
+2. Set `WARDSTACK_ACCOUNT_DIR` to a dedicated private directory outside the website and repository. For example, use `/etc/wardstack/access/account-exports` under the existing read-only Compose mount. Use mode 0700 for the directory and 0600 for regular files, readable by the access identity. Protect the parent directory. Publish exports atomically. Do not use links, device files or network mounts.
+3. For source 12, publish `12.wsa` in the [format above](#compare-linux-account-snapshots). Match all three scope IDs. The export must be no more than 24 hours old, no later than the database clock and newer than the last accepted export on this schedule.
+4. Open **Access reviews → Account snapshots**. Enter the source ID, choose **Open source**, select daily, weekly or every 30 days and choose **Approve schedule**. Verify with the owner passkey. Only an active enrolled source is eligible. Inventory operators have no access to this queue.
+5. The next scheduler pass attempts a baseline. Preserve the exact accepted bytes as `12.previous.wsa` before publishing the next `12.wsa`. Keep the last accepted file across failed attempts. The access service never writes to this directory. Manage file expiry separately.
+6. Open **Pending** and review **Evidence**. **Decision** records one final owner assessment, either **Mark reviewed** or **Flag for follow-up**. View flags under **Flagged** or select a source for history. A decision leaves Linux accounts and agent permissions unchanged.
+
+The service checks up to ten due sources per minute. It advances from the due time and skips missed intervals after downtime. A missing, invalid or stale export creates a review entry without replacing the baseline. If the previous file is absent or differs from the last accepted bytes, the service records a comparison gap and uses the current export as a new baseline. Partial exports never establish that an omitted account was removed or newly added. Review unknown status and admin counts separately. Run the local comparison with the original pair for individual differences.
+
+**Pause schedule** requires the owner passkey and works with intake disabled. Changing cadence starts a new baseline. Changing the configured directory path suspends matching until the owner approves the new path or restores the original configuration. Certificate rotation, revocation and archive restore disable scheduling. Review the publisher before reapproval.
+
+The owner API lists pending captures at `GET /v1/account-reviews`. Select `view=scheduled`, `view=follow_up` or `source=12` for other lists. Pass the returned `next` as `before` for another page of up to 20. Decisions use `POST /v1/account-reviews` with string `id`, string `source` and `decision` of `reviewed` or `follow_up`. Schedule updates use the passkey ceremony with action `accounts.schedule`, string source and version, and numeric days (0 pauses). Refresh after a conflict.
 
 ### Buffer samples on Linux
 
@@ -175,7 +193,7 @@ Under **Inventory history**, enter the source ID and open **Assessment**. CPU-01
 
 Open **Inventory history** in the owner console, enter a source ID and select **View inventory**. The result shows the latest observation, capacity readings and any CPU change. Expand **Snapshot history** for supporting revisions and timestamps. Use **Refresh inventory** for a new assessment. Results describe the time of lookup.
 
-Before upgrading, [back up](recovery.md) with the installed build. Apply migrations through 021, grant access to `management_operators` and `inventory_decisions` as listed above and in the [recovery guide](recovery.md#database-access), then deploy the matching controller, access service, web bundle and archive tool. Update agents last. Older controllers reject the new fields and can cause samples to enter quarantine. Existing agents can continue sending their original payloads. Existing heartbeat grants and retention cover the new fields.
+Before upgrading, [back up](recovery.md) with the installed build. Apply migrations through 023, update the source grants and grant access to `account_snapshots`, `management_operators` and `inventory_decisions` as listed above and in the [recovery guide](recovery.md#database-access), then deploy the matching controller, access service, web bundle and archive tool. Update agents last. Older controllers reject the new fields and can cause samples to enter quarantine. Existing agents can continue sending their original payloads. Existing heartbeat grants and retention cover the new fields.
 
 With the [encrypted queue configured](#buffer-samples-on-linux), each reading is independently optional. For example, `bin/agent -watch -memory -spool-space` reports capacity once per minute with CPU inventory disabled.
 

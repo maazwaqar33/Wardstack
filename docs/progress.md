@@ -20,7 +20,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with approved account snapshots and scoped review history. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with guided installation, workspace and location setup, and an explicit permission summary. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -35,7 +35,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 
 | Order | Module | Work in the tree | Next acceptance work |
 | --- | --- | --- | --- |
-| 1 | 1A · Owner and operator access | Installation scope, operator invitations, device registration and inventory roles | Confirm setup, role and location limits, recovery, expiry, revocation and re-enrollment after restore |
+| 1 | 1A · Owner and operator access | Installation scope, operator invitations, device registration inventory roles and scheduled account review | Confirm setup, role and location limits, recovery, expiry, revocation account export approvals, evidence gaps and re-enrollment after restore |
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
 | 3 | 1C · Incidents | Indexed change hints, optional faster polling, case filters, history and owner decisions | Measure latency and query plans under skew. Verify pagination, version conflicts and permissions |
 | 4 | 1D · Delivery and response | UTC quiet periods, alternate retry mailbox, local failure reminders, direct incident links and two-reviewer exercise | Use a local mail sink. Verify retry boundaries, rollback rehearsal, protected cases and ambiguous delivery |
@@ -83,9 +83,9 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 - [x] Test scheduler restart with 160 overdue sources and concurrent owner decisions.
 - [x] Compare two scoped, de-identified [Linux account snapshots](integrations.md#compare-linux-account-snapshots) locally. Display account, status, admin, group and key-count differences.
 - [x] Test partial coverage, invalid inputs, new-admin filtering, paging, clearing and isolation from agent decisions.
-- [ ] Add approved, scheduled Linux account snapshots with stable aliases, minimization and source provenance.
+- [ ] Verify [scheduled account snapshots](integrations.md#schedule-linux-account-snapshots) from approved WSA1 exports. Confirm stable aliases, publisher provenance, file scope, freshness, minimization and revoked schedules. Direct OS collection remains outside this workflow.
 - [ ] Track account status, privileged group and delegated grants, key changes and recent login evidence over time.
-- [ ] Store scoped account history, expose changes in the owner review queue and audit the decision.
+- [ ] Verify the scoped account queue, aggregate history, owner decisions, audit, expiry, holds and disabled schedules after restore. Individual account comparisons remain local.
 - [ ] Record approved OS, software, service and configuration baselines. Distinguish changed, missing and unsupported evidence.
 - [ ] Add scoped authentication, process and service change events and file integrity evidence.
 - [ ] Report collector integrity, unsupported platforms, suppressed signals and independent evidence gaps.
@@ -303,6 +303,10 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Scheduled account reviews · 30 December 2026
+
+Migrations 022 and 023 add per-source approval and a review history for prepared WSA1 exports. The owner can approve or pause a schedule with a passkey, review differences and flag a capture. Account aliases remain outside stored summaries. The dashboard provides an isolated sample. Deployment, integration and device testing are deferred.
 
 ## Operator access implementation · 30 December 2026
 

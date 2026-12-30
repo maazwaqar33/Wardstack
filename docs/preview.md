@@ -21,6 +21,8 @@ Use the search field in a list header to narrow the current results. On phones, 
 
 Open **Access reviews** in the sidebar or phone menu. The sample starts with two due agents. Source 12 has no captured heartbeat. Flag it for missing evidence and open **Flagged → History** to see the recorded decision. **Review again** captures a new example without waiting for the next interval. In **All agents**, choose a schedule for source 24 and select **Start review**.
 
+Expand **Account snapshots** for a separate sample workflow. Open **Pending** to inspect source 12, choose **Decision → Flag for follow-up** and open **Flagged**. Enter 24 and select **Open source** to try schedule approval. These changes stay in the sample view. The preview reads no files and runs no scheduler.
+
 The preview keeps changes in memory until reload. It does not contact agents or the owner API. Recurring capture runs in the separate [owner installation](integrations.md#schedule-access-reviews).
 
 ### Try a delayed notification

@@ -34,7 +34,8 @@ func (s *Server) manage(ctx context.Context, tx *sql.Tx, f *flow) (string, error
 			return "", denied
 		}
 		if exists && !revoked {
-			_, err = tx.ExecContext(ctx, "UPDATE sources SET revoked_at=UTC_TIMESTAMP(6) WHERE cert_sha256=?", previous)
+			_, err = tx.ExecContext(ctx, `UPDATE sources SET revoked_at=UTC_TIMESTAMP(6),
+ account_version=account_version+1,account_days=0,account_due_at=NULL,account_feed=NULL WHERE cert_sha256=?`, previous)
 		}
 		return "", err
 	}
@@ -99,6 +100,7 @@ func (s *Server) redeem(ctx context.Context, token, cert []byte) error {
 	} else {
 		var result sql.Result
 		result, err = tx.ExecContext(ctx, `UPDATE sources SET cert_sha256=?,last_seen=NULL,revoked_at=NULL,
+  account_version=account_version+1,account_days=0,account_due_at=NULL,account_feed=NULL,
   review_version=review_version+1,review_due_at=IF(review_days=0,NULL,UTC_TIMESTAMP(6)),
   review_captured_at=NULL,review_signal_at=NULL,review_outcome=IF(review_outcome='flag','flag',NULL)
   WHERE workspace_id=? AND location_id=? AND source_id=? AND cert_sha256=?`, cert, s.workspace, s.location, id, previous)

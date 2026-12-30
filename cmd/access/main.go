@@ -127,6 +127,17 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if dir := get("WARDSTACK_ACCOUNT_DIR"); dir != "" {
+		info, e := os.Lstat(dir)
+		if e != nil || !filepath.IsAbs(dir) || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
+			return errors.New("account exports require an absolute, private directory")
+		}
+		c.AccountFiles, err = os.OpenRoot(dir)
+		if err != nil {
+			return errors.New("cannot open account export directory")
+		}
+		defer c.AccountFiles.Close()
+	}
 	cert, err := secure.Certificate(get("WARDSTACK_CERT"), get("WARDSTACK_KEY"))
 	if err != nil {
 		return err
@@ -177,6 +188,9 @@ func run() error {
 		for {
 			if err := app.CaptureReviews(reviewCtx); err != nil && reviewCtx.Err() == nil {
 				log.Print("access review capture failed, retrying next minute")
+			}
+			if err := app.CaptureAccountSnapshots(reviewCtx); err != nil && reviewCtx.Err() == nil {
+				log.Print("account snapshot capture failed, retrying next minute")
 			}
 			select {
 			case <-reviewCtx.Done():

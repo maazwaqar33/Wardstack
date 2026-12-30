@@ -162,12 +162,28 @@ async function post(path: string, body: unknown, proof = "", review = false) {
       res.status === 429
         ? "Wait one minute and try again."
         : res.status === 409
-          ? "The operator list changed or that name is already in use. Check the directory and try again."
+          ? "This record changed or already exists. Refresh the list before trying again."
           : res.status === 403
             ? "Verification failed. Check the details and start again."
             : "The service is unavailable. Try again shortly.",
     );
   return res.json();
+}
+async function approveAccounts(source: string, version: string, days: number) {
+  const step: Options = await post("/begin", {
+    action: "accounts.schedule",
+    source,
+    version,
+    days,
+  });
+  if (step.kind !== "get") throw Error("Start approval again.");
+  const credential = await navigator.credentials.get({
+    publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(
+      step.options.publicKey,
+    ),
+  });
+  if (!credential) throw Error("No passkey selected.");
+  await post("/finish", credential, step.proof);
 }
 function App() {
   const [mode, setMode] = useState<Mode>("loading");
@@ -563,6 +579,7 @@ function App() {
               />
             ) : mode === "reviews" ? (
               <AccessReviews
+                approveAccounts={approveAccounts}
                 scope={{
                   workspace: scope.workspace ?? "",
                   location: scope.location ?? "",

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
 	"regexp"
 	"strconv"
 	"sync"
@@ -22,6 +23,7 @@ import (
 )
 
 type Config struct {
+	AccountFiles        *os.Root
 	DB                  *sql.DB
 	Origin              string
 	Workspace, Location uint64
@@ -33,6 +35,7 @@ type Config struct {
 }
 
 type Server struct {
+	accountFiles          *os.Root
 	db                    *sql.DB
 	vault                 cipher.AEAD
 	web                   *webauthn.WebAuthn
@@ -75,6 +78,7 @@ func New(c Config) (*Server, error) {
 	s := &Server{db: c.DB, web: web, origin: c.Origin, host: u.Host, workspace: c.Workspace, location: c.Location, network: c.Network, agents: c.Agents,
 		vault: vault, page: c.Page, requests: rate.NewLimiter(10, 30), enrollments: rate.NewLimiter(5, 10), streams: make(chan struct{}, 8), capacity: make(chan struct{}, 2), flows: make(map[string]*flow)}
 	s.seed = maphash.MakeSeed()
+	s.accountFiles = c.AccountFiles
 	for i := range s.buckets {
 		s.buckets[i] = rate.NewLimiter(10, 45)
 	}
@@ -158,7 +162,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; base-uri 'none'")
 	h.Set("Strict-Transport-Security", "max-age=31536000")
-	queryAllowed := r.Method == "GET" && (r.URL.Path == "/v1/events" || r.URL.Path == "/v1/incidents" || r.URL.Path == "/v1/inventory" || r.URL.Path == "/v1/reviews")
+	queryAllowed := r.Method == "GET" && (r.URL.Path == "/v1/events" || r.URL.Path == "/v1/incidents" || r.URL.Path == "/v1/inventory" || r.URL.Path == "/v1/reviews" || r.URL.Path == "/v1/account-reviews")
 	if !allowed(r, s.network) || r.Host != s.host || (r.URL.RawQuery != "" && !queryAllowed) {
 		w.WriteHeader(403)
 		return
@@ -181,6 +185,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			switch r.URL.Path {
+			case "/v1/account-reviews":
+				s.accountReviews(w, r)
 			case "/v1/operators":
 				s.operators(w, r)
 			case "/v1/incidents":
@@ -226,6 +232,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var result any
 	var err error
 	switch r.URL.Path {
+	case "/v1/account-reviews":
+		r.Body = http.MaxBytesReader(w, r.Body, 2048)
+		result, err = s.decideAccountSnapshot(r)
+		if incidentError(w, err) {
+			return
+		}
 	case "/v1/inventory/decisions":
 		r.Body = http.MaxBytesReader(w, r.Body, 2048)
 		result, err = s.recordInventoryDecision(r)

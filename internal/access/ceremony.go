@@ -17,21 +17,24 @@ type request struct {
 	Source, Certificate               string
 	Role, Device                      string
 	Version                           uint64 `json:"version,string"`
+	Days                              int
 	Slot                              int
 }
 
 type flow struct {
-	operator    *operatorFlow
-	action      string
-	proof       string
-	account     *owner
-	pending     *webauthn.SessionData
-	expires     time.Time
-	register    bool
-	source      uint64
-	fingerprint []byte
-	slot        int
-	first       []byte
+	operator        *operatorFlow
+	scheduleVersion uint64
+	days            int
+	action          string
+	proof           string
+	account         *owner
+	pending         *webauthn.SessionData
+	expires         time.Time
+	register        bool
+	source          uint64
+	fingerprint     []byte
+	slot            int
+	first           []byte
 }
 
 func (s *Server) begin(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -85,6 +88,16 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) (any, error) {
 			}
 		}
 		return s.challenge(w, f)
+	case "accounts.schedule":
+		if !same(o.session, s.sessionDigest(cookie(r, sessionCookie))) || (in.Days != 0 && (s.accountFiles == nil || accountActions[in.Days] == "")) {
+			return nil, denied
+		}
+		f.source, err = strconv.ParseUint(in.Source, 10, 64)
+		if err != nil || f.source == 0 || strconv.FormatUint(f.source, 10) != in.Source {
+			return nil, denied
+		}
+		f.days, f.scheduleVersion = in.Days, in.Version
+		f.action = accountActions[in.Days]
 	case "operator.invite", "operator.revoke":
 		if !same(o.session, s.sessionDigest(cookie(r, sessionCookie))) {
 			return nil, denied
@@ -279,6 +292,14 @@ func (s *Server) finish(w http.ResponseWriter, r *http.Request) (any, error) {
 	response := map[string]any{"done": true}
 	session := ""
 	switch f.action {
+	case "accounts.daily", "accounts.weekly", "accounts.monthly30", "accounts.pause":
+		if !same(current.session, s.sessionDigest(cookie(r, sessionCookie))) {
+			return nil, denied
+		}
+		if err = s.saveAccountSchedule(ctx, tx, f); err != nil {
+			return nil, err
+		}
+		session = secret()
 	case "setup":
 		if !time.Now().Before(s.bootstrapUntil) {
 			return nil, denied

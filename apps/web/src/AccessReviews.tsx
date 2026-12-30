@@ -13,12 +13,13 @@ import {
   type View,
 } from "./reviewData";
 import { GrantReview } from "./GrantReview";
+import { AccountSnapshots, type Approval } from "./AccountSnapshots";
 import type { Scope } from "./grants";
 import "./reviews.css";
 
 type Source =
   | { sample: Sample; change: (data: Sample) => void }
-  | { expired: () => void; scope: Scope };
+  | { expired: () => void; scope: Scope; approveAccounts: Approval };
 const tabs: View[] = ["due", "flagged", "all"];
 function status(a: Agent) {
   if (a.captured_at) return "Due";
@@ -319,11 +320,13 @@ export function AccessReviews(props: Source) {
     : ledger;
   return (
     <div className="access-reviews">
+      <AccountSnapshots owner={"scope" in props ? props : undefined} />
+      <GrantReview scope={"scope" in props ? props.scope : undefined} />
+      <h2 className="agent-schedule-title">Agent permissions</h2>
       <div className="review-meta">
         {sample && "Sample data · "}Review each agent’s permission to submit
         signals. Decisions record your assessment and leave access unchanged.
       </div>
-      <GrantReview scope={"scope" in props ? props.scope : undefined} />
       <div className="review-tabs" role="group" aria-label="Review list">
         {tabs.map((v) => (
           <button

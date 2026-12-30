@@ -31,7 +31,9 @@ var sections = []section{
 	// Restore only the directory. The revoked_at rule below suspends every
 	// restored name until the owner issues a new device invitation.
 	{"management_operators", "workspace_id,location_id,operator_name,inventory_role,revision,revoked_at"},
-	{"sources", "cert_sha256,workspace_id,location_id,source_id,revoked_at,last_seen,review_days,review_version,review_due_at,review_captured_at,review_signal_at,review_outcome"},
+	// Preserve the consent revision but leave file intake disabled after restore.
+	{"sources", "cert_sha256,workspace_id,location_id,source_id,revoked_at,last_seen,review_days,review_version,review_due_at,review_captured_at,review_signal_at,review_outcome,account_version"},
+	{"account_snapshots", "id,workspace_id,location_id,source_id,schedule_version,interval_days,due_at,captured_at,observed_at,export_digest,prior_at,outcome,incomplete,accounts,admins,unknowns,differences,new_admins,decision,decided_at"},
 	{"review_history", "workspace_id,location_id,source_id,version,changed_at,action,reason,review_days,due_at,captured_at,signal_at"},
 	{"inventory_decisions", "workspace_id,location_id,source_id,revision,reference_revision,observed_at,decided_at,expires_at,decision,cpu_version,memory_version,spool_version,threshold_percent,cpu_result,memory_result,spool_result,operator_name"},
 	{"signal_clock", "workspace_id,location_id,revision"},
