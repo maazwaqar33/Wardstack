@@ -10,40 +10,63 @@ import {
 } from "lucide-react";
 import type { Incident } from "./data";
 import { Rehearsal } from "./Rehearsal";
+import {
+  boundaryLabels,
+  canRehearse,
+  evidenceLabels,
+  statusLabels,
+  type Plan,
+  type Safeguards,
+} from "./responseSafeguards";
 import "./response.css";
 
-const labels = {
-  preview: "Dry run",
-  protected: "Protected",
-  unavailable: "Unavailable",
-  inactive: "Inactive",
-};
-type Plan = {
-  status: keyof typeof labels;
-  proposal: string;
-  reason: string;
-  impact: string;
-  rollback: string;
-  verify: string;
-};
-export type OwnerPlan = Plan & {
-  policy_version: number;
-  checked_at: string;
-  execution_enabled: false;
-};
+const boundaries = [
+  ["last_administrator", "Last administrator"],
+  ["emergency_access", "Emergency access"],
+  ["service_dependencies", "Service dependencies"],
+] as const;
+
+function ProtectionChecks({ checks }: { checks: Safeguards }) {
+  return (
+    <div className="response-checks">
+      <dl aria-label="Protection checks">
+        {boundaries.map(([key, name]) => (
+          <div key={key}>
+            <dt>{name}</dt>
+            <dd data-check={checks[key]}>{boundaryLabels[checks[key]]}</dd>
+          </div>
+        ))}
+        <div>
+          <dt>Evidence</dt>
+          <dd data-check={checks.evidence}>
+            {evidenceLabels[checks.evidence]}
+          </dd>
+        </div>
+      </dl>
+      {checks.emergency_access === "protected" && (
+        <small>
+          Policy protects recovery access. Verify availability separately.
+        </small>
+      )}
+      {checks.service_dependencies === "out_of_scope" && (
+        <small>
+          This proposal leaves access and service settings unchanged.
+        </small>
+      )}
+    </div>
+  );
+}
 
 export function PreviewCard({
   plan,
   scope,
   cancel,
   version,
-  complete,
 }: {
   plan: Plan;
   scope: string;
   cancel: () => void;
   version: string;
-  complete: boolean;
 }) {
   const StatusIcon =
     plan.status === "protected"
@@ -56,13 +79,14 @@ export function PreviewCard({
       <div className="response-caption">
         <span className={"response-status " + plan.status}>
           <StatusIcon size={15} />
-          {labels[plan.status]}
+          {statusLabels[plan.status]}
         </span>
         Preview only
       </div>
       <strong>{plan.proposal}</strong>
       <div className="response-scope">{scope}</div>
       <div>{plan.reason}</div>
+      <ProtectionChecks checks={plan.safeguards} />
       <div className="response-facts">
         <div>
           <Activity size={15} />
@@ -86,7 +110,7 @@ export function PreviewCard({
           </div>
         </div>
       </div>
-      {plan.status === "preview" && complete && (
+      {canRehearse(plan) && (
         <Rehearsal
           key={version}
           version={version}
@@ -107,6 +131,12 @@ export function PreviewCard({
 // These examples never call the owner API. Each describes the scope of a
 // hypothetical change independently of the incident's review decision.
 function samplePlan(item: Incident): Plan {
+  const agent: Safeguards = {
+    last_administrator: "out_of_scope",
+    emergency_access: "out_of_scope",
+    service_dependencies: "out_of_scope",
+    evidence: "current",
+  };
   switch (item.id) {
     case "INC-1048":
     case "INC-1043":
@@ -115,6 +145,16 @@ function samplePlan(item: Incident): Plan {
       const admin = item.id === "INC-1043";
       return {
         status: "protected",
+        safeguards: {
+          last_administrator: "protected",
+          emergency_access: "protected",
+          service_dependencies: service ? "protected" : "unknown",
+          evidence: service
+            ? "current"
+            : admin
+              ? "unconfirmed"
+              : "unattributed",
+        },
         proposal: "Temporary sign-in restriction",
         reason: service
           ? "This service account supports the production API. Service access is protected."
@@ -131,6 +171,7 @@ function samplePlan(item: Incident): Plan {
     case "INC-1044":
       return {
         status: "preview",
+        safeguards: agent,
         proposal: "Request one agent check-in",
         reason: "Two scheduled heartbeats are missing.",
         impact:
@@ -142,6 +183,7 @@ function samplePlan(item: Incident): Plan {
     case "INC-1040":
       return {
         status: "unavailable",
+        safeguards: { ...agent, evidence: "unconfirmed" },
         proposal: "Queue retry unavailable",
         reason:
           "The latest reading is 11 minutes old. A retry needs current queue evidence.",
@@ -153,6 +195,7 @@ function samplePlan(item: Incident): Plan {
     default:
       return {
         status: "preview",
+        safeguards: agent,
         proposal: "Watch this asset for 15 minutes",
         reason:
           "Follow new signals for this incident using existing telemetry.",
@@ -192,7 +235,6 @@ export function SampleResponse({
       {open && (
         <PreviewCard
           plan={samplePlan(item)}
-          complete={true}
           version={item.id}
           scope={"Sample · " + item.asset + " · " + item.id}
           cancel={toggle}

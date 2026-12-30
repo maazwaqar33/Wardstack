@@ -89,13 +89,15 @@ Assignment leaves review state, acknowledgement deadlines and delivery unchanged
 
 On the sample overview select **Preview response** on a critical row. Other active cases offer **Response preview** inside incident details. Try the first two rows to compare a protected service account with a hypothetical 15-minute watch. The sample illustrates potential workflows using local examples only.
 
-In the owner console, open **Incident review**. Search by type or filter by state, priority, rule and source. Select an incident, then expand **Response preview**. Review the source or location, case version, policy version, check time, impact, rollback limits and verification steps. **Cancel preview** or Escape discards the preview and returns focus to the originating control. Changing cases also cancels a pending read. Refresh the list if the incident changes.
+In the owner console, open **Incident review**. Search by type or filter by state, priority, rule and source. Select an incident. **Response preview** shows the policy result and any missing or incomplete evidence before expansion. Expand it to check the scope, protection checks, retained record count, case and policy versions, check time, impact, rollback limits and verification steps. **Cancel preview** or Escape discards the preview and returns focus to the originating control. Changing cases also cancels a pending read. Refresh the list if the incident changes.
 
 For an eligible source with complete evidence, **Rehearse approvals** opens a local exercise. Two fictional reviewers have five minutes. Try the safety checks, simulate a result, then choose a successful check or work through rollback. Leaving the detail discards the exercise. It cannot grant approval or execute a command.
 
 The owner decision menu updates stored incidents. Review **Evidence** and **Owner history** before making a decision. Refresh the list if a version changes. If the reply is lost, check the history before repeating a decision.
 
-Policy version 1 evaluates the same read-only database snapshot as the incident detail. Each result describes the evidence at lookup time. The console has no response execution, approval or rollback endpoint. Opening and cancelling previews leave case state, history, notifications, accounts and agents unchanged. No new database grants or migrations are required.
+### Response safeguards
+
+Policy version 2 evaluates the same read-only database snapshot as the incident detail. Each result describes the evidence at lookup time. The console has no response execution, approval or rollback endpoint. Opening and cancelling previews leave case state, history, notifications, accounts and agents unchanged. No new database grants or migrations are required.
 
 | Evidence | Proposed response | Safeguards and limits |
 | --- | --- | --- |
@@ -104,6 +106,23 @@ Policy version 1 evaluates the same read-only database snapshot as the incident 
 | Location-wide access denials | A sign-in restriction is marked **Protected** | Denials cannot identify a single account. The installation’s sole owner and recovery access must remain available. |
 
 Closed cases and ended gaps return **Inactive**. Unsupported rule versions, incomplete source evidence, changed enrollment for an open gap, and stale or superseded queue readings return **Unavailable**. A queue reading is stale after two minutes. A group with more than 25 matches exceeds the detail evidence limit. Account protection remains in force even when denial evidence has expired.
+
+#### Read the checks
+
+The owner response includes `response_preview.safeguards`. The checked time is the time of the lookup. Reopen the case to refresh a result. A **Protected** status applies to a proposed restriction. It cannot confirm that an emergency access method works.
+
+| Field | Interpretation |
+| --- | --- |
+| `last_administrator` | Location-wide denials keep the sole installation owner protected. An operator grant cannot replace that owner. |
+| `emergency_access` | The same policy protects recovery access even if the denial records have expired. Check recovery availability separately. |
+| `service_dependencies` | Denial records cannot identify an affected account or its dependents. The owner result is `unknown`. The sample service account illustrates a known dependency using fictional data. |
+| `evidence` | Describes the evidence available for this proposal at lookup time. Only `current` can support an agent rehearsal. |
+
+The first three checks use `protected`, `unknown` and `out_of_scope`. For a scoped check-in or queue retry, **Outside scope** means the proposal leaves permissions, emergency access and service configuration unchanged. It gives no assurance about spare capacity. Review possible load separately.
+
+Evidence is `missing` when no record remains and `partial` when counts disagree. A complete set of denial events is still `unattributed`. Other results include `inactive` for stopped reviews or an ended gap, `unsupported` for unknown policy coverage and `unconfirmed` for evidence that cannot establish the current source condition. Each agent observation needs a matching kind, event reference and timestamp. A gap needs one opening and a last heartbeat. Each queue observation needs a positive revision and at least 60 pending samples. The latest must match the current source observation and be less than two minutes old, with future observations excluded.
+
+Deploy matching access and web builds together. Older web builds expect policy version 1 and can reject the entire case detail on a version mismatch. The updated console keeps the case available and hides the preview and rehearsal if the response is absent, incompatible or inconsistent. Use **Reload case** after correcting a mismatch. Roll back both builds together if needed. The detection rule version remains 1.
 
 ## Run detection in an isolated installation
 
@@ -135,7 +154,7 @@ Repeated evaluation keeps a single case per scope, source, rule version and time
 Use the exact console origin and an active owner session. The service supplies the workspace and location. The list is live. Reload the first page after a change.
 
 - `GET /v1/incidents` returns open cases ordered by priority then descending ID. Priority 1 is high and 2 is medium. Optional `state` values are `open`, `investigating`, `blocked`, `resolved` and `dismissed`. Optional filters include `priority` (1 or 2), positive `source`, `rule` (one code in the table above) and `q` (up to 48 printable ASCII characters, matched case-insensitively against fixed rule titles and codes). Use `limit` from 1 to 100, default 25. Continue with the returned `next` token as the only `cursor` parameter. Blocked cases include `blocked_reason` from the most recent block decision in both the list and detail.
-- `GET /v1/incidents?id=42` returns the case summary, up to 25 supporting observations and the last 50 owner decisions. The `response_preview` field contains the [policy result](#preview-a-response) with `execution_enabled` fixed to false. An absent source indicates a location-wide rule. A partial evidence flag can mean that records aged out or exceeded the response limit. A partial history flag indicates older decisions exist. Expand **Evidence** and **Event record** to inspect a linked observation without leaving the incident. The optional `event_id` refers to the [event timeline](integrations.md#event-timeline). A reporting gap links to its opening, an access denial to its audit entry and a queue warning to its heartbeat revision. A later lookup may report expired evidence. [Related events](integrations.md#related-events) explain why other retained observations or delivery attempts match. Confidence applies to the link and leaves incident severity unchanged.
+- `GET /v1/incidents?id=42` returns the case summary, up to 25 supporting observations and the last 50 owner decisions. The `response_preview` field contains the [policy result and safeguards](#response-safeguards) with `policy_version` set to 2 and `execution_enabled` fixed to false. An absent source indicates a location-wide rule. A partial evidence flag can mean that records aged out or exceeded the response limit. A partial history flag indicates older decisions exist. Expand **Evidence** and **Event record** to inspect a linked observation without leaving the incident. The optional `event_id` refers to the [event timeline](integrations.md#event-timeline). A reporting gap links to its opening, an access denial to its audit entry and a queue warning to its heartbeat revision. A later lookup may report expired evidence. [Related events](integrations.md#related-events) explain why other retained observations or delivery attempts match. Confidence applies to the link and leaves incident severity unchanged.
 - Owner summaries include `duplicate_count` and, for members, the primary ID in `duplicate_of`. Detail returns `group` with the other members, primary first when applicable, and `suggestions`. Each contains summaries only. Fetch a second detail by ID for evidence.
 - Active incident details also return `candidates` with operator `name` and string `grant` pairs. The list and detail include `assignee` when set and `assignment_active` to identify stale permissions. For `assign`, send both `assignee` and `grant` from the selected candidate in addition to the four required fields. Omit both fields for every other action. A stale permission or case returns 409. Reload before retrying.
 - The separate operator route `GET /v1/assignments` returns a maximum of 20 active summaries in descending ID order for the current authorized operator. When `more` is true, pass the last ID as `before`. The server obtains operator identity and scope from the session and installation.

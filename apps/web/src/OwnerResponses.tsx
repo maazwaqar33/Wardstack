@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, RefreshCw, ArrowLeft } from "lucide-react";
-import { PreviewCard, type OwnerPlan } from "./ResponsePreview";
+import { PreviewCard } from "./ResponsePreview";
+import {
+  statusLabels,
+  validOwnerPlan,
+  type OwnerPlan,
+} from "./responseSafeguards";
 import { BulkDecisions, ResultSummary, type BulkResult } from "./BulkDecisions";
 import { DeliveryHistory } from "./DeliveryHistory";
 import {
@@ -61,6 +66,7 @@ export type Detail = {
     at: string;
     kind: string;
     pending?: number;
+    revision?: string;
     last_seen?: string;
     closed_at?: string;
     resolution?: string;
@@ -122,22 +128,18 @@ async function readDetail(
     signal,
     expired,
   );
-  const p = data.response_preview;
   if (
     data.incident?.id !== id ||
     !data.incident.version ||
     !Array.isArray(data.group) ||
     !Array.isArray(data.suggestions) ||
-    !p ||
-    p.execution_enabled !== false ||
-    p.policy_version !== 1 ||
-    !["preview", "inactive", "unavailable", "protected"].includes(p.status) ||
     !Array.isArray(data.evidence) ||
     !Array.isArray(data.history) ||
     !Array.isArray(data.candidates)
   )
     throw Error();
 
+  if (!validOwnerPlan(data)) return { ...data, response_preview: undefined };
   return data;
 }
 
@@ -853,7 +855,7 @@ export function OwnerResponses({
           aria-label="Loading incident data"
         />
       )}
-      {detail && p && c && (
+      {detail && c && (
         <>
           <h2>
             {rules[c.rule]} · {states[c.state]}
@@ -877,6 +879,60 @@ export function OwnerResponses({
               save={save}
             />
           )}
+          {!error &&
+            !saving &&
+            (p ? (
+              <details key={p.checked_at} className="owner-case-preview">
+                <summary>
+                  Response preview · {statusLabels[p.status]}
+                  {p.safeguards.evidence === "partial"
+                    ? " · Incomplete evidence"
+                    : p.safeguards.evidence === "missing"
+                      ? " · Missing evidence"
+                      : ""}
+                </summary>
+                <PreviewCard
+                  plan={p}
+                  version={[
+                    c.id,
+                    c.version,
+                    p.policy_version,
+                    p.checked_at,
+                  ].join("/")}
+                  scope={
+                    scope(c) +
+                    " · Case v" +
+                    c.version +
+                    " · Policy v" +
+                    p.policy_version +
+                    " · " +
+                    detail.evidence.length +
+                    " of " +
+                    c.hits +
+                    " records"
+                  }
+                  cancel={back}
+                />
+                <small>
+                  Checked {stamp(p.checked_at)} · Execution disabled
+                </small>
+              </details>
+            ) : (
+              <div className="response-hint">
+                <span role="status">Response preview unavailable.</span>{" "}
+                <button
+                  className="rehearse-toggle"
+                  type="button"
+                  title="Read the latest case and response policy"
+                  onClick={() => {
+                    refresh();
+                    heading.current?.focus();
+                  }}
+                >
+                  Reload case
+                </button>
+              </div>
+            ))}
           <CaseEvidence detail={detail} expired={expired} />
           {!error && (
             <DuplicateIncidents
@@ -903,31 +959,6 @@ export function OwnerResponses({
             />
           )}
           <DeliveryHistory key={c.id} id={c.id} expired={expired} />
-          <details className="owner-case-preview">
-            <summary>Response preview · No execution</summary>
-            <PreviewCard
-              plan={p}
-              version={[c.id, c.version, p.policy_version, p.checked_at].join(
-                "/",
-              )}
-              complete={
-                detail.evidence_partial === false &&
-                !!c.source &&
-                (c.rule === "signal_gap" || c.rule === "queue_backlog")
-              }
-              scope={
-                "Policy v" +
-                p.policy_version +
-                " · Case v" +
-                c.version +
-                " · " +
-                c.hits +
-                " matches"
-              }
-              cancel={back}
-            />
-            <small>Checked {stamp(p.checked_at)}</small>
-          </details>
         </>
       )}
     </div>

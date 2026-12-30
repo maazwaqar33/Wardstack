@@ -60,6 +60,45 @@
   color: var(--muted);
   margin: 2px 0 10px;
 }
+.response-checks {
+  margin: 12px 0;
+  border: 1px solid var(--response-border);
+  background: var(--surface);
+  border-radius: 9px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.response-checks dl,
+.response-checks dd {
+  margin: 0;
+}
+.response-checks dl > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  padding: 4px 0;
+}
+.response-checks dl > div + div {
+  border-top: 1px solid var(--response-border);
+}
+.response-checks dd {
+  font-weight: 620;
+  color: var(--response-warning);
+}
+.response-checks dd[data-check="current"] {
+  color: var(--response-link);
+}
+.response-checks dd:is([data-check="inactive"], [data-check="out_of_scope"]),
+.response-checks small {
+  color: var(--muted);
+}
+.response-checks small {
+  display: block;
+  margin: 3px 0;
+  font-size: 12px;
+}
 .response-facts {
   display: grid;
   gap: 10px;
