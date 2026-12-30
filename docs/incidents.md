@@ -35,6 +35,36 @@ Blocked reviews keep collecting evidence. New matches can increase priority and 
 
 Stop affected services and [back up](recovery.md) with the installed build. Update the [migration grants](integrations.md#prepare-an-installation) on `incident_steps` and `incidents`. Run `bin/migrate` through 040 for the current build. Migration 036 extends the decision actions and reason codes. Migration 037 extends the incident state. Both preserve existing enum positions. Follow the [assignment rollout](#scoped-assignment) for the additional grants. Deploy matching access, web, notification worker and archive builds together. Earlier workers omit blocked incidents from delivery and older archives require their matching build.
 
+## Bulk decisions
+
+In the authenticated owner console, open **Incident review** and filter to one state. Select individual checkboxes or **Select page** for up to ten incidents. The selection covers only that page. Changing filters, navigating to another page, opening a detail or refreshing clears the selection. Press Escape in the list to clear it.
+
+1. Choose **Decide** and select an action. Resolution, dismissal and blocking require a shared reason. Assignment remains an individual decision.
+2. Choose **Preview**. Check the action, reason, affected sources, assignments and version of each case. Only **Ready** cases can change. **Back** changes the proposal. Closing the preview cancels it without writing decisions.
+3. Confirm within two minutes. Each case commits independently. A case that changes between preview and confirmation is skipped. A successful decision keeps its own owner history, audit entry and normal escalation behavior. Closing a case clears its assignment.
+4. Choose **Done** to refresh the filtered list. Check the last batch summary for skipped and uncertain results. **Review** opens the latest available case. Inspect **Owner history** before deciding again. Closing the page during a save can lose the result while some changes still commit.
+
+The summary stays in this view until dismissed or replaced. No automatic retry runs. A lost connection or an uncertain commit requires reconciliation. Never assume that a partially successful batch rolled back.
+
+### Bulk API
+
+Use the same owner session, origin, JSON content type and request header as [single decisions](#owner-api). Each request is limited to 4 KiB.
+
+- `POST /v1/incidents/preview` accepts an array of 1–10 unique decisions with string fields `id`, `version`, `action` and `reason`. Use the same action and reason for every entry. The server rejects duplicate IDs, extra fields, unsupported actions and invalid reasons. It returns ordered `items`, an expiry time and a sealed `preview` value bound to this session, origin, workspace and location. The preview is empty when no cases qualify. Keep it in memory only.
+- `POST /v1/incidents/apply` accepts the nonempty preview value as a JSON string. An expired preview returns 409 before any case is attempted. Reload the preview after expiry or a change of session. Each eligible case requires a valid owner session and a matching version under lock. Applied cases advance their versions, so the same preview cannot repeat those changes.
+
+| Item status | Meaning |
+| --- | --- |
+| ready | Eligible at preview. The next state is shown in `next`. |
+| applied | The individual transaction committed. |
+| changed | Version or transition changed. Refresh before deciding. |
+| unavailable | The case is no longer available within scope. |
+| ineligible | The requested action does not apply to this state. |
+| not_attempted | Processing stopped before this case, for example when authorization or the request deadline expired. |
+| unknown | The service could not confirm the outcome. Check history. Remaining eligible cases are skipped. |
+
+Deploy the console and access service together on the [1.32b schema](#scoped-assignment). This change uses existing grants and migrations through 040. The sample dashboard and operator summaries do not offer bulk decisions.
+
 ## Scoped assignment
 
 1. In **Operators and devices**, choose **Allow assigned summaries** for a registered operator. Verify the name and location with the owner passkey. Both inventory roles start without this permission. Granting or removing it signs the operator out.

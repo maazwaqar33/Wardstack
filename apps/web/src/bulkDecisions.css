@@ -1,0 +1,133 @@
+.bulk-tools,
+.bulk-tools label,
+.bulk-check,
+.bulk-items li > div,
+.bulk-report > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.bulk-tools {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 52px;
+  background: var(--surface);
+  flex-wrap: wrap;
+}
+.bulk-tools label,
+.bulk-check {
+  cursor: pointer;
+  min-height: 44px;
+}
+.bulk-check {
+  justify-content: center;
+  width: 36px;
+}
+.bulk-tools label {
+  padding-left: 9px;
+  margin-right: auto;
+}
+.bulk-tools input,
+.bulk-check input {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.bulk-tools button,
+.bulk-report button {
+  min-height: 42px;
+  color: var(--accent);
+}
+.bulk-tools button.primary {
+  color: #fff;
+  width: auto;
+  padding: 0 12px;
+  margin: 0;
+}
+.owner-incident-row[data-selected] {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  column-gap: 4px;
+  scroll-margin-top: 72px;
+}
+.owner-incident-row[data-selected="true"] {
+  background: var(--soft);
+}
+.owner-incident-row[data-selected] .response-case {
+  grid-column: 2;
+}
+.owner-incident-row[data-selected] .response-case > span:first-child {
+  flex: 1;
+}
+@media (max-width: 510px) {
+  .owner-incident-row[data-selected] {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+  .owner-incident-row[data-selected] :is(.decision-trigger, .resume-review) {
+    grid-column: 2;
+  }
+}
+.bulk-dialog {
+  --solid: #6045d0;
+  overflow-wrap: anywhere;
+}
+.bulk-dialog .decision-context {
+  margin: 12px 0;
+}
+.bulk-dialog label {
+  display: block;
+  margin-block: 14px;
+}
+.bulk-dialog small,
+.bulk-report small {
+  font-size: 13px;
+}
+.bulk-dialog .confirm-buttons {
+  position: sticky;
+  bottom: -20px;
+  margin: 0 -4px -12px;
+  padding: 14px 4px 16px;
+  background: var(--surface);
+}
+.bulk-dialog button:disabled {
+  cursor: not-allowed;
+}
+.bulk-items {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+}
+.bulk-items li {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.bulk-items li > div,
+.bulk-report > div {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.bulk-items span {
+  color: var(--error);
+  font-weight: 600;
+}
+.bulk-items [data-result="ready"] {
+  color: var(--accent);
+}
+.bulk-items [data-result="applied"] {
+  color: var(--ok);
+}
+.bulk-report {
+  margin-bottom: 12px;
+  padding: 4px 12px 10px;
+  background: var(--soft);
+  border-radius: 10px;
+}
+.bulk-report button {
+  min-width: 40px;
+}

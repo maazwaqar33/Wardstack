@@ -62,11 +62,35 @@ export const decisionReasons = {
   dependency: "Waiting on another team",
 };
 export type Reason = keyof typeof decisionReasons;
-const reasons = {
+export const reasons = {
   Resolved: ["recovered", "corrected"],
   Dismissed: ["expected", "duplicate", "false_positive"],
   Blocked: ["awaiting_evidence", "awaiting_approval", "dependency"],
 } as const satisfies Record<string, readonly Reason[]>;
+export function ownerTransitions(state: CaseState): readonly CaseState[] {
+  return state === "In review"
+    ? ["Resolved", "Blocked", "Dismissed"]
+    : transitions[state];
+}
+
+export function ownerAction(
+  state: CaseState,
+  next: CaseState,
+): "investigate" | "block" | "resume" | "resolve" | "dismiss" | "reopen" {
+  switch (next) {
+    case "Open":
+      return "reopen";
+    case "In review":
+      return state === "Blocked" ? "resume" : "investigate";
+    case "Blocked":
+      return "block";
+    case "Resolved":
+      return "resolve";
+    case "Dismissed":
+      return "dismiss";
+  }
+}
+
 type Prompt = keyof typeof reasons;
 type Summary = Pick<Incident, "id" | "title" | "asset">;
 
@@ -187,10 +211,9 @@ export function DecisionMenu({
   const Icon = icons[state];
   const canReview = state === "Open" || state === "Blocked";
   const canUndoReview = !!undoReview;
-  const choices: readonly CaseState[] =
-    owner && state === "In review"
-      ? ["Resolved", "Blocked", "Dismissed"]
-      : transitions[state];
+  const choices: readonly CaseState[] = owner
+    ? ownerTransitions(state)
+    : transitions[state];
   const trigger = useRef<HTMLButtonElement>(null);
   const [choice, choose] = useState<Prompt | null>(null);
   function cancel() {

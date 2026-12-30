@@ -445,6 +445,12 @@ func (s *Server) transition(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, badCase
 	}
+	return s.saveDecision(r, in)
+}
+
+// Both single and bulk decisions recheck the owner and case under lock.
+// Each decision has its own commit, history entry and escalation handling.
+func (s *Server) saveDecision(r *http.Request, in decision) (any, error) {
 	ctx := r.Context()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

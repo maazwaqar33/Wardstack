@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, RefreshCw, ArrowLeft } from "lucide-react";
 import { PreviewCard, type OwnerPlan } from "./ResponsePreview";
+import { BulkDecisions, ResultSummary, type BulkResult } from "./BulkDecisions";
 import { DeliveryHistory } from "./DeliveryHistory";
 import {
   DecisionMenu,
   decisionReasons,
-  type CaseState,
+  ownerAction,
   type Reason,
 } from "./CaseActions";
 import { EventReference } from "./EventTimeline";
@@ -200,13 +201,6 @@ function CaseDecision({
   busy: boolean;
   save: (c: Case, choice: Choice) => void;
 }) {
-  const actions: Record<CaseState, string> = {
-    Open: "reopen",
-    "In review": c.state === "blocked" ? "resume" : "investigate",
-    Resolved: "resolve",
-    Blocked: "block",
-    Dismissed: "dismiss",
-  };
   return (
     <DecisionMenu
       owner
@@ -217,7 +211,9 @@ function CaseDecision({
         title: rules[c.rule],
         asset: c.source ? "Source " + c.source : "Entire location",
       }}
-      decide={(next, reason) => save(c, { action: actions[next], reason })}
+      decide={(next, reason) =>
+        save(c, { action: ownerAction(states[c.state], next), reason })
+      }
     />
   );
 }
@@ -314,10 +310,18 @@ export function OwnerResponses({
   expired: () => void;
   linked?: { target: CaseLink; back: () => void };
 }) {
+  const [selected, select] = useState<string[]>([]);
+  const [bulk, openBulk] = useState(false);
+  const [results, report] = useState<BulkResult[]>([]);
+  const bulkButton = useRef<HTMLButtonElement>(null);
   const [filter, setFilter] = useState(clean);
   const [cursor, setCursor] = useState<string[]>([]);
   const [page, setPage] = useState<Page | null>(null);
-  const [target, pick] = useState<CaseLink | null>(linked?.target ?? null);
+  // Result links explicitly fetch the latest case. Decisions from this view
+  // always use the version returned by that fresh read.
+  const [target, pick] = useState<
+    CaseLink | { id: string; version?: undefined; state?: undefined } | null
+  >(linked?.target ?? null);
   const [detail, show] = useState<Detail | null>(null);
   const [error, fail] = useState("");
   const [notice, announce] = useState("");
@@ -334,11 +338,28 @@ export function OwnerResponses({
   }, [expired]);
   useEffect(() => () => sending.current?.abort(), []);
   function refresh() {
+    select([]);
+    openBulk(false);
     setPage(null);
     show(null);
     fail("");
     announce("");
     update((n) => n + 1);
+  }
+  function openCase(link: CaseLink | { id: string }) {
+    select([]);
+    pick(link);
+    show(null);
+    fail("");
+    announce("");
+    setPage(null);
+    requestAnimationFrame(() => heading.current?.focus());
+  }
+  function finishBulk(items: BulkResult[]) {
+    report(items);
+    setCursor([]);
+    refresh();
+    requestAnimationFrame(() => heading.current?.focus());
   }
   function change(patch: Partial<Filter>, typing = false) {
     delay.current = typing;
@@ -379,8 +400,9 @@ export function OwnerResponses({
           if (signal.aborted) return;
           if (
             data.incident?.id !== target.id ||
-            data.incident?.version !== target.version ||
-            data.incident?.state !== target.state
+            (target.version !== undefined &&
+              (data.incident?.version !== target.version ||
+                data.incident?.state !== target.state))
           )
             throw new PreviewError(
               "This incident changed. Return to the previous view for the latest version.",
@@ -433,7 +455,7 @@ export function OwnerResponses({
   }, [target, filter, after, revision]);
 
   async function save(record: Case, choice: Choice) {
-    if (sending.current || error) return;
+    if (sending.current || error || selected.length || bulk) return;
     const controller = new AbortController();
     sending.current = controller;
     busy(true);
@@ -502,12 +524,19 @@ export function OwnerResponses({
     }
   }
 
+  const rows = page?.incidents ?? [];
+  const chosen = rows.filter((row) => selected.includes(row.id));
+  const all = rows.length > 0 && chosen.length === rows.length;
   const c = detail?.incident;
   const p = detail?.response_preview;
   return (
     <div
       className="response-list"
       onKeyDown={(e) => {
+        if (!bulk && !target && selected.length && e.key === "Escape") {
+          select([]);
+          return;
+        }
         if (
           target &&
           e.key === "Escape" &&
@@ -537,6 +566,14 @@ export function OwnerResponses({
           </div>
         )}
         {error && <div role="alert">{error}</div>}
+        {!target && results.length > 0 && (
+          <ResultSummary
+            results={results}
+            clear={() => report([])}
+            inspect={(id) => openCase({ id })}
+            busy={saving}
+          />
+        )}
       </div>
       {!target && (
         <>
@@ -606,21 +643,92 @@ export function OwnerResponses({
           <div className="response-hint">
             Review changes affect case records only.
           </div>
-          {page?.incidents.map((row) => (
-            <div className="owner-incident-row" key={row.id}>
+          {rows.length > 0 && !error && (
+            <div className="bulk-tools">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={all}
+                  disabled={saving}
+                  ref={(field) => {
+                    if (field) field.indeterminate = chosen.length > 0 && !all;
+                  }}
+                  onChange={() => select(all ? [] : rows.map((row) => row.id))}
+                />
+                {all ? "Clear page" : "Select page"}
+              </label>
+              {chosen.length > 0 && (
+                <>
+                  {!all && (
+                    <button type="button" onClick={() => select([])}>
+                      Clear
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="primary"
+                    ref={bulkButton}
+                    disabled={saving}
+                    onClick={() => openBulk(true)}
+                  >
+                    Decide · {chosen.length}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          {bulk && chosen.length > 0 && (
+            <BulkDecisions
+              rows={chosen.map((row) => ({
+                id: row.id,
+                version: row.version,
+                title: rules[row.rule],
+                context:
+                  (row.source ? "Source " + row.source : "Entire location") +
+                  " · " +
+                  (row.priority === 1 ? "High" : "Medium"),
+                assignee: row.assignee,
+              }))}
+              state={states[filter.state]}
+              expired={expired}
+              done={finishBulk}
+              cancel={() => {
+                openBulk(false);
+                requestAnimationFrame(() => bulkButton.current?.focus());
+              }}
+            />
+          )}
+          {rows.map((row) => (
+            <div
+              className="owner-incident-row"
+              key={row.id}
+              data-selected={error ? undefined : selected.includes(row.id)}
+            >
+              {!error && (
+                <label className="bulk-check">
+                  <input
+                    type="checkbox"
+                    aria-label={
+                      "Select incident " + row.id + " · " + rules[row.rule]
+                    }
+                    checked={selected.includes(row.id)}
+                    disabled={saving}
+                    onChange={() =>
+                      select((ids) =>
+                        ids.includes(row.id)
+                          ? ids.filter((id) => id !== row.id)
+                          : [...ids, row.id],
+                      )
+                    }
+                  />
+                </label>
+              )}
               <button
                 disabled={saving}
                 type="button"
                 id={"owner-incident-" + row.id}
                 className="response-case"
-                onClick={() => {
-                  pick(row);
-                  show(null);
-                  fail("");
-                  announce("");
-                  setPage(null);
-                  requestAnimationFrame(() => heading.current?.focus());
-                }}
+                onClick={() => openCase(row)}
               >
                 <span>
                   {rules[row.rule]}
@@ -642,7 +750,9 @@ export function OwnerResponses({
                 </span>
                 <ChevronRight size={16} />
               </button>
-              {!error && <CaseDecision c={row} busy={saving} save={save} />}
+              {!error && !selected.length && (
+                <CaseDecision c={row} busy={saving} save={save} />
+              )}
             </div>
           ))}
           {page?.incidents.length === 0 && (

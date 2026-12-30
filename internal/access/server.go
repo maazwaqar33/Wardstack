@@ -256,6 +256,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if incidentError(w, err) {
 			return
 		}
+	case "/v1/incidents/preview", "/v1/incidents/apply":
+		r.Body = http.MaxBytesReader(w, r.Body, 4096)
+		result, err = s.bulkDecisions(r)
+		if incidentError(w, err) {
+			return
+		}
 	case "/v1/incidents":
 		r.Body = http.MaxBytesReader(w, r.Body, 2048)
 		result, err = s.transition(r)
