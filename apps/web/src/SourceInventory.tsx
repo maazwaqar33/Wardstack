@@ -25,6 +25,8 @@ function validHistory(h: History, source: string) {
     ].every((n) => n === undefined || (Number.isSafeInteger(n) && n >= 0));
   return (
     h?.source === source &&
+    (h.readings === undefined ||
+      (Number.isInteger(h.readings) && h.readings >= 0 && h.readings <= 7)) &&
     (h.decisions === undefined ||
       (Array.isArray(h.decisions) &&
         h.decisions.length <= 20 &&

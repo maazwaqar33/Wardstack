@@ -16,6 +16,7 @@ import (
 
 var (
 	ErrDenied   = errors.New("source not registered")
+	ErrReadings = errors.New("sample exceeds approved readings")
 	ErrConflict = errors.New("event ID already used")
 )
 
@@ -146,6 +147,8 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(204)
 	case errors.Is(err, ErrDenied):
 		w.WriteHeader(403)
+	case errors.Is(err, ErrReadings):
+		w.WriteHeader(http.StatusUnprocessableEntity)
 	case errors.Is(err, ErrConflict):
 		w.WriteHeader(409)
 	default:

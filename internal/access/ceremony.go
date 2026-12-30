@@ -10,9 +10,12 @@ import (
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
+	"github.com/maazwaqar33/Wardstack/internal/heartbeat"
 )
 
 type request struct {
+	Installation                      *installation
+	Readings                          *uint8
 	Action, Name, Password, Bootstrap string
 	Source, Certificate               string
 	Role, Device                      string
@@ -22,6 +25,8 @@ type request struct {
 }
 
 type flow struct {
+	readings        uint8
+	reviewRequired  bool
 	operator        *operatorFlow
 	scheduleVersion uint64
 	days            int
@@ -53,11 +58,21 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	f := &flow{account: o, action: in.Action, slot: in.Slot}
+	f.reviewRequired = in.Action == "setup" || in.Action == "installation" || in.Action == "enroll" || in.Action == "rotate"
+	if f.reviewRequired && r.Header.Get("X-Wardstack-Review") != "1" {
+		return nil, denied
+	}
 	switch in.Action {
-	case "setup":
-		if o.revision != 0 || !names.MatchString(in.Name) || !time.Now().Before(s.bootstrapUntil) || !same(s.bootstrap, digest(in.Bootstrap)) {
+	case "installation":
+		if !same(o.session, s.sessionDigest(cookie(r, sessionCookie))) || !in.Installation.valid() {
 			return nil, denied
 		}
+		o.Installation = in.Installation
+	case "setup":
+		if o.revision != 0 || !in.Installation.valid() || !names.MatchString(in.Name) || !time.Now().Before(s.bootstrapUntil) || !same(s.bootstrap, digest(in.Bootstrap)) {
+			return nil, denied
+		}
+		o.Installation = in.Installation
 		o.ID = random(32)
 		o.Name = in.Name
 		if err = o.password(in.Password); err != nil {
@@ -120,6 +135,10 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) (any, error) {
 				return nil, denied
 			}
 			if in.Action != "revoke" {
+				if in.Readings == nil || *in.Readings > heartbeat.AllReadings {
+					return nil, denied
+				}
+				f.readings = *in.Readings
 				f.fingerprint, err = hex.DecodeString(in.Certificate)
 				if err != nil || len(f.fingerprint) != 32 {
 					return nil, denied
@@ -136,17 +155,19 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Only a verified setup code or an active owner's enrollment operation
-	// may request deployment details. Keep the default challenge unchanged.
-	if r.Header.Get("X-Wardstack-Review") == "1" && (f.action == "setup" || f.action == "enroll" || f.action == "rotate") {
-		review := map[string]string{
-			"origin":     s.origin,
-			"workspace":  strconv.FormatUint(s.workspace, 10),
-			"location":   strconv.FormatUint(s.location, 10),
-			"management": s.network.String(),
-			"agents":     s.agents.String(),
+	// Display exactly the parameters retained by this passkey ceremony.
+	if f.reviewRequired {
+		review := map[string]any{
+			"installation": o.Installation,
+			"accountFiles": s.accountFiles != nil,
+			"origin":       s.origin,
+			"workspace":    strconv.FormatUint(s.workspace, 10),
+			"location":     strconv.FormatUint(s.location, 10),
+			"management":   s.network.String(),
+			"agents":       s.agents.String(),
 		}
-		if f.action != "setup" {
+		if f.action == "enroll" || f.action == "rotate" {
+			review["readings"] = f.readings
 			review["source"] = strconv.FormatUint(f.source, 10)
 			review["certificate"] = hex.EncodeToString(f.fingerprint)
 		}
@@ -228,6 +249,12 @@ func (s *Server) finish(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, denied
 	}
 	o := f.account
+	if f.reviewRequired {
+		if r.Header.Get("X-Wardstack-Review") != "1" {
+			return nil, denied
+		}
+		f.reviewRequired = false
+	}
 	if f.register {
 		c, err := s.web.FinishRegistration(o, *f.pending, r)
 		if err != nil {
@@ -292,6 +319,11 @@ func (s *Server) finish(w http.ResponseWriter, r *http.Request) (any, error) {
 	response := map[string]any{"done": true}
 	session := ""
 	switch f.action {
+	case "installation":
+		if !same(current.session, s.sessionDigest(cookie(r, sessionCookie))) {
+			return nil, denied
+		}
+		session = secret()
 	case "accounts.daily", "accounts.weekly", "accounts.monthly30", "accounts.pause":
 		if !same(current.session, s.sessionDigest(cookie(r, sessionCookie))) {
 			return nil, denied

@@ -1,0 +1,1 @@
+ALTER TABLE sources ALTER COLUMN collection_mask SET DEFAULT 0

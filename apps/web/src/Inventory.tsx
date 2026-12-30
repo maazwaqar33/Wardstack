@@ -7,6 +7,7 @@ import {
   CircleCheck,
 } from "lucide-react";
 import "./inventory.css";
+import { readingSummary } from "./readingPermissions";
 import type { ReactNode } from "react";
 import type { SavedAssessment } from "./InventoryDecisions";
 import { Findings } from "./InventoryFindings";
@@ -33,6 +34,7 @@ export type Version = Capacity & {
 };
 type Reading = "ok" | "low" | "stale" | "unknown" | "incomplete";
 export type History = {
+  readings?: number;
   source?: string;
   decisions?: SavedAssessment[];
   prior_capacity?: CapacityReading[];
@@ -179,6 +181,11 @@ export function Inventory({
         <Cpu size={17} /> Linux inventory{" "}
         <span>{sample && "Sample · "}24 hours</span>
       </div>
+      {history.readings !== undefined && (
+        <div className="inventory-note">
+          Approved now · {readingSummary(history.readings)}
+        </div>
+      )}
       {partial && (
         <div className="inventory-warning">
           Partial history. Some observations are outside the comparison limit.

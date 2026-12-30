@@ -20,13 +20,17 @@ func (s Recorder) Record(ctx context.Context, cert [32]byte, event heartbeat.Eve
 	}
 	defer tx.Rollback()
 	var workspace, location, source uint64
-	err = tx.QueryRowContext(ctx, `SELECT workspace_id,location_id,source_id FROM sources
- WHERE cert_sha256=? AND revoked_at IS NULL FOR UPDATE`, cert[:]).Scan(&workspace, &location, &source)
+	var allowed uint8
+	err = tx.QueryRowContext(ctx, `SELECT workspace_id,location_id,source_id,collection_mask FROM sources
+ WHERE cert_sha256=? AND revoked_at IS NULL FOR UPDATE`, cert[:]).Scan(&workspace, &location, &source, &allowed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return heartbeat.ErrDenied
 	}
 	if err != nil {
 		return err
+	}
+	if !event.Sample.Permitted(allowed) {
+		return heartbeat.ErrReadings
 	}
 	// A location-local lock gives readers a commit-ordered high water mark.
 	// Rollback also undoes this increment on duplicate or failure.

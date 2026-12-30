@@ -17,9 +17,20 @@ import {
   Server,
   ShieldOff,
   Users,
+  Settings2,
 } from "lucide-react";
 import "./access.css";
-import { ScopeReview, verifyScope, type Review } from "./Onboarding";
+import {
+  ScopeReview,
+  verifyScope,
+  InstallationForm,
+  ReadingChoices,
+  SetupProgress,
+  forgetDraft,
+  type Installation,
+  type Review,
+} from "./Onboarding";
+import { approvedReadings } from "./readingPermissions";
 import { DeliveryReport } from "./Delivery";
 import { AccessReviews } from "./AccessReviews";
 import { OwnerResponses } from "./OwnerResponses";
@@ -30,6 +41,7 @@ type Mode =
   | "loading"
   | "error"
   | "setup"
+  | "installation"
   | "login"
   | "activate"
   | "operators"
@@ -53,6 +65,7 @@ type Options = {
   };
 };
 type State = {
+  installation?: Installation | null;
   operator?: string;
   role?: "viewer" | "reviewer";
   setup?: boolean;
@@ -110,6 +123,12 @@ const actions = [
     "Stop a source and cancel its pending grant.",
   ],
   ["replace", KeyRound, "Replace a passkey", "Retire a lost or outdated key."],
+  [
+    "installation",
+    Settings2,
+    "Installation settings",
+    "Review organization, location, profile and networks.",
+  ],
 ] as const;
 const titles: Record<Mode, string> = {
   loading: "Checking access",
@@ -118,6 +137,7 @@ const titles: Record<Mode, string> = {
   operators: "Operators and devices",
   activate: "Register this device",
   setup: "Set up the owner",
+  installation: "Installation settings",
   recover: "Reset your password",
   manage: "Manage access",
   inventory: "Inventory history",
@@ -134,7 +154,7 @@ const hints: Partial<Record<Mode, string>> = {
   activate:
     "Use your private invitation on the device you’ll sign in from. A built-in passkey that stays on this device is required.",
   setup:
-    "Step 1 of 3 · Enter the private setup code. Have two separate authenticators ready.",
+    "Enter the private setup code and create the installation owner account.",
   recover: "Verify both registered passkeys to set a new password.",
   replace:
     "Choose the key to retire. Verify the other one, then register a replacement.",
@@ -188,6 +208,9 @@ async function approveAccounts(source: string, version: string, days: number) {
 function App() {
   const [mode, setMode] = useState<Mode>("loading");
   const [scope, setScope] = useState<State>({});
+  const [installation, setInstallation] = useState<Installation>();
+  const [grantDraft, setGrantDraft] = useState<Review>();
+  const [editing, setEditing] = useState(true);
   const [summary, setSummary] = useState("");
   const [step, setStep] = useState<Options | null>(null);
   const [second, setSecond] = useState(false);
@@ -203,9 +226,15 @@ function App() {
     mode === "recover" ||
     mode === "activate";
   const needsReview =
-    mode === "setup" || mode === "enroll" || mode === "rotate";
+    mode === "setup" ||
+    mode === "installation" ||
+    mode === "enroll" ||
+    mode === "rotate";
   function change(next: Mode) {
     setMode(next);
+    setEditing(true);
+    setInstallation(undefined);
+    setGrantDraft(undefined);
     setSummary("");
     setStep(null);
     setSecond(false);
@@ -223,6 +252,7 @@ function App() {
       )
         throw Error();
       const data: State = await res.json();
+      if (!data.setup) forgetDraft();
       setScope(data);
       change(
         data.setup
@@ -287,7 +317,7 @@ function App() {
   }, [scope, mode]);
   useEffect(() => {
     heading.current?.focus();
-  }, [mode, step, token]);
+  }, [mode, step, token, editing]);
   useEffect(() => {
     if (token) {
       const t = setTimeout(() => {
@@ -305,7 +335,7 @@ function App() {
     } catch (e) {
       setStep(null);
       setSecond(false);
-      if (scope.active && !token) {
+      if (scope.active && !token && mode !== "installation") {
         await refresh("", mode === "operators");
       }
       setError(
@@ -321,12 +351,27 @@ function App() {
   }
   function start(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const data = Object.fromEntries(new FormData(e.currentTarget));
+    const form = new FormData(e.currentTarget);
+    const readings =
+      mode === "enroll" || mode === "rotate"
+        ? form
+            .getAll("reading")
+            .reduce<number>((mask, v) => mask | Number(v), 0)
+        : undefined;
+    form.delete("reading");
+    const data = Object.fromEntries(form);
     if (data.confirm !== undefined && data.password !== data.confirm) {
       setError("The passwords don’t match.");
       return;
     }
     delete data.confirm;
+    begin(data, mode === "setup" ? installation : undefined, readings);
+  }
+  function begin(
+    data: Record<string, FormDataEntryValue>,
+    profile?: Installation,
+    readings?: number,
+  ) {
     void run(async () => {
       if (
         !window.isSecureContext ||
@@ -341,6 +386,8 @@ function App() {
         "/begin",
         {
           ...data,
+          installation: profile,
+          readings,
           slot: Number(data.slot || 0),
           action: mode === "operators" ? data.action : mode,
         },
@@ -348,7 +395,14 @@ function App() {
         needsReview,
       );
       if (needsReview)
-        verifyScope(next.review, scope, data.source, data.certificate);
+        verifyScope(
+          next.review,
+          scope,
+          data.source,
+          data.certificate,
+          profile,
+          readings,
+        );
       setSummary(
         mode === "operators"
           ? (data.action === "operator.invite"
@@ -397,13 +451,29 @@ function App() {
             ),
           });
     if (!credential) throw Error("No passkey selected.");
-    const next = await post("/finish", credential, step.proof);
+    const next = await post(
+      "/finish",
+      credential,
+      step.proof,
+      Boolean(step.review),
+    );
     if (next.kind) {
       setSecond(true);
       setStep(next);
       return;
     }
     if (next.token) {
+      if (step.review?.source) {
+        const flags = approvedReadings(step.review.readings ?? 0)
+          .map((r) => r.flag)
+          .join(" ");
+        setSummary(
+          "Source " +
+            step.review.source +
+            " · agent -watch" +
+            (flags ? " " + flags : ""),
+        );
+      }
       setStep(null);
       setToken(next.token);
       return;
@@ -416,17 +486,19 @@ function App() {
       return;
     }
     await refresh(
-      mode === "activate"
-        ? "Device registered. Sign in with your password and this device."
-        : mode === "setup"
-          ? "Owner created. Remove the setup file and unset WARDSTACK_BOOTSTRAP_FILE. Sign in to continue."
-          : mode === "recover"
-            ? "Password reset. Sign in again."
-            : mode === "replace"
-              ? "Passkey replaced. Sign in again."
-              : mode === "revoke"
-                ? "Source access and pending grants revoked."
-                : "",
+      mode === "installation"
+        ? "Installation settings saved."
+        : mode === "activate"
+          ? "Device registered. Sign in with your password and this device."
+          : mode === "setup"
+            ? "Owner created. Remove the setup file and unset WARDSTACK_BOOTSTRAP_FILE. Sign in to continue."
+            : mode === "recover"
+              ? "Password reset. Sign in again."
+              : mode === "replace"
+                ? "Passkey replaced. Sign in again."
+                : mode === "revoke"
+                  ? "Source access and pending grants revoked."
+                  : "",
     );
   }
   const creating = step?.kind === "create";
@@ -466,7 +538,7 @@ function App() {
               ? "Operator invitation"
               : "Enrollment grant"
             : review
-              ? mode === "setup"
+              ? mode === "setup" || mode === "installation"
                 ? "Review installation"
                 : mode === "rotate"
                   ? "Review rotation"
@@ -479,8 +551,13 @@ function App() {
                   : second
                     ? "Verify your other passkey"
                     : "Verify your passkey"
-                : titles[mode]}
+                : mode === "setup" && editing
+                  ? "Name your installation"
+                  : titles[mode]}
         </h1>
+        {mode === "setup" && (
+          <SetupProgress current={second ? 4 : step ? 3 : editing ? 1 : 2} />
+        )}
         {message && (
           <p role="status" className="success">
             {message}
@@ -500,7 +577,7 @@ function App() {
                 ? "Send this code privately to the named operator. On the sign-in page, choose Accept invitation. The code works once and expires in five minutes."
                 : "Transfer this code privately to the agent. It works once and expires in five minutes."}
             </p>
-            {mode === "operators" && <p>{summary}</p>}
+            <p>{summary}</p>
             <code>{token}</code>
             <button
               className="primary"
@@ -523,13 +600,17 @@ function App() {
             }}
           >
             {review ? (
-              <ScopeReview review={review} busy={busy} />
+              <ScopeReview
+                review={review}
+                busy={busy}
+                first={mode === "setup"}
+              />
             ) : (
               <>
                 <p>
                   {creating
                     ? second && mode === "setup"
-                      ? "Step 3 of 3 · Use a different authenticator and store it separately."
+                      ? "Use a different authenticator for recovery and store it separately."
                       : mode === "activate"
                         ? "Check your role and location. Use this device’s built-in authenticator. Synced passkeys are not supported for operators."
                         : "Follow the prompt on your device."
@@ -549,6 +630,17 @@ function App() {
                   : "Verify passkey"}
             </button>
           </form>
+        ) : mode === "installation" || (mode === "setup" && editing) ? (
+          <InstallationForm
+            initial={installation ?? scope.installation}
+            first={mode === "setup"}
+            busy={busy}
+            submit={(value) => {
+              setInstallation(value);
+              if (mode === "setup") setEditing(false);
+              else begin({}, value);
+            }}
+          />
         ) : mode === "operators" ? (
           <>
             <p>
@@ -600,24 +692,47 @@ function App() {
           </>
         ) : mode === "manage" ? (
           <>
-            <p>
-              Workspace {scope.workspace} · Location {scope.location}
-            </p>
-            {actions.map(([id, Icon, label, desc]) => (
-              <button
-                disabled={busy}
-                key={id}
-                className="option"
-                onClick={() => change(id)}
-              >
-                <Icon />
-                <span>
-                  {label}
-                  <small>{desc}</small>
-                </span>
-                <ChevronRight />
-              </button>
-            ))}
+            <div className="installation-summary">
+              {scope.installation ? (
+                <>
+                  <strong>{scope.installation.organization}</strong>
+                  <small>
+                    {scope.installation.workspace} #{scope.workspace} ·{" "}
+                    {scope.installation.location} #{scope.location}
+                  </small>
+                </>
+              ) : (
+                <>
+                  <small>
+                    Workspace {scope.workspace} · Location {scope.location}
+                  </small>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => change("installation")}
+                  >
+                    Complete installation settings <ArrowRight />
+                  </button>
+                </>
+              )}
+            </div>
+            {actions
+              .filter(([id]) => id !== "installation" || scope.installation)
+              .map(([id, Icon, label, desc]) => (
+                <button
+                  disabled={busy}
+                  key={id}
+                  className="option"
+                  onClick={() => change(id)}
+                >
+                  <Icon />
+                  <span>
+                    {label}
+                    <small>{desc}</small>
+                  </span>
+                  <ChevronRight />
+                </button>
+              ))}
           </>
         ) : (
           <>
@@ -721,6 +836,7 @@ function App() {
                       Source ID
                       <input
                         name="source"
+                        defaultValue={grantDraft?.source}
                         required
                         inputMode="numeric"
                         pattern="[1-9][0-9]{0,19}"
@@ -732,12 +848,16 @@ function App() {
                         Certificate fingerprint
                         <input
                           name="certificate"
+                          defaultValue={grantDraft?.certificate}
                           placeholder="64 hexadecimal characters"
                           required
                           autoComplete="off"
                           pattern="[A-Fa-f0-9]{64}"
                         />
                       </label>
+                    )}
+                    {(mode === "enroll" || mode === "rotate") && (
+                      <ReadingChoices initial={grantDraft?.readings} />
                     )}
                   </>
                 )}
@@ -771,7 +891,37 @@ function App() {
             </button>
           </>
         )}
+        {mode === "setup" && !editing && !second && (
+          <button
+            className="back"
+            disabled={busy}
+            onClick={() => {
+              setStep(null);
+              setEditing(true);
+              setError("");
+            }}
+          >
+            Edit organization
+          </button>
+        )}
+        {review && mode !== "setup" && (
+          <button
+            className="back"
+            disabled={busy}
+            onClick={() => {
+              if (review.source) setGrantDraft(review);
+              setStep(null);
+              setError("");
+            }}
+          >
+            {review.source
+              ? "Edit source and permissions"
+              : "Edit installation"}
+          </button>
+        )}
         {!scope.operator &&
+          !review &&
+          !(mode === "setup" && !second) &&
           (token ||
             step ||
             !["login", "setup", "loading", "error", "manage"].includes(
@@ -789,6 +939,9 @@ function App() {
                 : mode === "operators" && step
                   ? "Cancel"
                   : mode === "operators" ||
+                      mode === "installation" ||
+                      mode === "enroll" ||
+                      mode === "rotate" ||
                       mode === "responses" ||
                       mode === "inventory" ||
                       mode === "delivery" ||

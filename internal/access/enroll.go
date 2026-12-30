@@ -44,8 +44,8 @@ func (s *Server) manage(ctx context.Context, tx *sql.Tx, f *flow) (string, error
 	}
 	code := secret()
 	_, err = tx.ExecContext(ctx, `INSERT INTO enrollment_grants
- (workspace_id,location_id,source_id,token_digest,cert_sha256,previous_cert,expires_at)
- VALUES(?,?,?,?,?,?,UTC_TIMESTAMP(6)+INTERVAL 5 MINUTE)`, s.workspace, s.location, f.source, digest(code), f.fingerprint, previous)
+ (workspace_id,location_id,source_id,token_digest,cert_sha256,previous_cert,expires_at,collection_mask)
+ VALUES(?,?,?,?,?,?,UTC_TIMESTAMP(6)+INTERVAL 5 MINUTE,?)`, s.workspace, s.location, f.source, digest(code), f.fingerprint, previous, f.readings)
 	return code, err
 }
 
@@ -85,9 +85,10 @@ func (s *Server) redeem(ctx context.Context, token, cert []byte) error {
 	defer tx.Rollback()
 	var id uint64
 	var previous []byte
-	err = tx.QueryRowContext(ctx, `SELECT source_id,previous_cert FROM enrollment_grants
+	var mask uint8
+	err = tx.QueryRowContext(ctx, `SELECT source_id,previous_cert,collection_mask FROM enrollment_grants
  WHERE workspace_id=? AND location_id=? AND token_digest=? AND cert_sha256=?
- AND expires_at>UTC_TIMESTAMP(6) FOR UPDATE`, s.workspace, s.location, token, cert).Scan(&id, &previous)
+ AND expires_at>UTC_TIMESTAMP(6) AND collection_mask IS NOT NULL FOR UPDATE`, s.workspace, s.location, token, cert).Scan(&id, &previous, &mask)
 	if errors.Is(err, sql.ErrNoRows) {
 		return denied
 	}
@@ -95,15 +96,15 @@ func (s *Server) redeem(ctx context.Context, token, cert []byte) error {
 		return err
 	}
 	if previous == nil {
-		_, err = tx.ExecContext(ctx, `INSERT INTO sources(cert_sha256,workspace_id,location_id,source_id)
-  VALUES(?,?,?,?)`, cert, s.workspace, s.location, id)
+		_, err = tx.ExecContext(ctx, `INSERT INTO sources(cert_sha256,workspace_id,location_id,source_id,collection_mask)
+  VALUES(?,?,?,?,?)`, cert, s.workspace, s.location, id, mask)
 	} else {
 		var result sql.Result
-		result, err = tx.ExecContext(ctx, `UPDATE sources SET cert_sha256=?,last_seen=NULL,revoked_at=NULL,
+		result, err = tx.ExecContext(ctx, `UPDATE sources SET cert_sha256=?,collection_mask=?,last_seen=NULL,revoked_at=NULL,
   account_version=account_version+1,account_days=0,account_due_at=NULL,account_feed=NULL,
   review_version=review_version+1,review_due_at=IF(review_days=0,NULL,UTC_TIMESTAMP(6)),
   review_captured_at=NULL,review_signal_at=NULL,review_outcome=IF(review_outcome='flag','flag',NULL)
-  WHERE workspace_id=? AND location_id=? AND source_id=? AND cert_sha256=?`, cert, s.workspace, s.location, id, previous)
+  WHERE workspace_id=? AND location_id=? AND source_id=? AND cert_sha256=?`, cert, mask, s.workspace, s.location, id, previous)
 		if err == nil {
 			if n, _ := result.RowsAffected(); n != 1 {
 				return denied

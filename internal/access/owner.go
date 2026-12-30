@@ -14,6 +14,8 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -21,12 +23,39 @@ import (
 )
 
 type owner struct {
-	ID         []byte
-	Name       string
-	Salt, Hash []byte
-	Keys       []webauthn.Credential
-	revision   uint64
-	session    []byte
+	Installation *installation `json:"installation,omitempty"`
+	ID           []byte
+	Name         string
+	Salt, Hash   []byte
+	Keys         []webauthn.Credential
+	revision     uint64
+	session      []byte
+}
+
+// Labels describe the existing installation. Scope IDs, origin and network
+// permissions always come from the service configuration.
+type installation struct {
+	Organization string `json:"organization"`
+	Workspace    string `json:"workspace"`
+	Location     string `json:"location"`
+	Profile      string `json:"profile"`
+}
+
+func (i *installation) valid() bool {
+	if i == nil || (i.Profile != "native" && i.Profile != "compose" && i.Profile != "source") {
+		return false
+	}
+	for _, label := range []string{i.Organization, i.Workspace, i.Location} {
+		if label == "" || strings.TrimSpace(label) != label || utf8.RuneCountInString(label) > 80 {
+			return false
+		}
+		for _, c := range label {
+			if !unicode.IsPrint(c) || c == utf8.RuneError {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func (o *owner) WebAuthnID() []byte                         { return o.ID }
@@ -74,6 +103,10 @@ func (s *Server) load(ctx context.Context, tx *sql.Tx) (*owner, error) {
 	if err != nil {
 		return nil, err
 	}
+	return s.openOwner(o, blob)
+}
+
+func (s *Server) openOwner(o *owner, blob []byte) (*owner, error) {
 	if len(blob) < s.vault.Overhead() {
 		return nil, denied
 	}

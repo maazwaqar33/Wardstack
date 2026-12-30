@@ -43,6 +43,7 @@ type capacityReading struct {
 }
 
 type inventoryHistory struct {
+	Readings   *uint8              `json:"readings,omitempty"`
 	Decisions  []inventoryDecision `json:"decisions"`
 	Prior      []capacityReading   `json:"prior_capacity"`
 	Assessment capacityAssessment  `json:"assessment"`
@@ -161,6 +162,12 @@ func (s *Server) inventory(w http.ResponseWriter, r *http.Request) {
 	}
 	history := inventoryVersions(samples, source)
 	history.assess(time.Now().UTC(), len(samples) > maxInventorySamples)
+	err = s.db.QueryRowContext(ctx, `SELECT (SELECT collection_mask FROM sources WHERE workspace_id=? AND location_id=? AND source_id=? AND revoked_at IS NULL)`,
+		s.workspace, s.location, source).Scan(&history.Readings)
+	if err != nil {
+		reply(w, nil, err)
+		return
+	}
 	history.Decisions, err = s.inventoryDecisions(ctx, source)
 	reply(w, history, err)
 }

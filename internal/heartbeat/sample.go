@@ -25,6 +25,23 @@ type Sample struct {
 
 const ReplayWindow = 7 * 24 * time.Hour
 
+const (
+	AllowCPU uint8 = 1 << iota
+	AllowMemory
+	AllowSpool
+	AllReadings = AllowCPU | AllowMemory | AllowSpool
+)
+
+// Heartbeats and delivery counters are always part of the source grant.
+func (s *Sample) Permitted(mask uint8) bool {
+	if s == nil {
+		return true
+	}
+	return (mask&AllowCPU != 0 || (s.Arch == "" && s.CPUs == 0)) &&
+		(mask&AllowMemory != 0 || (s.MemoryTotal == nil && s.MemoryAvailable == nil)) &&
+		(mask&AllowSpool != 0 || (s.SpoolTotal == nil && s.SpoolAvailable == nil))
+}
+
 var errClockAhead = errors.New("sample temporarily ahead of controller clock")
 
 func Collect(inventory Collection, queued uint32, rejected, refused uint64) ([]byte, error) {

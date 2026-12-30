@@ -183,8 +183,11 @@ func cycle(ctx context.Context, q *outbox.Queue, client *http.Client, url string
 			switch code {
 			case 204:
 				reason = 0
-			case 400, 409, 413, 415:
+			case 400, 409, 413, 415, http.StatusUnprocessableEntity:
 				reason = uint16(code)
+				if code == http.StatusUnprocessableEntity {
+					log.Print("check optional reading flags against the source grant")
+				}
 			default:
 				return errors.Join(overflow, errors.New("delivery deferred, sample retained"))
 			}

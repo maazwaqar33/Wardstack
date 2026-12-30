@@ -24,8 +24,8 @@ Each command that uses MySQL takes `WARDSTACK_DB_ADDR` (private IP and port), `W
 
 | Command and database account | Required access |
 | --- | --- |
-| migrate · wardstack_migrate | CREATE and REFERENCES on the schema. Grant CREATE, ALTER and INSERT together on sources, heartbeats, signal_gaps and incidents, including when pre-granting before table creation. SELECT, INSERT and UPDATE on wardstack_schema. |
-| access · wardstack_access | SELECT, INSERT, UPDATE on installation_owner and management_operators. SELECT, INSERT, DELETE on enrollment_grants. SELECT and INSERT on access_audit. SELECT and INSERT on sources with UPDATE limited to cert_sha256, revoked_at, last_seen, review_days, review_version, review_due_at, review_captured_at, review_signal_at, review_outcome, account_version, account_days, account_due_at and account_feed. SELECT and INSERT on account_snapshots with UPDATE limited to decision and decided_at. SELECT and INSERT on review_history and inventory_decisions. SELECT on signal_clock and heartbeats. |
+| migrate · wardstack_migrate | CREATE and REFERENCES on the schema. Grant CREATE, ALTER and INSERT together on sources, heartbeats, signal_gaps, incidents, access_audit, inventory_decisions and enrollment_grants, including when pre-granting before table creation. SELECT, INSERT and UPDATE on wardstack_schema. |
+| access · wardstack_access | SELECT, INSERT, UPDATE on installation_owner and management_operators. SELECT, INSERT, DELETE on enrollment_grants. SELECT and INSERT on access_audit. SELECT and INSERT on sources with UPDATE limited to cert_sha256, revoked_at, last_seen, review_days, review_version, review_due_at, review_captured_at, review_signal_at, review_outcome, account_version, account_days, account_due_at, account_feed and collection_mask. SELECT and INSERT on account_snapshots with UPDATE limited to decision and decided_at. SELECT and INSERT on review_history and inventory_decisions. SELECT on signal_clock and heartbeats. |
 | control-plane · wardstack_ingest | SELECT on sources and UPDATE on last_seen. SELECT and INSERT on heartbeats, signal_clock and signal_gaps. UPDATE on signal_clock.revision and the id, closed_at and resolution columns of signal_gaps. |
 | coverage · wardstack_reader | SELECT on workspace_id, location_id, source_id, last_seen and revoked_at in sources. SELECT on id, workspace_id, location_id, source_id, last_seen, opened_at, closed_at, resolution and rule_version in signal_gaps. This account can read all lab locations. |
 
@@ -48,14 +48,28 @@ Set the following environment variables for the access command. Address values u
 
 1. Run `bin/access -init-key` once. Back up the resulting key separately from MySQL. The owner record depends on this key, the origin and the configured scope.
 2. Run `bin/access -init-setup` and start `bin/access`. The private code expires 15 minutes after creation. The initialization commands refuse to overwrite files.
-3. Open the configured origin. In a browser with WebAuthn JSON support, enter the setup code, a named owner and a password of at least 15 characters. Review the verified HTTPS origin, workspace, location and network ranges. Choose the installed profile for local guidance. Correct an unexpected value in the service configuration before continuing. Register two distinct passkeys. Keep them on separate authenticators. The service verifies distinct credentials and cannot guarantee physical separation.
+3. Open the configured HTTPS origin in a browser with WebAuthn JSON support. Name the organization, workspace and location, then select the installed profile. Enter the setup code, a named owner and a password of at least 15 characters. Review the origin, IDs, network ranges, account file setting and recovery plan. Correct unexpected values in the service configuration before continuing. Register two distinct passkeys. Keep them on separate authenticators. The service verifies distinct credentials and cannot guarantee physical separation.
 4. Remove the setup file and unset WARDSTACK_BOOTSTRAP_FILE after registration. Sign in using the password and either key. A new sign-in replaces the previous session. Each session expires after 15 minutes. Sensitive operations require another passkey verification.
+
+#### Installation settings
+
+Choose Native Linux, Docker Compose or Source build for guidance. Names are display labels for one configured workspace and location. The profile does not install software or change service settings. The optional tab draft remembers only the names and profile when continuing to the owner step. Reloading restores these fields. The console clears the draft after setup.
+
+The owner record stores the names and profile encrypted with the installation vault key. Existing owners can fill them in after upgrading. Use **Installation settings** to review and edit them with an owner passkey. Changing labels leaves IDs, trusted networks, schedules and grants unchanged. The audit records the operation without the names.
+
+#### Upgrade to scoped readings
+
+Drain agent queues where possible, stop affected services and [back up](recovery.md) with the installed build. Update the migration grants and run `bin/migrate` through 026. Update the access grants above. Deploy matching controller, access service, web and archive builds together before restarting agents. Keep older controllers offline. They cannot enforce per-source approvals.
+
+Migrations 024–025 preserve the previous three optional permissions for existing sources and default new sources to heartbeat and delivery counters only. Migration 026 invalidates unused enrollment and rotation codes from older builds. Issue new codes as needed. Review active permissions in Inventory history. Rotate a source certificate to change permissions.
+
+Clients must send `X-Wardstack-Review: 1` on `/begin` and the first `/finish` for setup, installation edits, enrollment and rotation. Setup and edits submit `installation` with organization, workspace, location and profile (`native`, `compose` or `source`). Enrollment and rotation submit an explicit `readings` value from 0 to 7. Add 1 for CPU inventory, 2 for memory and 4 for queue disk. Check the returned review against the intended configuration before passkey confirmation.
 
 If one key is lost, sign in with the other and use **Replace a passkey**. A forgotten password requires both registered passkeys. Either change ends the session and cancels unused grants. There is no bypass for loss of both keys. Keep recovery materials independently protected.
 
 ### Operators and devices
 
-Before upgrading, back up with the installed build. Apply migrations through 023. Migration 019 adds the operator directory, 020 records the operator name on audit events and 021 attributes inventory decisions. Update the access and [archive grants](recovery.md#database-access) before deploying the matching access service, console and archive command.
+Before upgrading, back up with the installed build. Apply migrations through 026. Migration 019 adds the operator directory, 020 records the operator name on audit events and 021 attributes inventory decisions. Update the access and [archive grants](recovery.md#database-access) before deploying the matching access service, console and archive command.
 
 An installation owner can delegate inventory work within the configured workspace and location. The directory accepts up to 100 active accounts and pending invitations combined. Operators can read every source in that location. There is no per-source assignment.
 
@@ -78,7 +92,9 @@ The directory stores account names, role and active device labels locally. Crede
 
 Use an independently issued client certificate. On the agent, set WARDSTACK_CERT and WARDSTACK_KEY to its own certificate and owner-only private key. Run `bin/enroll -fingerprint`. Compare the displayed fingerprint over a trusted channel before approving the source ID in **Enroll an agent**.
 
-The console shows the submitted certificate fingerprint and source together with the configured workspace, location and network ranges. Confirm collection permissions, packaged resource limits and retention before verifying the passkey. These limits describe the packaged configuration. Check local overrides and the actual expiry schedule separately. Rotation requires the same review.
+Heartbeat and delivery counters are included. Select only the optional readings this source may send. Confirm the source, fingerprint, networks, readings, packaged resource limits and retention before verifying the passkey. Check local overrides and the actual expiry schedule separately. **Edit source and permissions** returns to the completed form. Rotation starts with optional readings off and replaces permissions when the new grant is redeemed.
+
+Match the local agent flags to the reviewed permissions. Use `-inventory` for CPU, `-memory` for memory and `-spool-space` for queue disk. Approval limits what the controller accepts. It does not configure the host, start a collector or erase historical samples. The controller rejects the entire sample with HTTP 422 if it includes extra readings. The updated durable agent quarantines that sample locally. Stop the agent and correct its flags before resuming. Older agents can keep retrying the rejected sample. Drain the queue before reducing permissions. Account export schedules require separate approval.
 
 Transfer the five-minute single-use code privately to an owner-only file named by WARDSTACK_ENROLL_TOKEN_FILE. Set WARDSTACK_SERVER_CA and WARDSTACK_ENROLL_ADDR, run `bin/enroll`, then remove the code file. Rotation follows the same procedure with the replacement certificate. Revoking the source cancels pending grants and stops future accepted heartbeats.
 
@@ -193,7 +209,7 @@ Under **Inventory history**, enter the source ID and open **Assessment**. CPU-01
 
 Open **Inventory history** in the owner console, enter a source ID and select **View inventory**. The result shows the latest observation, capacity readings and any CPU change. Expand **Snapshot history** for supporting revisions and timestamps. Use **Refresh inventory** for a new assessment. Results describe the time of lookup.
 
-Before upgrading, [back up](recovery.md) with the installed build. Apply migrations through 023, update the source grants and grant access to `account_snapshots`, `management_operators` and `inventory_decisions` as listed above and in the [recovery guide](recovery.md#database-access), then deploy the matching controller, access service, web bundle and archive tool. Update agents last. Older controllers reject the new fields and can cause samples to enter quarantine. Existing agents can continue sending their original payloads. Existing heartbeat grants and retention cover the new fields.
+Before upgrading, [back up](recovery.md) with the installed build. Apply migrations through 026, update the source grants and grant access to `account_snapshots`, `management_operators` and `inventory_decisions` as listed above and in the [recovery guide](recovery.md#database-access), then deploy the matching controller, access service, web bundle and archive tool. Update agents last. Older controllers reject the new fields and can cause samples to enter quarantine. Existing agents can continue sending their original payloads. Existing heartbeat grants and retention cover the new fields.
 
 With the [encrypted queue configured](#buffer-samples-on-linux), each reading is independently optional. For example, `bin/agent -watch -memory -spool-space` reports capacity once per minute with CPU inventory disabled.
 

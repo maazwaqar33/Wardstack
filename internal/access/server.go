@@ -282,13 +282,23 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	var active bool
-	err := s.db.QueryRowContext(r.Context(), `SELECT COALESCE(session_digest=? AND session_expiry>UTC_TIMESTAMP(6),0)
- FROM installation_owner WHERE singleton=1`, s.sessionDigest(cookie(r, sessionCookie))).Scan(&active)
+	var blob []byte
+	err := s.db.QueryRowContext(r.Context(), `SELECT IF(session_digest=? AND session_expiry>UTC_TIMESTAMP(6),protected_record,NULL)
+ FROM installation_owner WHERE singleton=1`, s.sessionDigest(cookie(r, sessionCookie))).Scan(&blob)
 	if errors.Is(err, sql.ErrNoRows) {
 		reply(w, map[string]any{"setup": true}, nil)
 		return
 	}
+	active = len(blob) > 0
 	state := map[string]any{"active": active}
+	if active {
+		o, e := s.openOwner(new(owner), blob)
+		if e != nil {
+			reply(w, nil, e)
+			return
+		}
+		state["installation"] = o.Installation
+	}
 	if err == nil && !active && cookie(r, sessionCookie) != "" {
 		v, e := s.operatorSession(r.Context(), s.db, cookie(r, sessionCookie), false)
 		if e == nil {
