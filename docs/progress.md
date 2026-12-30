@@ -4,7 +4,7 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 
 ## Contributor handoff
 
-**Current module · Retention and recovery.** The latest implementation is 1.34b. **Module acceptance remains deferred.** Backup receipt reconciliation is next. The table tracks implementation separately from release checks. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Retention and recovery.** The latest implementation is 1.34c. **Module acceptance remains deferred.** Recovery timing is next. The table tracks implementation separately from release checks. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -19,13 +19,14 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 | 1.33b · [Event search](integrations.md#event-timeline) | Implemented, acceptance pending | Filter by outcome, review risk and approved summaries before pagination. Deploy matching access and web builds on the current schema. |
 | 1.34a · [Retention policy](recovery.md#preview-retention) | Implemented, rollout pending | Apply 043, update the access grants, deploy the matching archive and console, and replace old deletion commands. |
 | 1.34b · [Storage pressure](recovery.md#storage-pressure) | Implemented, acceptance pending | Database and archive capacity, agent backlog and disk warnings, missing and stale readings, and retention batch overflow. Host measurements require a publisher. |
-| 1.34c · Backup receipt reconciliation | Next | Compare a separately retained backup receipt with verified archive counts and record recovery differences. |
+| 1.34c · [Backup receipt reconciliation](recovery.md#backup-receipt-reconciliation) | Implemented, acceptance pending | Verify the trusted receipt and account for expiry, dependent records and the new audit entry before restore commits. |
+| 1.34d · Recovery timing | Next | Record snapshot time and elapsed verification and restore times. Track remaining recovery steps separately during drills. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-For 1.34c, automate the manual receipt comparison in the [recovery guide](recovery.md). Keep receipt custody separate from the archive. Report missing sections, count differences and expected changes from expiry or recovery audit entries. Preserve existing restore safeguards.
+For 1.34d, include the verified snapshot timestamp and elapsed verification or restore time in the command result. Handle clock discrepancies explicitly. Document how to record the incident time, replay, re-enrollment, delivery reconciliation and service reopening. Measure end-to-end recovery during an isolated drill.
 
 | Area | Entry point |
 | --- | --- |
@@ -33,7 +34,8 @@ For 1.34c, automate the manual receipt comparison in the [recovery guide](recove
 | Owner list and decisions | [Owner console](../apps/web/src/OwnerResponses.tsx) and [shared decision menu](../apps/web/src/CaseActions.tsx) |
 | Duplicate groups | [Link transactions](../internal/access/duplicates.go) and [comparison panel](../apps/web/src/DuplicateIncidents.tsx) |
 | Event search | [Filter rules](../internal/events/search.go), [feed](../internal/events/feed.go) and [timeline](../apps/web/src/EventTimeline.tsx) |
-| Retention | [Policy and counts](../internal/store/retention.go), [archive workflow](../cmd/archive/retention.go), [owner preview](../apps/web/src/RetentionPreview.tsx) and [restore reconciliation](../cmd/archive/snapshot.go) |
+| Retention | [Policy and counts](../internal/store/retention.go), [archive workflow](../cmd/archive/retention.go), [owner preview](../apps/web/src/RetentionPreview.tsx) and [restore reconciliation](../cmd/archive/recovery.go) |
+| Backup receipts | [Receipt reader](../cmd/archive/receipt.go), [verification](../cmd/archive/files.go) and [recovery counts](recovery.md#interpret-recovery-counts) |
 | Storage pressure | [Host readings](../cmd/archive/storage.go), [owner summary](../internal/access/storage.go) and [warning panel](../apps/web/src/StoragePressure.tsx) |
 | Delivery and recovery | [Worker](../cmd/notify/queue.go), [delivery report](../internal/access/notifications.go) and [archive tables](../cmd/archive/snapshot.go) |
 
@@ -57,7 +59,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [backup receipt reconciliation](#where-to-continue). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [recovery timing](#where-to-continue). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -76,7 +78,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
 | 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, blocking, resuming review, scoped assignments, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
 | 4 | 1D · Delivery and response | Recipient history, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation and private webhooks | Use isolated receivers. Verify scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
-| 5 | 1D–1E · Recovery and deployment | Versioned retention policies, owner preview, archive, package and Compose paths | Verify policy changes, holds and expiry. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
+| 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
 | 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, release codebooks, occurrence trends, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
 | 8 | 2D · Reliability | Passive deadlines, maintenance and routing decisions | Verify conflicts, repeated reports and delivery handoff before connecting a route |
@@ -162,7 +164,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 - [x] Restore an encrypted backup into an empty database and compare ownership, holds, cases, review and delivery state.
 - [x] Refuse corrupted archives and occupied targets and roll back interrupted imports.
 - [ ] Verify [per-signal retention](recovery.md#preview-retention), disk-pressure handling, key rotation, deletion and reapplication of holds after restore. Policy implementation is in 1.34a. Include the [1.34b storage checks](#storage-pressure--31-december-2026).
-- [ ] Verify independent audit continuity and separate receipt custody through a recovery drill.
+- [ ] Verify independent audit continuity and separate receipt custody through a recovery drill. Include the [1.34c reconciliation checks](#backup-receipt-reconciliation--31-december-2026).
 - [x] Time the encrypted restore command separately and verify the restored synthetic records.
 - [ ] Measure recovery point and recovery time, including replay, re-enrollment and pending notification reconciliation.
 
@@ -340,6 +342,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Backup receipt reconciliation · 31 December 2026
+
+Milestone 1.34c adds [receipt comparison](recovery.md#backup-receipt-reconciliation) to offline verification and restore. The command checks all 18 sections and reports missing entries or count differences. Restore reconciles imported counts, direct expiry, dependent records and the restore audit entry before commit. The original digest-only workflow remains available. Deploy the matching archive command. No new migration, grants or backup format are required. The backup writer now returns both the row count and error on an invalid retention row.
+
+Acceptance remains deferred. Check independently retained receipts, missing zero-count sections, repeated fields, invalid totals, extra records, wrong digests, directory separation and file permissions. Include mixed holds, decision expiries, linked incidents with one or both endpoints expiring, delivery history, audit totals, rollback on a mismatch and interrupted recovery. Verify compatibility with existing receipts and measure the added count queries on the isolated target. No live backup or restore was performed. Verified totals are unchanged.
 
 ## Storage pressure · 31 December 2026
 

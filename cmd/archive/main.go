@@ -27,8 +27,13 @@ var failed = errors.New("operation failed, check database access, schema, file p
 func main() {
 	if err := run(); err != nil {
 		// Never forward database errors containing row values or key material.
+		var mismatch *reconciliationError
+		if errors.As(err, &mismatch) {
+			_ = json.NewEncoder(os.Stderr).Encode(mismatch)
+			os.Exit(1)
+		}
 		switch err {
-		case invalid, failed, storageUnavailable, invalidArchive, unavailable, notEmpty, held, tooLarge, stalePolicy, needVersion:
+		case invalid, failed, invalidReceipt, digestConflict, storageUnavailable, invalidArchive, unavailable, notEmpty, held, tooLarge, stalePolicy, needVersion:
 			fmt.Fprintln(os.Stderr, err)
 		default:
 			fmt.Fprintln(os.Stderr, failed)
@@ -46,7 +51,15 @@ func run() error {
 	flag.Uint64Var(&s.Workspace, "workspace", 0, "positive workspace ID for export, retention or storage")
 	flag.Uint64Var(&s.Location, "location", 0, "positive location ID for export, retention or storage")
 	file := flag.String("file", "", "absolute .age file path in a private directory")
-	hash := flag.String("sha256", "", "trusted backup receipt digest for verify or restore")
+	hash := flag.String("sha256", "", "trusted backup digest for verify or restore")
+	var trustedFile string
+	flag.Func("receipt", "separately retained backup receipt for verify or restore (absolute path)", func(path string) error {
+		if trustedFile != "" || path == "" {
+			return invalid
+		}
+		trustedFile = path
+		return nil
+	})
 	kind := flag.String("kind", "", "events or audit for export, database or archive for storage")
 	volume := flag.String("volume", "", "absolute local directory on the target filesystem for storage")
 	publishReading := flag.Bool("publish", false, "atomically publish a storage reading in WARDSTACK_STORAGE_DIR")
@@ -77,7 +90,7 @@ func run() error {
 		return invalid
 	}
 	if (*apply && action != "restore" && action != "retention") || (*hold != "" && action != "retention") ||
-		(*hash != "" && action != "verify" && action != "restore") ||
+		((*hash != "" || trustedFile != "") && action != "verify" && action != "restore") ||
 		(action != "export" && (*from != "" || *to != "")) || (action != "export" && action != "storage" && *kind != "") {
 		return invalid
 	}
@@ -107,7 +120,17 @@ func run() error {
 		if action == "restore" && !*apply {
 			return invalid
 		}
-		result, err = readBackup(ctx, *file, *hash, action == "restore")
+		expected := receipt{SHA256: *hash}
+		if trustedFile != "" {
+			expected, err = readReceipt(trustedFile, *file)
+			if err != nil {
+				return err
+			}
+			if *hash != "" && *hash != expected.SHA256 {
+				return digestConflict
+			}
+		}
+		result, err = readBackup(ctx, *file, expected, action == "restore")
 	case "backup", "export":
 		var w window
 		if action == "export" {

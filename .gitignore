@@ -129,6 +129,7 @@ debug-exports/
 *.identity
 *.recipient
 *.receipt
+*.receipt.*
 /archive
 /detect
 !/docs/incidents.md

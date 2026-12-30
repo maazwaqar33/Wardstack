@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -115,7 +116,7 @@ func writeSection(ctx context.Context, tx *sql.Tx, enc *json.Encoder, s section,
 			return 0, err
 		}
 		if s.table == "retention_state" && !validRetentionRow(values) {
-			return invalidArchive
+			return 0, invalidArchive
 		}
 		if err = enc.Encode(record{s.table, values}); err != nil {
 			return 0, err
@@ -259,8 +260,13 @@ func consume(ctx context.Context, plain io.Reader, tx *sql.Tx) (map[string]int64
 			}
 		}
 	}
-	var trailer map[string]int64
-	if !next(&trailer) || !maps.Equal(counts, trailer) || scanner.Scan() || scanner.Err() != nil {
+	if ctx.Err() != nil || !scanner.Scan() {
+		return nil, invalidArchive
+	}
+	dec := json.NewDecoder(bytes.NewReader(scanner.Bytes()))
+	dec.UseNumber()
+	trailer, valid := decodeCounts(dec)
+	if _, err := dec.Token(); !valid || err != io.EOF || !maps.Equal(counts, trailer) || scanner.Scan() || scanner.Err() != nil {
 		return nil, invalidArchive
 	}
 	return counts, nil
@@ -281,24 +287,15 @@ func (s section) insert(ctx context.Context, tx *sql.Tx, args []any) error {
 	return err
 }
 
-func reconcile(ctx context.Context, tx *sql.Tx, counts map[string]int64) (map[string]int64, error) {
-	for _, s := range sections {
-		var n int64
-		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+s.table).Scan(&n); err != nil {
-			return nil, err
-		}
-		if n != counts[s.table] {
-			return nil, invalidArchive
-		}
-	}
+func checkRelationships(ctx context.Context, tx *sql.Tx) error {
 	var bad bool
 	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM heartbeats h LEFT JOIN signal_clock c
  USING(workspace_id,location_id) WHERE h.revision IS NOT NULL AND (c.revision IS NULL OR h.revision>c.revision))`).Scan(&bad)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if bad {
-		return nil, invalidArchive
+		return invalidArchive
 	}
 	// Foreign keys enforce scope. Reject chains (including cycles and
 	// self-links) and groups that exceed the incident review limit.
@@ -306,38 +303,10 @@ func reconcile(ctx context.Context, tx *sql.Tx, counts map[string]int64) (map[st
  ON b.workspace_id=a.workspace_id AND b.location_id=a.location_id AND b.duplicate_id=a.primary_id)
  OR EXISTS(SELECT 1 FROM incident_links GROUP BY workspace_id,location_id,primary_id HAVING COUNT(*)>20)`).Scan(&bad)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if bad {
-		return nil, invalidArchive
+		return invalidArchive
 	}
-	var now time.Time
-	if err = tx.QueryRowContext(ctx, "SELECT UTC_TIMESTAMP(6)").Scan(&now); err != nil {
-		return nil, err
-	}
-	// Apply the same expiry policy before exposing restored rows. Rows under
-	// a location hold retain their original age and remain available for review.
-	expired := map[string]int64{}
-	for _, r := range store.RetentionRules() {
-		// Use the recovered location policy, including when the backup spans
-		// multiple workspaces. Preserve stored decision expiries as absolute times.
-		cutoff := "CAST(? AS DATETIME(6))"
-		args := []any{now}
-		if r.Clock != "expires_at" {
-			cutoff = "DATE_SUB(" + cutoff + ",INTERVAL COALESCE(p." + r.Table + "_days,?) DAY)"
-			args = append(args, r.DefaultDays)
-		}
-		res, err := tx.ExecContext(ctx, "DELETE d FROM "+r.Table+` d LEFT JOIN retention_state p
- ON p.workspace_id=d.workspace_id AND p.location_id=d.location_id
- WHERE d.workspace_id>0 AND d.location_id>0 AND COALESCE(p.held,0)=0 AND d.`+r.Clock+"<"+cutoff, args...)
-		if err != nil {
-			return nil, err
-		}
-		n, err := res.RowsAffected()
-		if err != nil {
-			return nil, err
-		}
-		expired[r.Table] = n
-	}
-	return expired, nil
+	return nil
 }

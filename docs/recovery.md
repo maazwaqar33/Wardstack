@@ -137,11 +137,50 @@ Decrypt with an age client supporting hybrid identities in a controlled environm
 
 Exports stop at 100,000 rows. Split larger windows. All archive outputs require a new `.age` filename and are capped at 512 MiB. Commands have a 15-minute deadline. A crash can leave an encrypted `.pending.age.*` file. Never use it as a completed backup.
 
+## Backup receipt reconciliation
+
+Deploy the updated `bin/archive` with the matching migration history. This change adds no database grants, migration or change to backup file format. Existing original backup receipts for the matching schema work with `-receipt`.
+
+Save the JSON output of a successful backup under independent custody. Use a new absolute path for each file. The example uses a private shell environment with `BACKUP` naming a new `.age` file and `TRUSTED_RECEIPT` naming a new `.receipt` file in a separate directory. Both directories must have mode 0700.
+
+```sh
+(umask 077 && set -C && bin/archive -file "$BACKUP" backup > "$TRUSTED_RECEIPT")
+```
+
+Only keep the receipt as evidence when the command succeeds. A failed command can leave an empty or partial file. Protect the original independently of the backup and recovery identity. A separate directory alone cannot establish provenance. On the recovery host, use the trusted copy with mode 0400 or 0600. Keep the receipt and archive in different private directories outside the checkout.
+
+Run this offline check before preparing the restore target.
+
+```sh
+bin/archive -file "$BACKUP" -receipt "$TRUSTED_RECEIPT" verify
+```
+
+The reader accepts one regular JSON file up to 16 KiB containing only `sha256` and `rows`. It requires all 18 section counts, including zeroes. It rejects duplicate fields, unknown names and invalid totals. The command checks the digest before reading records, verifies the complete stream and compares measured counts with both the internal trailer and the trusted receipt. The result reports `verification` as `receipt`. Keep verification and restore results separate from the original receipt.
+
+If only the trusted digest survives, `-sha256 "$TRUSTED_DIGEST"` still works for verify and restore. The result reports `digest` and lacks an independent count comparison. When both options are present the digests must agree. Investigate a rejected receipt before proceeding. Never replace the trusted receipt with output derived from the archive.
+
+### Interpret recovery counts
+
+Restore repeats verification and compares imported counts before expiry. It calculates eligible rows at one UTC instant using the captured holds and policies. It then checks the removals, writes the restore audit entry and compares all final counts before commit. The successful output includes the following fields.
+
+| Field | Meaning |
+| --- | --- |
+| `rows` | Verified counts in the backup, before any recovery changes |
+| `expired` | Direct removals in each of the seven retention categories |
+| `recovery.expiry_as_of` | UTC time used for all expiry decisions |
+| `recovery.cascaded` | Dependent rows removed with incidents, including links, steps and delivery records. A link counts once even if both endpoints expire. |
+| `recovery.audit_added` | One new installation-wide restore audit entry |
+| `recovery.rows` | Final counts after removal and audit insertion |
+
+For each section, start with `rows`, subtract direct and dependent removals and add the new entry only to `access_audit`. For example, 100 audit rows with four eligible expiries leave 97 rows after restore.
+
+A missing receipt section or count mismatch produces a nonzero exit and JSON on standard error. The `stage` identifies `receipt`, `archive`, `import`, `expiry` or `recovery`. Inspect `missing` or the `expected` and `actual` counts under `differences`. A mismatch stops the operation before commit. Other failures, including an invalid digest or malformed input, use short error messages. Keep the target isolated, preserve the original evidence and check custody, schema version and retention settings. If the connection or output fails around commit, inspect the target before retrying.
+
 ## Back up and recover
 
-1. Avoid concurrent schema changes. With the backup account, run `bin/archive -file "$BACKUP" backup`. Keep the receipt and the matching Wardstack build. The consistent InnoDB snapshot includes the encrypted owner record including installation names and profile, operator names and roles, sources with approved readings, review schedules and pending evidence, review history, inventory decisions, observations, revision clocks, gap history, incidents with duplicate links, recipient numbers, route digests, webhook delivery state and priority, delivery attempts, outcomes and escalation deadlines, owner decisions, audit, retention versions, periods and holds. It excludes operator credentials, device labels, invitation codes, sessions, unredeemed grants, service keys, configuration, agent queues and database accounts. The lab limit is one million rows across all sections.
-2. On the recovery machine set the archive identity. Run `bin/archive -file "$BACKUP" -sha256 "$TRUSTED_DIGEST" verify` without database access. Compare the counts with the receipt. This checks decryption, the schema fingerprint, complete stream and section counts. Rehearse an actual restore to validate database compatibility.
+1. Avoid concurrent schema changes. Use the backup account and [save the original receipt](#backup-receipt-reconciliation). Keep the matching Wardstack build. The consistent InnoDB snapshot includes the encrypted owner record including installation names and profile, operator names and roles, sources with approved readings, review schedules and pending evidence, review history, inventory decisions, observations, revision clocks, gap history, incidents with duplicate links, recipient numbers, route digests, webhook delivery state and priority, delivery attempts, outcomes and escalation deadlines, owner decisions, audit, retention versions, periods and holds. It excludes operator credentials, device labels, invitation codes, sessions, unredeemed grants, service keys, configuration, agent queues and database accounts. The lab limit is one million rows across all sections.
+2. On the recovery machine set the archive identity. Run `bin/archive -file "$BACKUP" -receipt "$TRUSTED_RECEIPT" verify` without database access. Confirm success and `verification` equal to `receipt`. This checks decryption, the schema fingerprint, complete stream and section counts. Rehearse an actual restore to validate database compatibility.
 3. Prepare a separate, empty MySQL 8.4 target with strict SQL mode and verified TLS. Run the matching `bin/migrate` first. Keep all services stopped. Check the target address and use its temporary restore account. Review changes to retention periods, holds, owner credentials and deletions since the snapshot. A backup cannot know about later changes. If a newer hold or longer period affects the snapshot, preserve the backup and resolve the difference before proceeding.
-4. Run `bin/archive -file "$BACKUP" -sha256 "$TRUSTED_DIGEST" -apply restore`. The command refuses populated tables and checks the migration journal, storage engine, row counts and revision clocks. It reapplies expiry at recovery time using each recovered location policy, stored decision expiries and captured holds. Locations without a policy use defaults. Recovery applies all eligible expiries in the restore transaction, beyond the normal 500-row batch limit, and reports counts separately. The restore audit entry adds one row after reconciliation.
+4. Run `bin/archive -file "$BACKUP" -receipt "$TRUSTED_RECEIPT" -apply restore`. The command refuses populated tables and checks the migration journal, storage engine, row counts and revision clocks. It reapplies expiry at recovery time using each recovered location policy, stored decision expiries and captured holds. Locations without a policy use defaults. Recovery applies all eligible expiries in the restore transaction, beyond the normal 500-row batch limit, and reports counts separately. Retain the [recovery counts](#interpret-recovery-counts) with the drill record.
 5. Keep the restored installation isolated. Verify the original vault key, origin and owner scope. Reconcile later credential changes and deletions before reopening access. A restored owner record represents the credentials valid at backup time. Verify sign-in, coverage, gap history and event pagination. All restored operators and agents start revoked. Reconcile operator names and roles with the owner, then issue [new invitations](integrations.md#operators-and-devices) only for approved devices and people. Verify the restored [review schedules](integrations.md#schedule-access-reviews) before re-enrollment. Enabled schedules become due after certificate rotation. Use [certificate rotation](integrations.md#enroll-an-agent) with new certificates and fresh queues after review. Keep old queues protected. Leave the notification worker stopped. Compare the restored routes with the original configuration and check both relay and webhook receiver records for deliveries accepted since the snapshot. Confirm the receiver still recognizes prior idempotency keys and restore the webhook client credentials separately. Reconcile acknowledgements made after the snapshot and inspect overdue escalation deadlines before allowing any sends. See [notification recovery limits](notifications.md#recovery-limits).
 6. If validation fails, keep the original installation unchanged and investigate on the isolated target. After a connection loss, inspect the target before retrying. Repeat recovery on another fresh database if needed.

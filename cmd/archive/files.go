@@ -25,9 +25,11 @@ var tooLarge = errors.New("archive exceeds the supported size or row limit")
 const maxBytes = 512 << 20
 
 type receipt struct {
-	SHA256  string           `json:"sha256"`
-	Counts  map[string]int64 `json:"rows"`
-	Expired map[string]int64 `json:"expired,omitempty"`
+	SHA256       string           `json:"sha256"`
+	Counts       map[string]int64 `json:"rows"`
+	Expired      map[string]int64 `json:"expired,omitempty"`
+	Verification string           `json:"verification,omitempty"`
+	Recovery     *recoveryReport  `json:"recovery,omitempty"`
 }
 
 func privateDir(path string) bool {
@@ -168,9 +170,9 @@ func publish(ctx context.Context, db *sql.DB, path string, w window) (receipt, e
 	return result, nil
 }
 
-func readBackup(ctx context.Context, path, expected string, restore bool) (receipt, error) {
+func readBackup(ctx context.Context, path string, expected receipt, restore bool) (receipt, error) {
 	var result receipt
-	if !privateDir(path) || filepath.Ext(path) != ".age" || len(expected) != 64 {
+	if !privateDir(path) || filepath.Ext(path) != ".age" || len(expected.SHA256) != 64 {
 		return result, invalid
 	}
 	st, err := os.Lstat(path)
@@ -184,7 +186,7 @@ func readBackup(ctx context.Context, path, expected string, restore bool) (recei
 	defer file.Close()
 	// Match the independently retained receipt before parsing any records.
 	hash := sha256.New()
-	if _, err = io.Copy(hash, io.LimitReader(file, maxBytes+1)); err != nil || hex.EncodeToString(hash.Sum(nil)) != expected {
+	if _, err = io.Copy(hash, io.LimitReader(file, maxBytes+1)); err != nil || hex.EncodeToString(hash.Sum(nil)) != expected.SHA256 {
 		return result, invalidArchive
 	}
 	if _, err = file.Seek(0, io.SeekStart); err != nil {
@@ -220,15 +222,18 @@ func readBackup(ctx context.Context, path, expected string, restore bool) (recei
 		return result, err
 	}
 	result.SHA256 = hex.EncodeToString(hash.Sum(nil))
-	if result.SHA256 != expected {
+	if result.SHA256 != expected.SHA256 {
 		return result, invalidArchive
 	}
-	if tx != nil {
-		result.Expired, err = reconcile(ctx, tx, result.Counts)
-		if err != nil {
+	result.Verification = "digest"
+	if expected.Counts != nil {
+		if err = compareRows("archive", expected.Counts, result.Counts); err != nil {
 			return result, err
 		}
-		if err = audit(ctx, tx, scope{}, "restore"); err != nil {
+		result.Verification = "receipt"
+	}
+	if tx != nil {
+		if err = reconcile(ctx, tx, &result); err != nil {
 			return result, err
 		}
 		err = tx.Commit()
