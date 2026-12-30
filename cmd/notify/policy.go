@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"strconv"
@@ -17,6 +19,7 @@ type policy struct {
 	start, end int
 	fallback   string
 	attempt    int
+	recipients []string
 }
 
 func loadPolicy(primary string) (policy, error) {
@@ -41,6 +44,19 @@ func loadPolicy(primary string) (policy, error) {
 		}
 		p.attempt = n
 	}
+	p.recipients = []string{primary}
+	if extra := os.Getenv("WARDSTACK_SMTP_ADDITIONAL"); extra != "" {
+		seen := map[string]bool{strings.ToLower(primary): true, strings.ToLower(p.fallback): true}
+		for _, value := range strings.Split(extra, ",") {
+			address := strings.Trim(value, " ")
+			key := strings.ToLower(address)
+			if !mailbox(address) || seen[key] || len(p.recipients) >= 8 {
+				return p, errors.New("configure up to seven distinct additional recipients, excluding primary and fallback")
+			}
+			seen[key] = true
+			p.recipients = append(p.recipients, address)
+		}
+	}
 	return p, nil
 }
 
@@ -53,11 +69,34 @@ func (p policy) quiet(now time.Time) bool {
 	return minute >= p.start && minute < p.end
 }
 
-func (p policy) route(r relay, j job) relay {
-	if p.attempt != 0 && j.attempt >= p.attempt {
-		r.to = p.fallback
+// A slot identifies a delivery within an incident. Match by approved address
+// across configuration reorderings. Never substitute a new occupant of a slot.
+func (p policy) binding(j job, recipient int, address string) [32]byte {
+	if recipient == 1 {
+		address = fmt.Sprintf("%s/%s/%d", address, p.fallback, p.attempt)
 	}
-	return r
+	return sha256.Sum256([]byte(fmt.Sprintf("%d/%d/%d/%s", j.workspace, j.location, j.id, address)))
+}
+
+func (p policy) destination(j job, digest []byte) string {
+	if len(digest) != sha256.Size && !(j.recipient == 1 && digest == nil) {
+		return ""
+	}
+	if j.recipient == 1 {
+		if digest != nil && p.binding(j, 1, p.recipients[0]) != [32]byte(digest) {
+			return ""
+		}
+		if p.attempt != 0 && j.attempt >= p.attempt {
+			return p.fallback
+		}
+		return p.recipients[0]
+	}
+	for _, address := range p.recipients[1:] {
+		if p.binding(j, j.recipient, address) == [32]byte(digest) {
+			return address
+		}
+	}
+	return ""
 }
 
 // Report one outstanding failure periodically, including after worker restart.
@@ -66,8 +105,10 @@ func (q queue) reportFailure(ctx context.Context) error {
 	check, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	var id uint64
-	err := q.db.QueryRowContext(check, `SELECT id FROM incidents WHERE workspace_id=? AND location_id=?
- AND notify_state='failed'`+active+` ORDER BY notify_updated_at DESC,id DESC LIMIT 1`, q.workspace, q.location).Scan(&id)
+	err := q.db.QueryRowContext(check, `SELECT id FROM incidents i WHERE workspace_id=? AND location_id=?
+ AND (notify_state='failed' OR EXISTS (SELECT 1 FROM notification_recipients r
+ WHERE r.workspace_id=i.workspace_id AND r.location_id=i.location_id AND r.incident_id=i.id AND r.delivery_state='failed'))`+active+`
+ ORDER BY notify_updated_at DESC,id DESC LIMIT 1`, q.workspace, q.location).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}

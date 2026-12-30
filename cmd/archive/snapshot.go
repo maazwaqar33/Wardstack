@@ -40,6 +40,7 @@ var sections = []section{
 	{"heartbeats", "workspace_id,location_id,source_id,event_id,observed_at,received_at,revision,linux_arch,logical_cpus,pending,quarantined,refused,memory_total_mib,memory_available_mib,spool_total_mib,spool_available_mib"},
 	{"signal_gaps", "id,workspace_id,location_id,source_id,cert_sha256,last_seen,opened_at,closed_at,resolution,rule_version"},
 	{"incidents", "id,workspace_id,location_id,source_id,rule_code,rule_version,bucket_at,first_at,last_at,hits,peak,priority,state,version,closed_at,notify_state,notify_attempts,notify_error,notify_next_at,notify_updated_at"},
+	{"notification_recipients", "workspace_id,location_id,incident_id,recipient,route_digest,delivery_state,attempts,failure,next_at,updated_at,lease_version"},
 	{"incident_steps", "workspace_id,location_id,incident_id,version,changed_at,action,reason,hits"},
 	{"access_audit", "id,occurred_at,operation,workspace_id,location_id,source_id,operator_name"},
 }

@@ -59,7 +59,7 @@ The owner record stores the names and profile encrypted with the installation va
 
 #### Upgrade to scoped readings
 
-Drain agent queues where possible, stop affected services and [back up](recovery.md) with the installed build. Update the migration grants and run `bin/migrate` through 026. Update the access grants above. Deploy matching controller, access service, web and archive builds together before restarting agents. Keep older controllers offline. They cannot enforce per-source approvals.
+Drain agent queues where possible, stop affected services and [back up](recovery.md) with the installed build. Update the migration grants and run `bin/migrate` through 027. Update the access grants above and the [notification grants](notifications.md#prepare-the-worker). Deploy matching controller, access service, web and archive builds together before restarting agents. Keep older controllers offline. They cannot enforce per-source approvals.
 
 Migrations 024–025 preserve the previous three optional permissions for existing sources and default new sources to heartbeat and delivery counters only. Migration 026 invalidates unused enrollment and rotation codes from older builds. Issue new codes as needed. Review active permissions in Inventory history. Rotate a source certificate to change permissions.
 
@@ -69,7 +69,7 @@ If one key is lost, sign in with the other and use **Replace a passkey**. A forg
 
 ### Operators and devices
 
-Before upgrading, back up with the installed build. Apply migrations through 026. Migration 019 adds the operator directory, 020 records the operator name on audit events and 021 attributes inventory decisions. Update the access and [archive grants](recovery.md#database-access) before deploying the matching access service, console and archive command.
+Before upgrading, back up with the installed build. Apply migrations through 027. Migration 019 adds the operator directory, 020 records the operator name on audit events and 021 attributes inventory decisions. Update the access and [archive grants](recovery.md#database-access) before deploying the matching access service, console and archive command.
 
 An installation owner can delegate inventory work within the configured workspace and location. The directory accepts up to 100 active accounts and pending invitations combined. Operators can read every source in that location. There is no per-source assignment.
 
@@ -209,7 +209,7 @@ Under **Inventory history**, enter the source ID and open **Assessment**. CPU-01
 
 Open **Inventory history** in the owner console, enter a source ID and select **View inventory**. The result shows the latest observation, capacity readings and any CPU change. Expand **Snapshot history** for supporting revisions and timestamps. Use **Refresh inventory** for a new assessment. Results describe the time of lookup.
 
-Before upgrading, [back up](recovery.md) with the installed build. Apply migrations through 026, update the source grants and grant access to `account_snapshots`, `management_operators` and `inventory_decisions` as listed above and in the [recovery guide](recovery.md#database-access), then deploy the matching controller, access service, web bundle and archive tool. Update agents last. Older controllers reject the new fields and can cause samples to enter quarantine. Existing agents can continue sending their original payloads. Existing heartbeat grants and retention cover the new fields.
+Before upgrading, [back up](recovery.md) with the installed build. Apply migrations through 027, update the source grants and grant access to `account_snapshots`, `management_operators` and `inventory_decisions` as listed above and in the [recovery guide](recovery.md#database-access), then deploy the matching controller, access service, web bundle and archive tool. Update agents last. Older controllers reject the new fields and can cause samples to enter quarantine. Existing agents can continue sending their original payloads. Existing heartbeat grants and retention cover the new fields.
 
 With the [encrypted queue configured](#buffer-samples-on-linux), each reading is independently optional. For example, `bin/agent -watch -memory -spool-space` reports capacity once per minute with CPU inventory disabled.
 
@@ -289,7 +289,7 @@ Commands are in `/usr/lib/wardstack/bin`. Each daemon runs as `wardstack-<role>`
 | access | core | 65001 | 512 MiB, 1 CPU | [Owner settings](#start-the-owner-console) and access database role. The web directory is supplied. |
 | control-plane | core | 65002 | 256 MiB, 1 CPU | Ingestion database role, listener, server certificate and key, agent CA and approved agent network |
 | detect | core | 65003 | 128 MiB, half a CPU | [Detector grants](incidents.md#run-detection-in-an-isolated-installation) and scope IDs |
-| notify | mail | 65004 | 128 MiB, half a CPU | [Relay settings and grants](notifications.md), scope IDs and approved test recipient |
+| notify | mail | 65004 | 128 MiB, half a CPU | [Relay settings and grants](notifications.md), scope IDs and approved test recipients |
 | agent | agent | 65005 | 128 MiB, quarter CPU | [Enrolled agent](#enroll-an-agent), controller address and [queue settings](#buffer-samples-on-linux) |
 | migrate | maintenance | 65006 | 128 MiB, half a CPU in Compose | Dedicated migration role. Run explicitly, never as a daemon. |
 

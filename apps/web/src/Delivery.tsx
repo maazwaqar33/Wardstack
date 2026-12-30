@@ -11,21 +11,27 @@ const labels = {
   failed: "Delivery failed",
 };
 type Status = keyof typeof labels;
-type Delivery = {
+type Outcome = {
+  status: Status;
+  attempts: number;
+  reason?: keyof typeof reasons;
+  next_at?: string;
+  updated_at?: string;
+};
+type Recipient = Outcome & { number: number };
+type Delivery = Outcome & {
   incident: string;
   version?: string;
   state?: "open" | "investigating";
-  status: Status;
-  attempts: number;
-  reason?: "unavailable" | "rejected" | "interrupted";
-  next_at?: string;
-  updated_at?: string;
+  recipients?: Recipient[];
 };
 type Report = { items: Delivery[]; more: boolean };
 const reasons = {
   unavailable: "Relay unavailable",
   rejected: "Relay rejected the message",
   interrupted: "Final attempt interrupted",
+  route_changed:
+    "Approved route changed. Check worker settings before retrying.",
 };
 function StatusLabel({ status }: { status: Status }) {
   const Icon =
@@ -49,6 +55,48 @@ function when(value: string) {
     timeStyle: "short",
   });
 }
+function OutcomeDetails({ item }: { item: Outcome }) {
+  return (
+    <>
+      <small>
+        {item.attempts} {item.attempts === 1 ? "attempt" : "attempts"}
+        {item.reason && " · " + reasons[item.reason]}
+        {item.updated_at && " · " + when(item.updated_at)}
+      </small>
+      {item.status === "retrying" && item.next_at && (
+        <small>Next attempt due {when(item.next_at)}</small>
+      )}
+      {item.status === "sending" && item.next_at && (
+        <small>Worker lease expires {when(item.next_at)}</small>
+      )}
+    </>
+  );
+}
+
+function Recipients({ rows }: { rows: Recipient[] }) {
+  const accepted = rows.filter((row) => row.status === "accepted").length;
+  const failed = rows.filter((row) => row.status === "failed").length;
+  return (
+    <details className="delivery-recipients" open={failed > 0}>
+      <summary>
+        {accepted} of {rows.length} accepted
+        {failed > 0 && " · " + failed + " failed"}
+      </summary>
+      {rows.map((row) => (
+        <div key={row.number} className="delivery-recipient">
+          <div className="delivery-title">
+            <strong>
+              {row.number === 1 ? "Primary" : "Recipient " + row.number}
+            </strong>
+            <StatusLabel status={row.status} />
+          </div>
+          <OutcomeDetails item={row} />
+        </div>
+      ))}
+    </details>
+  );
+}
+
 export function DeliveryReport({
   expired,
   Review,
@@ -132,8 +180,8 @@ export function DeliveryReport({
           {!report.items.length && <p role="status">No active incidents.</p>}
           {report.items.some((item) => item.status === "failed") && (
             <p>
-              Check the local relay and its logs before requeuing a failed
-              incident with the notification worker.
+              Check the worker settings and relay logs before retrying failed
+              recipients.
             </p>
           )}
           <ul>
@@ -165,16 +213,10 @@ export function DeliveryReport({
                   )}
                   <StatusLabel status={item.status} />
                 </div>
-                <small>
-                  {item.attempts} {item.attempts === 1 ? "attempt" : "attempts"}
-                  {item.reason && " · " + reasons[item.reason]}
-                  {item.updated_at && " · " + when(item.updated_at)}
-                </small>
-                {item.status === "retrying" && item.next_at && (
-                  <small>Next attempt due {when(item.next_at)}</small>
-                )}
-                {item.status === "sending" && item.next_at && (
-                  <small>Worker lease expires {when(item.next_at)}</small>
+                {item.recipients ? (
+                  <Recipients rows={item.recipients} />
+                ) : (
+                  <OutcomeDetails item={item} />
                 )}
               </li>
             ))}
@@ -223,18 +265,31 @@ export function useSampleDelivery(visible: boolean, active: boolean) {
           )}
           <span>INC-1048 · Email</span>
         </div>
+        {!paused && (
+          <Recipients
+            rows={[
+              { number: 1, status: "accepted", attempts: 1 },
+              {
+                number: 2,
+                status,
+                attempts: status === "retrying" ? 1 : 2,
+                reason: status === "retrying" ? "unavailable" : undefined,
+              },
+            ]}
+          />
+        )}
         <div className="delivery-tools">
           {paused
             ? "Incident closed. No further attempts."
             : status === "accepted"
-              ? "The sample relay accepted the second attempt."
+              ? "The sample relay accepted both messages."
               : status === "sending"
-                ? "Retrying the sample relay…"
-                : "Relay unavailable. Automatic retry within one minute."}
+                ? "Retrying recipient 2…"
+                : "Recipient 2 will retry within one minute."}
           {!paused && status === "retrying" && (
             <button onClick={() => setStatus("sending")}>
               <RefreshCw size={15} />
-              Retry now
+              Retry recipient 2
             </button>
           )}
         </div>

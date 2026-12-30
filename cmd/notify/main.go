@@ -1,4 +1,4 @@
-// Command notify delivers a single local relay alert per active incident.
+// Command notify delivers independently queued local relay alerts.
 package main
 
 import (
@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -18,15 +19,15 @@ import (
 func (q queue) batch(ctx context.Context, send func(context.Context, job) error, routing policy) error {
 	var incomplete bool
 	for i := 0; i < 10 && ctx.Err() == nil; i++ {
-		j, err := q.claim(ctx, routing.quiet(time.Now()))
+		j, err := q.claim(ctx, routing)
 		if errors.Is(err, sql.ErrNoRows) {
 			break
 		}
 		if err != nil {
 			return errors.New("cannot claim notification")
 		}
-		if j.attempt == 0 {
-			log.Printf("incident %d: final attempt interrupted", j.id)
+		if j.failure != "" {
+			log.Printf("incident %d recipient %d: %s", j.id, j.recipient, j.failure)
 			incomplete = true
 			continue
 		}
@@ -34,7 +35,7 @@ func (q queue) batch(ctx context.Context, send func(context.Context, job) error,
 		if err != nil {
 			return errors.New("could not record delivery outcome")
 		}
-		log.Printf("incident %d: %s (attempt %d)", j.id, status, j.attempt)
+		log.Printf("incident %d recipient %d: %s (attempt %d)", j.id, j.recipient, status, j.attempt)
 		incomplete = incomplete || status != "accepted"
 	}
 	if incomplete {
@@ -47,14 +48,21 @@ func run() error {
 	workspace := flag.Uint64("workspace", 0, "workspace ID")
 	location := flag.Uint64("location", 0, "location ID")
 	watch := flag.Bool("watch", false, "check for due notifications every 15 seconds")
-	retry := flag.Uint64("retry", 0, "requeue one failed active incident and exit without sending")
+	retry := flag.Uint64("retry", 0, "requeue failed recipients of an active incident and exit without sending")
+	recipient := flag.Int("recipient", 0, "with -retry, limit to one failed recipient number (1-8)")
 	flag.Parse()
-	retrySet := false
+	retrySet, recipientSet := false, false
 	flag.Visit(func(f *flag.Flag) {
 		if f.Name == "retry" {
 			retrySet = true
 		}
+		if f.Name == "recipient" {
+			recipientSet = true
+		}
 	})
+	if recipientSet && (!retrySet || *recipient < 1 || *recipient > 8) {
+		return errors.New("use -recipient 1 through 8 together with -retry ID")
+	}
 	if *workspace == 0 || *location == 0 || flag.NArg() != 0 || (retrySet && (*retry == 0 || *watch)) {
 		return errors.New("provide positive workspace and location IDs and either -watch or -retry ID for optional modes")
 	}
@@ -67,7 +75,7 @@ func run() error {
 	defer db.Close()
 	q := queue{db, *workspace, *location}
 	if retrySet {
-		return q.rearm(ctx, *retry)
+		return q.rearm(ctx, *retry, *recipient)
 	}
 	relay, err := loadRelay()
 	if err != nil {
@@ -77,8 +85,13 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if len(routing.recipients) > 1 && (os.Getenv("WARDSTACK_WORKSPACE") != strconv.FormatUint(*workspace, 10) ||
+		os.Getenv("WARDSTACK_LOCATION") != strconv.FormatUint(*location, 10)) {
+		return errors.New("additional recipients require WARDSTACK_WORKSPACE and WARDSTACK_LOCATION matching the worker flags")
+	}
 	send := func(ctx context.Context, j job) error {
-		destination := routing.route(*relay, j)
+		destination := *relay
+		destination.to = j.destination
 		return destination.send(ctx, j)
 	}
 	var nextReport time.Time

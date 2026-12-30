@@ -47,13 +47,17 @@ func loadRelay() (*relay, error) {
 }
 
 func (r *relay) message(j job) string {
+	suffix := ""
+	if j.recipient > 1 {
+		suffix = fmt.Sprintf(".r%d", j.recipient)
+	}
 	return fmt.Sprintf("From: %s\r\nTo: %s\r\nDate: %s\r\n"+
-		"Message-ID: <wardstack.%d.%d.%d@%s>\r\n"+
+		"Message-ID: <wardstack.%d.%d.%d%s@%s>\r\n"+
 		"Subject: Wardstack incident %d needs review\r\n\r\n"+
 		"Workspace %d, location %d, incident %d, priority %d.\r\n"+
 		"Review the evidence in Wardstack.\r\n",
 		r.from, r.to, time.Now().UTC().Format(time.RFC1123Z),
-		j.workspace, j.location, j.id, strings.SplitN(r.from, "@", 2)[1],
+		j.workspace, j.location, j.id, suffix, strings.SplitN(r.from, "@", 2)[1],
 		j.id, j.workspace, j.location, j.id, j.priority)
 }
 

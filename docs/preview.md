@@ -27,7 +27,7 @@ The preview keeps changes in memory until reload. It does not contact agents or 
 
 ### Try a delayed notification
 
-Open the bell or **System health**. The sample relay shows a retry scheduled for INC-1048. Choose **Retry now** or wait one minute. Both views show **Relay accepted** after the simulated retry. Closing the incident pauses pending attempts. Marking notifications read does not change delivery. Reload to repeat the example. No message leaves the preview. The [owner delivery report](notifications.md) uses a separate installation.
+Open the bell or **System health**. Expand **1 of 2 accepted** on INC-1048 to see the primary recipient’s acceptance and recipient 2’s scheduled retry. Choose **Retry recipient 2** or wait one minute. Both views show **Relay accepted** after the simulated retry. Closing the incident pauses pending attempts. Marking notifications read does not change delivery. Reload to repeat the example. No message leaves the preview. The [owner delivery report](notifications.md) uses a separate installation.
 
 ## Interface conventions
 

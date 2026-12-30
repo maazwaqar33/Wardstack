@@ -65,19 +65,42 @@
 .delivery-report small {
   font-size: 12px;
 }
+.delivery-recipients summary {
+  cursor: pointer;
+  padding: 12px 0;
+  color: var(--delivery-accent);
+  font-weight: 600;
+  min-height: 44px;
+}
+.delivery-recipients summary:focus-visible {
+  outline: 3px solid var(--delivery-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.delivery-recipient {
+  border-left: 2px solid var(--delivery-rule);
+  padding: 4px 0 4px 12px;
+  margin-bottom: 10px;
+}
+.delivery-recipient small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
 .sample-delivery {
   background: var(--soft);
   border-radius: 12px;
   padding: 15px;
   margin: 16px 0;
 }
-.sample-delivery .delivery-title > span:last-child {
+.sample-delivery > .delivery-title > span:last-child {
   color: var(--muted);
   font-size: 12px;
 }
 .sample-delivery .delivery-tools {
   margin: 8px 0 0;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 12px;
 }
 @media (prefers-color-scheme: dark) {
@@ -88,11 +111,6 @@
 @media (max-width: 710px) {
   .delivery-tools button {
     min-height: 44px;
-  }
-}
-@media (max-width: 430px) {
-  .sample-delivery .delivery-tools {
-    flex-wrap: wrap;
   }
 }
 .delivery-report .delivery-title button {
