@@ -23,7 +23,9 @@ type job struct {
 var retrySeconds = [...]int{60, 300, 900, 3600}
 
 const maxAttempts = len(retrySeconds) + 1
-const active = " AND state IN ('open','investigating')"
+
+// Blocking a review pauses owner work, not normal delivery or retries.
+const active = " AND state IN ('open','investigating','blocked')"
 
 // Always lock the scoped incident first. Its queue columns mirror the
 // primary channel (mail if enabled, otherwise the webhook). A secondary
@@ -123,7 +125,7 @@ func (q queue) claim(ctx context.Context, routing policy, turn int) (job, error)
 			// Only mixed deliveries need an independent webhook queue.
 			err = tx.QueryRowContext(ctx, `SELECT i.id,h.priority FROM notification_webhooks h
  JOIN incidents i ON i.workspace_id=h.workspace_id AND i.location_id=h.location_id AND i.id=h.incident_id
- WHERE h.workspace_id=? AND h.location_id=? AND h.webhook_only=0 AND i.state IN ('open','investigating')
+ WHERE h.workspace_id=? AND h.location_id=? AND h.webhook_only=0 AND i.state IN ('open','investigating','blocked')
  AND h.delivery_state IN ('pending','retrying','sending') AND h.next_at<=UTC_TIMESTAMP(6)
  AND (?=0 OR i.priority=1 OR h.attempts>=5)
  ORDER BY h.next_at,i.priority,i.id LIMIT 1 FOR UPDATE OF i SKIP LOCKED`, q.workspace, q.location, quiet).Scan(&j.id, &j.priority)

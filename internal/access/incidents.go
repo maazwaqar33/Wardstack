@@ -34,26 +34,32 @@ func incidentError(w http.ResponseWriter, err error) bool {
 }
 
 type incident struct {
-	ID          uint64     `json:"id,string"`
-	Source      uint64     `json:"source,omitempty,string"`
-	Rule        string     `json:"rule"`
-	RuleVersion int        `json:"rule_version"`
-	Bucket      time.Time  `json:"bucket_at"`
-	First       time.Time  `json:"first_at"`
-	Last        time.Time  `json:"last_at"`
-	Hits        uint64     `json:"hits"`
-	Peak        uint64     `json:"peak,omitempty"`
-	Priority    int        `json:"priority"`
-	State       string     `json:"state"`
-	Version     uint64     `json:"version,string"`
-	Closed      *time.Time `json:"closed_at,omitempty"`
+	ID            uint64     `json:"id,string"`
+	Source        uint64     `json:"source,omitempty,string"`
+	Rule          string     `json:"rule"`
+	RuleVersion   int        `json:"rule_version"`
+	Bucket        time.Time  `json:"bucket_at"`
+	First         time.Time  `json:"first_at"`
+	Last          time.Time  `json:"last_at"`
+	Hits          uint64     `json:"hits"`
+	Peak          uint64     `json:"peak,omitempty"`
+	Priority      int        `json:"priority"`
+	State         string     `json:"state"`
+	BlockedReason *string    `json:"blocked_reason,omitempty"`
+	Version       uint64     `json:"version,string"`
+	Closed        *time.Time `json:"closed_at,omitempty"`
 }
 
-const caseSelect = `SELECT id,source_id,rule_code,rule_version,bucket_at,first_at,last_at,hits,peak,priority,state,version,closed_at
- FROM incidents WHERE workspace_id=? AND location_id=?`
+// New signals can advance the case version without writing an owner decision.
+// Keep the reason on the original step and look it up only for blocked cases.
+const caseSelect = `SELECT id,source_id,rule_code,rule_version,bucket_at,first_at,last_at,hits,peak,priority,state,version,closed_at,
+ CASE WHEN i.state='blocked' THEN (SELECT s.reason FROM incident_steps s
+ WHERE s.workspace_id=i.workspace_id AND s.location_id=i.location_id AND s.incident_id=i.id
+ AND s.action='block' AND s.version<=i.version ORDER BY s.version DESC LIMIT 1) END
+ FROM incidents i WHERE workspace_id=? AND location_id=?`
 
 func (c *incident) read(row interface{ Scan(...any) error }) error {
-	return row.Scan(&c.ID, &c.Source, &c.Rule, &c.RuleVersion, &c.Bucket, &c.First, &c.Last, &c.Hits, &c.Peak, &c.Priority, &c.State, &c.Version, &c.Closed)
+	return row.Scan(&c.ID, &c.Source, &c.Rule, &c.RuleVersion, &c.Bucket, &c.First, &c.Last, &c.Hits, &c.Peak, &c.Priority, &c.State, &c.Version, &c.Closed, &c.BlockedReason)
 }
 
 type casePage struct {
@@ -172,7 +178,7 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 		}
 	}
 	switch p.State {
-	case "open", "investigating", "resolved", "dismissed":
+	case "open", "investigating", "blocked", "resolved", "dismissed":
 	default:
 		return nil, badCase
 	}
@@ -339,6 +345,14 @@ func nextState(current, action, reason string) string {
 	switch action {
 	case "investigate":
 		if current == "open" && reason == "claimed" {
+			return "investigating"
+		}
+	case "block":
+		if current == "investigating" && (reason == "awaiting_evidence" || reason == "awaiting_approval" || reason == "dependency") {
+			return "blocked"
+		}
+	case "resume":
+		if current == "blocked" && reason == "resumed" {
 			return "investigating"
 		}
 	case "resolve":

@@ -13,7 +13,7 @@ func AuditOperation(operation string) string {
 		"accounts.capture", "accounts.reviewed", "accounts.follow_up",
 		"operator.invite.viewer", "operator.invite.reviewer", "operator.revoke",
 		"operator.activate", "operator.login", "operator.logout",
-		"incident.investigate", "incident.resolve", "incident.dismiss", "incident.reopen":
+		"incident.investigate", "incident.block", "incident.resume", "incident.resolve", "incident.dismiss", "incident.reopen":
 		return operation
 	default:
 		return "other"

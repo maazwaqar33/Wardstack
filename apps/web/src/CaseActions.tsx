@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import "./caseDecision.css";
 import type { Incident } from "./data";
 import {
   Ban,
@@ -47,11 +48,27 @@ const labels = {
   Blocked: "Blocked",
   Dismissed: "Dismiss",
 };
-const reasons = {
-  Resolved: ["Signal recovered", "Cause corrected"],
-  Dismissed: ["Expected activity", "Duplicate", "False positive"],
+export const decisionReasons = {
+  claimed: "Review started",
+  resumed: "Review resumed",
+  review: "Reopened",
+  recovered: "Signal recovered",
+  corrected: "Cause corrected",
+  expected: "Expected activity",
+  duplicate: "Duplicate",
+  false_positive: "False positive",
+  awaiting_evidence: "Waiting for evidence",
+  awaiting_approval: "Waiting for approval",
+  dependency: "Waiting on another team",
 };
-type Closing = keyof typeof reasons;
+export type Reason = keyof typeof decisionReasons;
+const reasons = {
+  Resolved: ["recovered", "corrected"],
+  Dismissed: ["expected", "duplicate", "false_positive"],
+  Blocked: ["awaiting_evidence", "awaiting_approval", "dependency"],
+} as const satisfies Record<string, readonly Reason[]>;
+type Prompt = keyof typeof reasons;
+type Summary = Pick<Incident, "id" | "title" | "asset">;
 
 function Confirmation({
   incident,
@@ -59,13 +76,18 @@ function Confirmation({
   confirm,
   cancel,
 }: {
-  incident: Incident;
-  choice: Closing;
-  confirm: (reason: string) => void;
+  incident: Summary;
+  choice: Prompt;
+  confirm: (reason: Reason) => void;
   cancel: () => void;
 }) {
-  const [reason, setReason] = useState("");
-  const noun = choice === "Resolved" ? "resolution" : "dismissal";
+  const [reason, setReason] = useState<Reason | "">("");
+  const noun =
+    choice === "Blocked"
+      ? "blocking review"
+      : choice === "Resolved"
+        ? "resolution"
+        : "dismissal";
   const Icon = icons[choice];
   return (
     <Dialog.Root
@@ -79,6 +101,7 @@ function Confirmation({
         <Dialog.Content
           className="decision-popup"
           data-outcome={choice}
+          onKeyDown={(event) => event.stopPropagation()}
           onCloseAutoFocus={(event) => event.preventDefault()}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
@@ -91,7 +114,11 @@ function Confirmation({
             <span className="decision-icon">
               <Icon size={20} />
             </span>
-            <Dialog.Title>{labels[choice]} incident</Dialog.Title>
+            <Dialog.Title>
+              {choice === "Blocked"
+                ? "Block review"
+                : labels[choice] + " incident"}
+            </Dialog.Title>
             <Dialog.Close className="icon" aria-label="Close confirmation">
               <X size={18} />
             </Dialog.Close>
@@ -99,6 +126,11 @@ function Confirmation({
           <Dialog.Description className="decision-context">
             <strong>{incident.title}</strong>
             {incident.id} · {incident.asset}
+            {choice === "Blocked" && (
+              <span className="decision-note">
+                Only review pauses. The incident stays active.
+              </span>
+            )}
           </Dialog.Description>
           <form
             className="decision"
@@ -118,7 +150,7 @@ function Confirmation({
                     checked={reason === item}
                     onChange={() => setReason(item)}
                   />
-                  {item}
+                  {decisionReasons[item]}
                 </label>
               ))}
             </fieldset>
@@ -127,7 +159,7 @@ function Confirmation({
                 Cancel
               </Dialog.Close>
               <button type="submit" disabled={!reason} className="primary">
-                Confirm {noun}
+                {choice === "Blocked" ? "Block review" : "Confirm " + noun}
               </button>
             </div>
           </form>
@@ -136,28 +168,31 @@ function Confirmation({
     </Dialog.Root>
   );
 }
-export function CaseActions({
+export function DecisionMenu({
   incident,
-  history,
-  update,
-  inline = false,
+  state,
+  decide,
+  busy = false,
+  owner = false,
+  undoReview,
 }: {
-  incident: Incident;
-  history: Decision[];
-  update: Update;
-  inline?: boolean;
+  incident: Summary;
+  state: CaseState;
+  decide: (state: CaseState, reason: Reason) => void;
+  busy?: boolean;
+  owner?: boolean;
+  undoReview?: () => void;
 }) {
   const { id } = incident;
-  const state = history[0]?.state ?? "Open";
   const Icon = icons[state];
   const canReview = state === "Open" || state === "Blocked";
-  const canUndoReview =
-    state === "In review" && history[1]?.state !== "Blocked";
-  function undoReview() {
-    if (canUndoReview) update(id, { state: "Open", reason: "Review undone" });
-  }
+  const canUndoReview = !!undoReview;
+  const choices: readonly CaseState[] =
+    owner && state === "In review"
+      ? ["Resolved", "Blocked", "Dismissed"]
+      : transitions[state];
   const trigger = useRef<HTMLButtonElement>(null);
-  const [choice, choose] = useState<Closing | null>(null);
+  const [choice, choose] = useState<Prompt | null>(null);
   function cancel() {
     choose(null);
     requestAnimationFrame(() =>
@@ -165,19 +200,14 @@ export function CaseActions({
     );
   }
   function select(next: CaseState) {
-    if (next === "Resolved" || next === "Dismissed") {
+    if (next === "Resolved" || next === "Dismissed" || next === "Blocked") {
       choose(next);
       return;
     }
-    const reason =
-      next === "Blocked"
-        ? "Review paused"
-        : next === "Open"
-          ? "Reopened"
-          : state === "Blocked"
-            ? "Review resumed"
-            : "Review started";
-    update(id, { state: next, reason });
+    decide(
+      next,
+      next === "Open" ? "review" : state === "Blocked" ? "resumed" : "claimed",
+    );
   }
   const reviewAction = useRef<HTMLDivElement>(null);
   function reviewShortcut(e: KeyboardEvent<HTMLElement>) {
@@ -195,11 +225,28 @@ export function CaseActions({
       else select("In review");
     }
   }
-  const control = (
+  if (owner && state === "Blocked") {
+    return (
+      <button
+        type="button"
+        className="resume-review"
+        aria-label={"Resume review of " + id}
+        aria-keyshortcuts="R"
+        onKeyDown={reviewShortcut}
+        disabled={busy}
+        onClick={() => select("In review")}
+      >
+        <RotateCcw size={15} />
+        Resume review
+      </button>
+    );
+  }
+  return (
     <>
       <Dropdown.Root modal={false}>
         <Dropdown.Trigger
           className="decision-trigger"
+          disabled={busy}
           data-status={state}
           data-decision-id={id}
           ref={trigger}
@@ -216,7 +263,7 @@ export function CaseActions({
               e.key.toLowerCase() === "z"
             ) {
               e.preventDefault();
-              undoReview();
+              undoReview?.();
             }
           }}
         >
@@ -242,7 +289,7 @@ export function CaseActions({
               if (choice) event.preventDefault();
             }}
           >
-            {transitions[state].map((next) => {
+            {choices.map((next) => {
               const Action = next === "Open" ? RotateCcw : icons[next];
               return (
                 <Dropdown.Item
@@ -252,7 +299,11 @@ export function CaseActions({
                   onSelect={() => select(next)}
                 >
                   <Action size={16} />
-                  {state === "Blocked" ? "Resume review" : labels[next]}
+                  {state === "Blocked"
+                    ? "Resume review"
+                    : owner && next === "In review"
+                      ? "Start review"
+                      : labels[next]}
                   {next === "In review" && <kbd aria-hidden="true">R</kbd>}
                 </Dropdown.Item>
               );
@@ -265,10 +316,43 @@ export function CaseActions({
           incident={incident}
           choice={choice}
           cancel={cancel}
-          confirm={(reason) => update(id, { state: choice, reason })}
+          confirm={(reason) => {
+            choose(null);
+            decide(choice, reason);
+          }}
         />
       )}
     </>
+  );
+}
+
+export function CaseActions({
+  incident,
+  history,
+  update,
+  inline = false,
+}: {
+  incident: Incident;
+  history: Decision[];
+  update: Update;
+  inline?: boolean;
+}) {
+  const { id } = incident;
+  const state = history[0]?.state ?? "Open";
+  const canUndoReview =
+    state === "In review" && history[1]?.state !== "Blocked";
+  function undoReview() {
+    if (canUndoReview) update(id, { state: "Open", reason: "Review undone" });
+  }
+  const control = (
+    <DecisionMenu
+      incident={incident}
+      state={state}
+      undoReview={canUndoReview ? undoReview : undefined}
+      decide={(next, code) =>
+        update(id, { state: next, reason: decisionReasons[code] })
+      }
+    />
   );
   if (inline) return control;
   return (
@@ -278,7 +362,7 @@ export function CaseActions({
         {control}
       </div>
       {state === "Blocked" && (
-        <p>Review is paused. The incident remains active.</p>
+        <p>{history[0]?.reason}. The incident remains active.</p>
       )}
       {history.length > 0 && (
         <div className="case-log">

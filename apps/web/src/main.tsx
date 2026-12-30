@@ -523,7 +523,7 @@ function App() {
               </div>
             </div>
           </div>
-          {activeCase(log, item.id) && (
+          {activeCase(log, item.id) && statusOf(log, item.id) !== "Blocked" && (
             <SampleResponse
               item={item}
               open={previewOpen}

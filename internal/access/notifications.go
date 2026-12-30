@@ -54,7 +54,7 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
  WHERE e.workspace_id=i.workspace_id AND e.location_id=i.location_id AND e.incident_id=i.id AND e.stopped_at IS NULL AND e.delivery_state='failed')
  OR EXISTS (SELECT 1 FROM notification_recipients f
  WHERE f.workspace_id=i.workspace_id AND f.location_id=i.location_id AND f.incident_id=i.id AND f.delivery_state='failed')) AS has_failure
- FROM incidents i WHERE workspace_id=? AND location_id=? AND state IN ('open','investigating')
+ FROM incidents i WHERE workspace_id=? AND location_id=? AND state IN ('open','investigating','blocked')
  ORDER BY has_failure DESC,notify_state,notify_updated_at DESC,id DESC LIMIT 51)
  SELECT p.id,p.version,p.state,COALESCE(r.recipient,1),COALESCE(r.delivery_state,p.notify_state),
  COALESCE(r.attempts,p.notify_attempts),IF(r.recipient IS NULL,p.notify_error,r.failure),

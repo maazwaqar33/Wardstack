@@ -28,6 +28,9 @@ func (s *Server) previewResponse(ctx context.Context, tx *sql.Tx, c incident, re
 		Rollback: "Nothing to undo.", Verify: "Check the latest incident evidence.",
 	}
 	switch {
+	case c.State == "blocked":
+		p.Status, p.Reason = "inactive", "Review is blocked. Resume review to refresh the response preview."
+		return p, nil
 	case c.State != "open" && c.State != "investigating":
 		p.Status, p.Reason = "inactive", "This incident is closed."
 		return p, nil

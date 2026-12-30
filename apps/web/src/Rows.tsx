@@ -64,24 +64,28 @@ export function IncidentRows({
                 <span className="sr-only">Last seen </span>
                 {item.age} ago
               </span>
-              {urgent && (
-                <p className="next-check">
-                  <span>
-                    {item.evidence} <strong>{item.next}</strong>
-                  </span>
-                  <button
-                    className="preview-link"
-                    aria-label={"Preview response for " + item.id}
-                    aria-haspopup="dialog"
-                    onClick={(e) => {
-                      e.currentTarget.focus({ preventScroll: true });
-                      open(item, items, true);
-                    }}
-                  >
-                    <Eye size={14} />
-                    Preview response
-                  </button>
-                </p>
+              {history[0]?.state === "Blocked" ? (
+                <p className="next-check">{history[0].reason}</p>
+              ) : (
+                urgent && (
+                  <p className="next-check">
+                    <span>
+                      {item.evidence} <strong>{item.next}</strong>
+                    </span>
+                    <button
+                      className="preview-link"
+                      aria-label={"Preview response for " + item.id}
+                      aria-haspopup="dialog"
+                      onClick={(e) => {
+                        e.currentTarget.focus({ preventScroll: true });
+                        open(item, items, true);
+                      }}
+                    >
+                      <Eye size={14} />
+                      Preview response
+                    </button>
+                  </p>
+                )
               )}
               <CaseActions
                 key={history.length}

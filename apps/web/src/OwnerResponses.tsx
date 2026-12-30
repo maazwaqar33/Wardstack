@@ -2,14 +2,21 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronRight, RefreshCw, ArrowLeft } from "lucide-react";
 import { PreviewCard, type OwnerPlan } from "./ResponsePreview";
 import { DeliveryHistory } from "./DeliveryHistory";
+import {
+  DecisionMenu,
+  decisionReasons,
+  type CaseState,
+  type Reason,
+} from "./CaseActions";
 import { EventReference } from "./EventTimeline";
 
 const states = {
   open: "Open",
   investigating: "In review",
+  blocked: "Blocked",
   resolved: "Resolved",
   dismissed: "Dismissed",
-};
+} as const;
 type State = keyof typeof states;
 const rules = {
   signal_gap: "Reporting gap",
@@ -23,6 +30,7 @@ type Case = {
   rule: keyof typeof rules;
   priority: number;
   state: State;
+  blocked_reason?: Reason;
   last_at: string;
   rule_version: number;
   hits: number;
@@ -82,17 +90,11 @@ async function readCases<T>(
   return res.json();
 }
 
-const reasons: Record<string, string> = {
-  claimed: "Assigned to owner",
-  recovered: "Signal recovered",
-  corrected: "Issue corrected",
-  expected: "Expected activity",
-  duplicate: "Duplicate",
-  false_positive: "False positive",
-  review: "Needs another review",
-};
+const reasons: Record<string, string> = decisionReasons;
 const outcomes: Record<string, State> = {
   investigate: "investigating",
+  block: "blocked",
+  resume: "investigating",
   resolve: "resolved",
   dismiss: "dismissed",
   reopen: "open",
@@ -110,7 +112,7 @@ const clean = {
   source: "",
 };
 type Filter = typeof clean;
-type Choice = { action: string; reason: string };
+type Choice = { action: string; reason: Reason };
 function CaseDecision({
   c,
   busy,
@@ -118,95 +120,36 @@ function CaseDecision({
 }: {
   c: Case;
   busy: boolean;
-  save: (action: Choice) => void;
+  save: (c: Case, choice: Choice) => void;
 }) {
-  const [action, setAction] = useState("");
-  const [reason, choose] = useState("");
-  if (c.state === "resolved" || c.state === "dismissed")
-    return (
-      <button
-        className="primary"
-        disabled={busy}
-        type="button"
-        onClick={() => save({ action: "reopen", reason: "review" })}
-      >
-        Reopen incident
-      </button>
-    );
-  if (!action)
-    return (
-      <div className="owner-case-actions">
-        {c.state === "open" ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => save({ action: "investigate", reason: "claimed" })}
-          >
-            Start review
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => setAction("resolve")}
-          >
-            Resolve
-          </button>
-        )}
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => setAction("dismiss")}
-        >
-          Dismiss
-        </button>
-      </div>
-    );
+  const actions: Record<CaseState, string> = {
+    Open: "reopen",
+    "In review": c.state === "blocked" ? "resume" : "investigate",
+    Resolved: "resolve",
+    Blocked: "block",
+    Dismissed: "dismiss",
+  };
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (reason) save({ action, reason });
+    <DecisionMenu
+      owner
+      busy={busy}
+      state={states[c.state]}
+      incident={{
+        id: "Incident " + c.id,
+        title: rules[c.rule],
+        asset: c.source ? "Source " + c.source : "Entire location",
       }}
-    >
-      <label>
-        {action === "resolve" ? "Resolution" : "Dismissal"} reason
-        <select
-          autoFocus
-          required
-          value={reason}
-          onChange={(e) => choose(e.target.value)}
-          disabled={busy}
-        >
-          <option value="" disabled>
-            Choose a reason
-          </option>
-          {(action === "resolve"
-            ? ["corrected", "recovered"]
-            : ["expected", "duplicate", "false_positive"]
-          ).map((value) => (
-            <option key={value} value={value}>
-              {reasons[value]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="owner-case-actions">
-        <button type="submit" disabled={busy || !reason}>
-          {action === "resolve" ? "Confirm resolution" : "Confirm dismissal"}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            setAction("");
-            choose("");
-          }}
-        >
-          Cancel
-        </button>
-      </div>
-    </form>
+      decide={(next, reason) => save(c, { action: actions[next], reason })}
+    />
+  );
+}
+function BlockReason({ c }: { c: Case }) {
+  if (c.state !== "blocked") return null;
+  return (
+    <small className="block-reason">
+      Blocked ·{" "}
+      {c.blocked_reason ? reasons[c.blocked_reason] : "Check owner history"}
+    </small>
   );
 }
 
@@ -267,7 +210,10 @@ function CaseEvidence({
         {!detail.history.length && <small>No decisions recorded.</small>}
         {detail.history.map((step) => (
           <div key={step.version}>
-            <b>{reasons[step.reason] ?? step.action}</b>
+            <b>
+              {step.action === "block" && "Blocked · "}
+              {reasons[step.reason] ?? step.action}
+            </b>
             <small>
               {stamp(step.at)} · v{step.version} · {step.hits} matches
             </small>
@@ -403,8 +349,8 @@ export function OwnerResponses({
     };
   }, [target, filter, after, revision]);
 
-  async function save(choice: Choice) {
-    if (!target || !detail || sending.current || error) return;
+  async function save(record: Case, choice: Choice) {
+    if (sending.current || error) return;
     const controller = new AbortController();
     sending.current = controller;
     busy(true);
@@ -416,8 +362,8 @@ export function OwnerResponses({
         headers: { "Content-Type": "application/json", "X-Wardstack": "1" },
         signal: controller.signal,
         body: JSON.stringify({
-          id: target.id,
-          version: target.version,
+          id: record.id,
+          version: record.version,
           ...choice,
         }),
       });
@@ -428,7 +374,9 @@ export function OwnerResponses({
       }
       if (response.status === 409 || response.status === 404) {
         fail(
-          "The incident changed. Return to the previous view before deciding again.",
+          target
+            ? "The incident changed. Go back to load the latest version."
+            : "The incident changed. Refresh the list before deciding again.",
         );
         return;
       }
@@ -436,7 +384,7 @@ export function OwnerResponses({
       const saved = await response.json();
       if (controller.signal.aborted) return;
       if (
-        saved.id !== target.id ||
+        saved.id !== record.id ||
         saved.state !== outcomes[choice.action] ||
         !/^\d+$/.test(saved.version)
       )
@@ -444,12 +392,20 @@ export function OwnerResponses({
       setPage(null);
       setCursor([]);
       show(null);
-      pick({ ...target, version: saved.version, state: saved.state });
-      announce("Decision recorded · " + reasons[choice.reason]);
+      if (target)
+        pick({ ...target, version: saved.version, state: saved.state });
+      else update((n) => n + 1);
+      announce(
+        "Incident " +
+          record.id +
+          " · " +
+          (choice.action === "block" ? "Blocked · " : "") +
+          reasons[choice.reason],
+      );
     } catch {
       if (!controller.signal.aborted)
         fail(
-          "Couldn’t verify the change. Return to the previous view and check owner history.",
+          "Couldn’t verify the change. Refresh and check owner history before trying again.",
         );
     } finally {
       sending.current = null;
@@ -465,7 +421,12 @@ export function OwnerResponses({
     <div
       className="response-list"
       onKeyDown={(e) => {
-        if (target && e.key === "Escape") {
+        if (
+          target &&
+          e.key === "Escape" &&
+          !e.defaultPrevented &&
+          !document.querySelector(".decision-popup,[role=menu]")
+        ) {
           e.preventDefault();
           back();
         }
@@ -492,96 +453,102 @@ export function OwnerResponses({
       </div>
       {!target && (
         <>
-          <div className="owner-case-filters">
-            <select
-              value={filter.state}
-              aria-label="Incident state"
-              onChange={(e) => change({ state: e.target.value as State })}
-            >
-              {Object.entries(states).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <select
-              value={filter.priority}
-              aria-label="Incident priority"
-              onChange={(e) => change({ priority: e.target.value })}
-            >
-              <option value="">All priorities</option>
-              <option value="1">High</option>
-              <option value="2">Medium</option>
-            </select>
-            <button
-              type="button"
-              aria-label="Refresh incidents"
-              title="Refresh incidents"
-              onClick={() => change({})}
-            >
-              <RefreshCw size={16} />
-            </button>
-            <select
-              value={filter.rule}
-              aria-label="Incident type"
-              onChange={(e) => change({ rule: e.target.value })}
-            >
-              <option value="">All types</option>
-              {Object.entries(rules).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
+          <fieldset className="owner-list-tools" disabled={saving}>
+            <div className="owner-case-filters">
+              <select
+                value={filter.state}
+                aria-label="Incident state"
+                onChange={(e) => change({ state: e.target.value as State })}
+              >
+                {Object.entries(states).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={filter.priority}
+                aria-label="Incident priority"
+                onChange={(e) => change({ priority: e.target.value })}
+              >
+                <option value="">All priorities</option>
+                <option value="1">High</option>
+                <option value="2">Medium</option>
+              </select>
+              <button
+                type="button"
+                aria-label="Refresh incidents"
+                title="Refresh incidents"
+                onClick={() => change({})}
+              >
+                <RefreshCw size={16} />
+              </button>
+              <select
+                value={filter.rule}
+                aria-label="Incident type"
+                onChange={(e) => change({ rule: e.target.value })}
+              >
+                <option value="">All types</option>
+                {Object.entries(rules).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <input
+                aria-label="Incident source"
+                inputMode="numeric"
+                value={filter.source}
+                placeholder="Source ID"
+                maxLength={20}
+                onChange={(e) => {
+                  if (/^([1-9][0-9]*)?$/.test(e.target.value))
+                    change({ source: e.target.value }, true);
+                }}
+              />
+            </div>
             <input
-              aria-label="Incident source"
-              inputMode="numeric"
-              value={filter.source}
-              placeholder="Source ID"
-              maxLength={20}
-              onChange={(e) => {
-                if (/^([1-9][0-9]*)?$/.test(e.target.value))
-                  change({ source: e.target.value }, true);
-              }}
+              type="search"
+              aria-label="Search incident summaries"
+              placeholder="Search incident types"
+              value={filter.q}
+              maxLength={48}
+              onChange={(e) => change({ q: e.target.value }, true)}
             />
-          </div>
-          <input
-            type="search"
-            aria-label="Search incident summaries"
-            placeholder="Search incident types"
-            value={filter.q}
-            maxLength={48}
-            onChange={(e) => change({ q: e.target.value }, true)}
-          />
+          </fieldset>
           <div className="response-hint">
             Review changes affect case records only.
           </div>
           {page?.incidents.map((row) => (
-            <button
-              type="button"
-              id={"owner-incident-" + row.id}
-              className="response-case"
-              key={row.id}
-              onClick={() => {
-                pick(row);
-                show(null);
-                fail("");
-                announce("");
-                setPage(null);
-                requestAnimationFrame(() => heading.current?.focus());
-              }}
-            >
-              <span>
-                {rules[row.rule]}
-                <small>
-                  {scope(row)} · {stamp(row.last_at)}
-                </small>
-              </span>
-              <span className={"response-priority p" + row.priority}>
-                {row.priority === 1 ? "High" : "Medium"}
-              </span>
-              <ChevronRight size={16} />
-            </button>
+            <div className="owner-incident-row" key={row.id}>
+              <button
+                disabled={saving}
+                type="button"
+                id={"owner-incident-" + row.id}
+                className="response-case"
+                onClick={() => {
+                  pick(row);
+                  show(null);
+                  fail("");
+                  announce("");
+                  setPage(null);
+                  requestAnimationFrame(() => heading.current?.focus());
+                }}
+              >
+                <span>
+                  {rules[row.rule]}
+                  <small>
+                    {scope(row)} · {stamp(row.last_at)}
+                  </small>
+                  <BlockReason c={row} />
+                </span>
+                <span className={"response-priority p" + row.priority}>
+                  {row.priority === 1 ? "High" : "Medium"}
+                </span>
+                <ChevronRight size={16} />
+              </button>
+              {!error && <CaseDecision c={row} busy={saving} save={save} />}
+            </div>
           ))}
           {page?.incidents.length === 0 && (
             <div role="status">No matching incidents.</div>
@@ -594,6 +561,7 @@ export function OwnerResponses({
             <button
               type="button"
               className="back"
+              disabled={saving}
               onClick={() => change(clean)}
             >
               Reset filters
@@ -603,6 +571,7 @@ export function OwnerResponses({
             {after && (
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => {
                   setCursor(cursor.slice(0, -1));
                   refresh();
@@ -614,6 +583,7 @@ export function OwnerResponses({
             {page?.next && (
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => {
                   setCursor([...cursor, page.next!]);
                   refresh();
@@ -641,10 +611,14 @@ export function OwnerResponses({
             {scope(c)} · {c.priority === 1 ? "High" : "Medium"} priority ·{" "}
             {stamp(c.last_at)}
           </div>
-          <CaseEvidence detail={detail} expired={expired} />
+          <BlockReason c={c} />
           {!error && (
-            <CaseDecision key={c.version} c={c} busy={saving} save={save} />
+            <div className="owner-decision-line">
+              <strong>Decision</strong>
+              <CaseDecision key={c.version} c={c} busy={saving} save={save} />
+            </div>
           )}
+          <CaseEvidence detail={detail} expired={expired} />
           <DeliveryHistory key={c.id} id={c.id} expired={expired} />
           <details className="owner-case-preview">
             <summary>Response preview · No execution</summary>

@@ -31,7 +31,7 @@ type Escalation = Outcome & { due_at: string; stopped_at?: string };
 type Delivery = Outcome & {
   incident: string;
   version?: string;
-  state?: "open" | "investigating";
+  state?: "open" | "investigating" | "blocked";
   recipients?: Recipient[];
   escalation?: Escalation;
   webhook?: Outcome;
@@ -184,7 +184,13 @@ function Acknowledgement({
   return (
     <div className="delivery-ack">
       <div className="delivery-title">
-        <strong>{open ? "Awaiting review" : "Acknowledged · In review"}</strong>
+        <strong>
+          {open
+            ? "Awaiting review"
+            : item.state === "blocked"
+              ? "Acknowledged · Blocked"
+              : "Acknowledged · In review"}
+        </strong>
         {open && (
           <button
             type="button"

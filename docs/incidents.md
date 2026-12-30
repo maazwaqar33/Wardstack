@@ -15,13 +15,25 @@ The **Decision** dropdown shows the current state. Open it to see the available 
 | Blocked | **Resume review** returns the case to In review. |
 | Resolved or Dismissed | Select **Reopen** in the **Closed** list to return the case to Open. |
 
-With the **Open** or **Blocked** decision focused, press **R** to start or resume review. If you started a review by mistake, select the incident title and choose **Undo review** under **Activity**. For **Resolve** and **Dismiss**, check the incident and asset in the popup, choose a reason and confirm. **Cancel** or Escape leaves the state unchanged.
+With the **Open** or **Blocked** decision focused, press **R** to start or resume review. If you started a review by mistake, select the incident title and choose **Undo review** under **Activity**. For **Resolve**, **Dismiss** and **Blocked**, check the incident and asset in the popup, choose a reason and confirm. **Cancel** or Escape leaves the state unchanged.
 
 When you close an incident from the list, the confirmation message offers **Reopen** for ten seconds. You can also find it later under **Closed** and select **Reopen** from its decision menu.
 
 Search by title, ID, source or asset directly in the list header. Use **Filters** to narrow by severity or state. **Save filter** stores the search, severity and state for this browser tab when session storage is available.
 
 Reloading resets sample decisions. **Blocked** describes the review only and has no effect on an asset or network traffic. The preview runs separately from the owner API below.
+
+## Blocked review
+
+In **Incident review**, use the decision menu on a row or in its detail. Select **Open** and then **Start review**. In the **In review** list, choose **Blocked**. The popup requires one reason before **Block review** becomes available. Choose **Waiting for evidence**, **Waiting for approval** or **Waiting on another team**. Cancel or press Escape to leave the review unchanged.
+
+Filter by **Blocked** to see each reason. Select **Resume review** directly on the row to return to **In review**. Resume before resolving or dismissing. Both steps appear in **Owner history** and as `incident.block` and `incident.resume` in the audit timeline. The owner console saves decisions across sessions. The dashboard resets on reload.
+
+Blocked reviews keep collecting evidence. New matches can increase priority and advance the version while the reason remains visible. The incident stays active for normal delivery and retries. The acknowledgement deadline stays stopped. Response previews are inactive until review resumes. Blocking a review never restricts an account, device or network.
+
+### Upgrade for blocked review
+
+Stop affected services and [back up](recovery.md) with the installed build. Update the [migration grants](integrations.md#prepare-an-installation) on `incident_steps` and `incidents`. Run `bin/migrate` through 037. Migration 036 extends the decision actions and reason codes. Migration 037 extends the incident state. Both preserve existing enum positions. No new runtime grants are needed. Deploy matching access, web, notification worker and archive builds together. Earlier workers omit blocked incidents from delivery and older archives require their matching build.
 
 ## Preview a response
 
@@ -31,7 +43,7 @@ In the owner console, open **Incident review**. Search by type or filter by stat
 
 For an eligible source with complete evidence, **Rehearse approvals** opens a local exercise. Two fictional reviewers have five minutes. Try the safety checks, simulate a result, then choose a successful check or work through rollback. Leaving the detail discards the exercise. It cannot grant approval or execute a command.
 
-**Start review**, **Resolve**, **Dismiss** and **Reopen incident** are separate controls that update real case records in the authenticated console. Read **Evidence** and **Owner history** before making a decision. If the version changes, return to the list and reload. A lost reply can leave the outcome uncertain. Check the history before repeating a decision.
+The owner decision menu updates stored incidents. Review **Evidence** and **Owner history** before making a decision. Refresh the list if a version changes. If the reply is lost, check the history before repeating a decision.
 
 Policy version 1 evaluates the same read-only database snapshot as the incident detail. Each result describes the evidence at lookup time. The console has no response execution, approval or rollback endpoint. Opening and cancelling previews leave case state, history, notifications, accounts and agents unchanged. No new database grants or migrations are required.
 
@@ -72,13 +84,15 @@ Repeated evaluation keeps a single case per scope, source, rule version and time
 
 Use the exact console origin and an active owner session. The service supplies the workspace and location. The list is live. Reload the first page after a change.
 
-- `GET /v1/incidents` returns open cases ordered by priority then descending ID. Priority 1 is high and 2 is medium. Optional `state` values are `open`, `investigating`, `resolved` and `dismissed`. Optional filters include `priority` (1 or 2), positive `source`, `rule` (one code in the table above) and `q` (up to 48 printable ASCII characters, matched case-insensitively against fixed rule titles and codes). Use `limit` from 1 to 100, default 25. Continue with the returned `next` token as the only `cursor` parameter.
+- `GET /v1/incidents` returns open cases ordered by priority then descending ID. Priority 1 is high and 2 is medium. Optional `state` values are `open`, `investigating`, `blocked`, `resolved` and `dismissed`. Optional filters include `priority` (1 or 2), positive `source`, `rule` (one code in the table above) and `q` (up to 48 printable ASCII characters, matched case-insensitively against fixed rule titles and codes). Use `limit` from 1 to 100, default 25. Continue with the returned `next` token as the only `cursor` parameter. Blocked cases include `blocked_reason` from the most recent block decision in both the list and detail.
 - `GET /v1/incidents?id=42` returns the case summary, up to 25 supporting observations and the last 50 owner decisions. The `response_preview` field contains the [policy result](#preview-a-response) with `execution_enabled` fixed to false. An absent source indicates a location-wide rule. A partial evidence flag can mean that records aged out or exceeded the response limit. A partial history flag indicates older decisions exist. Expand **Evidence** and **Event record** to inspect a linked observation without leaving the incident. The optional `event_id` refers to the [event timeline](integrations.md#event-timeline). A reporting gap links to its opening, an access denial to its audit entry and a queue warning to its heartbeat revision. A later lookup may report expired evidence. [Related events](integrations.md#related-events) explain why other retained observations or delivery attempts match. Confidence applies to the link and leaves incident severity unchanged.
 - `POST /v1/incidents` accepts a JSON object with string fields `id`, `version`, `action` and `reason`. Use the current version, `Content-Type: application/json`, matching Origin and `X-Wardstack: 1`. A 409 means the version or transition is invalid. Reload the detail before deciding again. Each successful change commits the case, owner decision and audit entry together.
 
 | Action | Current state | Accepted reason | Result |
 | --- | --- | --- | --- |
 | investigate | open | claimed | investigating, assigned to the single installation owner |
+| block | investigating | awaiting_evidence, awaiting_approval or dependency | blocked |
+| resume | blocked | resumed | investigating |
 | resolve | investigating | recovered or corrected | resolved |
 | dismiss | open or investigating | expected, duplicate or false_positive | dismissed |
 | reopen | resolved or dismissed | review | open |

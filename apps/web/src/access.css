@@ -218,3 +218,100 @@ small {
     font-size: 23px;
   }
 }
+
+/* The owner console and sample dashboard share incident decision controls. */
+:is(.decision-popup, .decision-options, .response-list) {
+  --open: #185bb3;
+  --link: var(--accent);
+  --resolve: var(--ok);
+  --block: #8b5207;
+  --dismiss: var(--error);
+  --control: var(--line);
+  --border: var(--line);
+}
+@media (prefers-color-scheme: dark) {
+  :is(.decision-popup, .decision-options, .response-list) {
+    --open: #99caff;
+    --block: #ffd189;
+  }
+}
+.decision-popup .icon {
+  min-width: 42px;
+  min-height: 42px;
+}
+.decision-heading h2 {
+  margin: 0;
+}
+.decision-popup label {
+  margin: 0;
+}
+.decision-popup input {
+  padding: 0;
+}
+.decision-popup .primary {
+  margin: 0;
+  width: auto;
+  padding: 0 14px;
+}
+.decision-popup .confirm-buttons {
+  flex-wrap: wrap;
+}
+.decision-options kbd {
+  margin-left: auto;
+  font-size: 12px;
+}
+.decision-options [role="menuitem"],
+.response-list .decision-trigger {
+  min-height: 44px;
+}
+.owner-list-tools {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.owner-incident-row,
+.owner-decision-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.owner-incident-row .response-case {
+  flex: 1 1 218px;
+  min-width: 0;
+  padding: 4px 0;
+  min-height: 48px;
+}
+.owner-incident-row .response-case > span:first-child {
+  min-width: 0;
+}
+.owner-incident-row .response-priority {
+  flex-shrink: 0;
+}
+.owner-incident-row :is(.decision-trigger, .resume-review) {
+  margin-left: auto;
+}
+.owner-decision-line {
+  margin: 8px 0;
+}
+.block-reason {
+  font-size: 13px;
+  font-weight: 580;
+  color: var(--block);
+}
+.resume-review {
+  min-height: 44px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--accent);
+}
+.resume-review:hover {
+  border-color: currentColor;
+}

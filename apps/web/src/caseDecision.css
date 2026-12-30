@@ -1,0 +1,237 @@
+.decision-trigger {
+  font-size: 13px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  padding: 0 10px;
+  min-height: 36px;
+  font-weight: 550;
+  gap: 6px;
+}
+.decision-trigger {
+  grid-area: decision;
+  justify-self: end;
+  width: 125px;
+  justify-content: start;
+}
+.decision-trigger svg:last-child {
+  margin-left: auto;
+}
+.decision-trigger[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.decision-options {
+  z-index: 14;
+  width: 192px;
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 5px;
+  box-shadow:
+    0 8px 28px #10162b26,
+    0 2px 5px #10162b0d;
+}
+.decision-options [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  min-height: 40px;
+  color: var(--text);
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+  border-radius: 7px;
+  outline: none;
+}
+.decision-options svg {
+  color: var(--muted);
+}
+
+.decision-overlay {
+  z-index: 15;
+  background: #0b102967;
+  backdrop-filter: blur(2px);
+}
+.decision-popup {
+  position: fixed;
+  z-index: 16;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-height: calc(100dvh - 32px);
+  width: min(420px, calc(100vw - 28px));
+  overflow: auto;
+  padding: 22px 24px 20px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 20px 72px #09122c38;
+}
+.decision-heading,
+.decision-icon,
+.decision label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.decision-heading h2 {
+  font-size: 19px;
+  letter-spacing: -0.5px;
+}
+.decision-icon {
+  width: 36px;
+  height: 36px;
+  justify-content: center;
+  border-radius: 10px;
+}
+.decision-heading .icon {
+  margin-left: auto;
+  margin-right: -7px;
+  color: var(--muted);
+}
+.decision-context {
+  margin: 18px 0 22px;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.decision-context strong {
+  display: block;
+  font-size: 14px;
+  color: var(--text);
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.decision fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.decision legend {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 0 10px;
+  color: var(--body);
+}
+.decision label {
+  min-height: 46px;
+  border: 1px solid var(--control);
+  cursor: pointer;
+  padding: 9px 13px;
+  border-radius: 9px;
+}
+.decision label:hover {
+  background: var(--soft);
+}
+
+.decision input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+}
+.confirm-buttons {
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+.confirm-buttons button {
+  min-height: 42px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.cancel-decision {
+  padding: 0 15px;
+  border-radius: 8px;
+  color: var(--body);
+  border: 1px solid var(--control);
+}
+.cancel-decision:hover {
+  background: var(--soft);
+}
+.confirm-buttons .primary:disabled {
+  background: var(--soft);
+  color: var(--muted);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+[data-outcome="Open"],
+.decision-trigger[data-status="Open"] {
+  --action: var(--open);
+}
+[data-outcome="In review"],
+.decision-trigger[data-status="In review"] {
+  --action: var(--link);
+}
+[data-outcome="Resolved"],
+.decision-trigger[data-status="Resolved"] {
+  --action: var(--resolve);
+}
+[data-outcome="Blocked"],
+.decision-trigger[data-status="Blocked"] {
+  --action: var(--block);
+}
+[data-outcome="Dismissed"] {
+  --action: var(--dismiss);
+}
+.decision-trigger {
+  color: var(--action, var(--muted));
+  background: color-mix(in srgb, currentColor 8%, var(--surface));
+  border-color: color-mix(in srgb, currentColor 24%, var(--surface));
+}
+.decision-trigger:is(:hover, [aria-expanded="true"]) {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 14%, var(--surface));
+}
+.decision-options [role="menuitem"] svg {
+  color: var(--action);
+}
+.decision-options [role="menuitem"][data-highlighted] {
+  color: var(--action);
+  background: color-mix(in srgb, var(--action) 10%, var(--surface));
+}
+.decision-popup .decision-icon,
+.decision label:has(:checked) {
+  color: var(--action);
+  background: color-mix(in srgb, var(--action) 9%, var(--surface));
+}
+.decision label:has(:checked) {
+  border-color: var(--action);
+}
+.decision input {
+  accent-color: var(--action);
+}
+.decision-popup[data-outcome="Resolved"] {
+  --solid: #087254;
+}
+.decision-popup[data-outcome="Dismissed"] {
+  --solid: #ac364e;
+}
+.decision-popup .primary:enabled {
+  background: var(--solid);
+}
+.decision-popup .primary:enabled:hover {
+  background: color-mix(in srgb, var(--solid) 88%, black);
+}
+
+.decision-popup[data-outcome="Blocked"] {
+  --solid: #8b5207;
+}
+.decision-note {
+  display: block;
+  margin-top: 6px;
+}
+.decision-overlay {
+  position: fixed;
+  inset: 0;
+}
+.confirm-buttons {
+  display: flex;
+  align-items: center;
+}

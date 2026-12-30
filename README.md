@@ -6,7 +6,7 @@ A self-hosted security and observability workspace in development. Wardstack bri
 
 The [Linux deployment guide](docs/integrations.md#package-and-install-on-linux) covers building a Debian amd64 package, verifying signed offline releases, systemd and optional Compose profiles. Use these in an isolated environment while deployment acceptance is in progress.
 
-Use the [five-phase development checklist](docs/progress.md) to see verified work, open tasks, test evidence and the next release decision. The [application health guide](docs/application-health.md) covers project policies, browser, Node and PHP adapters, offline diagnostics and optional Linux Node journals.
+**Continuing development?** Start with the [contributor handoff](docs/progress.md#contributor-handoff) for the latest implementation, the next milestone, code entry points and pending deployment steps. The [five-phase checklist](docs/progress.md#how-to-read-this-tracker) tracks verified work and open release checks. The [application health guide](docs/application-health.md) covers project policies, browser, Node and PHP adapters, offline diagnostics and optional Linux Node journals.
 
 ## Try it locally
 
@@ -22,7 +22,7 @@ Open [the local preview](http://127.0.0.1:5173). Select **Guided tour** in the n
 
 ## What to explore
 
-- Select **Critical incidents** and use the **Open** control on a row to start a review or dismiss the case.
+- Select **Critical incidents** and use the **Open** control on a row to start a review or dismiss the case. From **In review**, choose **Blocked**, select a reason and confirm. Use **Resume review** to continue.
 - Open **Unknown** in asset coverage to see which signals need verification.
 - Change the activity window and use the chart arrow keys or open **Event explorer** for the table.
 - Select **Access reviews → Compare Linux accounts** to review synthetic administrator and group changes.
