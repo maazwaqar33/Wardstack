@@ -138,6 +138,12 @@ func (s *Server) inventory(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
 	high, err := s.watermark(ctx, s.sessionDigest(cookie(r, sessionCookie)))
+	if err == denied {
+		if _, err = s.operatorSession(ctx, s.db, cookie(r, sessionCookie), false); err == nil {
+			err = s.db.QueryRowContext(ctx, `SELECT COALESCE((SELECT revision FROM signal_clock WHERE workspace_id=? AND location_id=?),0)`,
+				s.workspace, s.location).Scan(&high)
+		}
+	}
 	if err != nil {
 		reply(w, nil, err)
 		return

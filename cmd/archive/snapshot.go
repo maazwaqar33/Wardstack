@@ -28,15 +28,18 @@ type section struct {
 var sections = []section{
 	{"retention_state", "workspace_id,location_id,held,last_run,events_removed,gaps_removed,audits_removed"},
 	{"installation_owner", "singleton,revision,protected_record"},
+	// Restore only the directory. The revoked_at rule below suspends every
+	// restored name until the owner issues a new device invitation.
+	{"management_operators", "workspace_id,location_id,operator_name,inventory_role,revision,revoked_at"},
 	{"sources", "cert_sha256,workspace_id,location_id,source_id,revoked_at,last_seen,review_days,review_version,review_due_at,review_captured_at,review_signal_at,review_outcome"},
 	{"review_history", "workspace_id,location_id,source_id,version,changed_at,action,reason,review_days,due_at,captured_at,signal_at"},
-	{"inventory_decisions", "workspace_id,location_id,source_id,revision,reference_revision,observed_at,decided_at,expires_at,decision,cpu_version,memory_version,spool_version,threshold_percent,cpu_result,memory_result,spool_result"},
+	{"inventory_decisions", "workspace_id,location_id,source_id,revision,reference_revision,observed_at,decided_at,expires_at,decision,cpu_version,memory_version,spool_version,threshold_percent,cpu_result,memory_result,spool_result,operator_name"},
 	{"signal_clock", "workspace_id,location_id,revision"},
 	{"heartbeats", "workspace_id,location_id,source_id,event_id,observed_at,received_at,revision,linux_arch,logical_cpus,pending,quarantined,refused,memory_total_mib,memory_available_mib,spool_total_mib,spool_available_mib"},
 	{"signal_gaps", "id,workspace_id,location_id,source_id,cert_sha256,last_seen,opened_at,closed_at,resolution,rule_version"},
 	{"incidents", "id,workspace_id,location_id,source_id,rule_code,rule_version,bucket_at,first_at,last_at,hits,peak,priority,state,version,closed_at,notify_state,notify_attempts,notify_error,notify_next_at,notify_updated_at"},
 	{"incident_steps", "workspace_id,location_id,incident_id,version,changed_at,action,reason,hits"},
-	{"access_audit", "id,occurred_at,operation,workspace_id,location_id,source_id"},
+	{"access_audit", "id,occurred_at,operation,workspace_id,location_id,source_id,operator_name"},
 }
 
 type header struct {
@@ -233,7 +236,7 @@ func (s section) insert(ctx context.Context, tx *sql.Tx, args []any) error {
 	fields := strings.Split(s.columns, ",")
 	for i, col := range fields {
 		fields[i] = "?"
-		// An older backup must never reactivate a subsequently revoked agent.
+		// A backup must never reactivate an operator or agent.
 		if col == "revoked_at" {
 			fields[i] = "COALESCE(?,UTC_TIMESTAMP(6))"
 		}

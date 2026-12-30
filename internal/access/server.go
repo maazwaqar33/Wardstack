@@ -171,7 +171,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" {
-		if r.URL.Path == "/state" || queryAllowed || r.URL.Path == "/v1/stream" || r.URL.Path == "/v1/notifications" {
+		if r.URL.Path == "/state" || queryAllowed || r.URL.Path == "/v1/stream" || r.URL.Path == "/v1/notifications" || r.URL.Path == "/v1/operators" {
 			if !s.requests.Allow() {
 				reply(w, nil, throttled)
 				return
@@ -181,6 +181,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			switch r.URL.Path {
+			case "/v1/operators":
+				s.operators(w, r)
 			case "/v1/incidents":
 				s.incidents(w, r)
 			case "/v1/reviews":
@@ -246,6 +248,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		result, err = s.begin(w, r)
 	case "/finish":
 		result, err = s.finish(w, r)
+		if errors.Is(err, conflict) {
+			w.WriteHeader(http.StatusConflict)
+			return
+		}
 	case "/logout":
 		err = s.logout(w, r)
 	default:
@@ -271,6 +277,17 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	state := map[string]any{"active": active}
+	if err == nil && !active && cookie(r, sessionCookie) != "" {
+		v, e := s.operatorSession(r.Context(), s.db, cookie(r, sessionCookie), false)
+		if e == nil {
+			active = true
+			state["active"] = true
+			state["operator"] = v.Name
+			state["role"] = v.Role
+		} else if !errors.Is(e, denied) {
+			err = e
+		}
+	}
 	if active {
 		state["workspace"] = strconv.FormatUint(s.workspace, 10)
 		state["location"] = strconv.FormatUint(s.location, 10)
@@ -293,6 +310,8 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) error {
 		if err = s.audit(ctx, tx, "logout", 0); err != nil {
 			return err
 		}
+	} else if err = s.logoutOperator(ctx, tx, cookie(r, sessionCookie)); err != nil {
+		return err
 	}
 	if err = tx.Commit(); err != nil {
 		return err

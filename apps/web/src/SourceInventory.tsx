@@ -66,7 +66,13 @@ function validHistory(h: History, source: string) {
   );
 }
 
-export function SourceInventory({ expired }: { expired: () => void }) {
+export function SourceInventory({
+  expired,
+  readOnly = false,
+}: {
+  expired: () => void;
+  readOnly?: boolean;
+}) {
   const [result, setResult] = useState<{
     history: History;
     assessment: Assessment;
@@ -140,7 +146,13 @@ export function SourceInventory({ expired }: { expired: () => void }) {
     }
   }
   async function saveDecision(decision: SavedAssessment["decision"]) {
-    if (!result?.history.assessment || pending || saving || decisionError)
+    if (
+      readOnly ||
+      !result?.history.assessment ||
+      pending ||
+      saving ||
+      decisionError
+    )
       return;
     const payload = decisionRequest(
       result.assessment,
@@ -275,6 +287,7 @@ export function SourceInventory({ expired }: { expired: () => void }) {
           <div aria-live="polite" aria-busy={pending}>
             <Inventory history={result.history} findings={result.assessment}>
               <InventoryDecisions
+                readOnly={readOnly}
                 history={result.history}
                 saving={saving}
                 pending={pending}

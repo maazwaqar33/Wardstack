@@ -20,7 +20,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with named operators, management-device scope and approved account snapshots. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with approved account snapshots and scoped review history. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -35,7 +35,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 
 | Order | Module | Work in the tree | Next acceptance work |
 | --- | --- | --- | --- |
-| 1 | 1A · Owner access | Installation and certificate scope review | Confirm setup, wrong scope rejection, recovery and revocation with two devices |
+| 1 | 1A · Owner and operator access | Installation scope, operator invitations, device registration and inventory roles | Confirm setup, role and location limits, recovery, expiry, revocation and re-enrollment after restore |
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
 | 3 | 1C · Incidents | Indexed change hints, optional faster polling, case filters, history and owner decisions | Measure latency and query plans under skew. Verify pagination, version conflicts and permissions |
 | 4 | 1D · Delivery and response | UTC quiet periods, alternate retry mailbox, local failure reminders, direct incident links and two-reviewer exercise | Use a local mail sink. Verify retry boundaries, rollback rehearsal, protected cases and ambiguous delivery |
@@ -64,7 +64,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 - [x] Replace a simulated authenticator, deny the old one and recover with two distinct credentials.
 - [ ] Guide a first install through organization, locations, profile, trusted networks, HTTPS, recovery and scope review.
 - [x] Show the permissions, expected overhead, retention and coverage of every enabled source before approval. The current enrollment covers the Linux agent.
-- [ ] Add named operator accounts, scoped roles, management-device registration and revocation.
+- [ ] Verify [named operator accounts](integrations.md#operators-and-devices), viewer and reviewer roles, device registration and revocation. The inventory workflow is implemented and awaits device and integration testing.
 - [ ] Require renewed authentication for privileged changes and verify least privilege across operators and locations.
 - [x] Exercise password policy, credential rotation, session termination and owner recovery under repeated lockouts.
 - [x] Confirm safe first-run defaults and denial of public management access on each installation profile.
@@ -303,6 +303,10 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Operator access implementation · 30 December 2026
+
+Migrations 019–021 add the operator directory and attribution to audits and assessment decisions. A verified owner can invite or revoke an inventory viewer or reviewer. Each account supports one registered platform passkey. Other console workflows stay owner-only. Backup restores the directory with all operators revoked. The changes have not been deployed or accepted.
 
 ## Inventory decision implementation · 30 December 2026
 

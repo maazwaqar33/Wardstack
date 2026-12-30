@@ -15,10 +15,13 @@ import (
 type request struct {
 	Action, Name, Password, Bootstrap string
 	Source, Certificate               string
+	Role, Device                      string
+	Version                           uint64 `json:"version,string"`
 	Slot                              int
 }
 
 type flow struct {
+	operator    *operatorFlow
 	action      string
 	proof       string
 	account     *owner
@@ -58,7 +61,7 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) (any, error) {
 			return nil, err
 		}
 		f.register = true
-	case "login", "recover":
+	case "login", "recover", "activate":
 		if o.revision == 0 {
 			return nil, denied
 		}
@@ -67,6 +70,9 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) (any, error) {
 		}
 		if err = tx.Commit(); err != nil {
 			return nil, err
+		}
+		if in.Action == "activate" || (in.Action == "login" && in.Name != o.Name) {
+			return s.beginOperator(w, ctx, in)
 		}
 		if in.Action == "login" {
 			hash := derive(in.Password, o.Salt)
@@ -79,6 +85,14 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) (any, error) {
 			}
 		}
 		return s.challenge(w, f)
+	case "operator.invite", "operator.revoke":
+		if !same(o.session, s.sessionDigest(cookie(r, sessionCookie))) {
+			return nil, denied
+		}
+		f.operator, err = operatorRequest(in, o)
+		if err != nil {
+			return nil, err
+		}
 	case "replace", "enroll", "rotate", "revoke":
 		if !same(o.session, s.sessionDigest(cookie(r, sessionCookie))) {
 			return nil, denied
@@ -141,7 +155,14 @@ func (s *Server) challenge(w http.ResponseWriter, f *flow) (map[string]any, erro
 		for _, key := range o.Keys {
 			exclude = append(exclude, key.Descriptor())
 		}
-		options, f.pending, err = s.web.BeginRegistration(o, webauthn.WithExclusions(exclude))
+		opts := []webauthn.RegistrationOption{webauthn.WithExclusions(exclude)}
+		if f.action == "operator.activate" {
+			opts = append(opts, webauthn.WithAuthenticatorSelection(protocol.AuthenticatorSelection{
+				AuthenticatorAttachment: protocol.Platform, UserVerification: protocol.VerificationRequired,
+				ResidentKey: protocol.ResidentKeyRequirementPreferred,
+			}))
+		}
+		options, f.pending, err = s.web.BeginRegistration(o, opts...)
 	} else {
 		allowed := *o
 		if f.action == "replace" {
@@ -176,7 +197,11 @@ func (s *Server) challenge(w http.ResponseWriter, f *flow) (map[string]any, erro
 	f.proof = secret()
 	s.flows[key] = f
 	setCookie(w, flowCookie, key, 120)
-	return map[string]any{"kind": kind, "options": options, "proof": f.proof}, nil
+	result := map[string]any{"kind": kind, "options": options, "proof": f.proof}
+	if f.action == "operator.activate" {
+		result["enrollment"] = map[string]string{"role": f.operator.Role, "workspace": strconv.FormatUint(s.workspace, 10), "location": strconv.FormatUint(s.location, 10)}
+	}
+	return result, nil
 }
 
 func (s *Server) finish(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -202,6 +227,9 @@ func (s *Server) finish(w http.ResponseWriter, r *http.Request) (any, error) {
 		if err = o.add(c, slot); err != nil {
 			return nil, err
 		}
+		if f.action == "operator.activate" {
+			return s.finishOperator(w, r.Context(), f)
+		}
 		if len(o.Keys) < 2 {
 			return s.challenge(w, f)
 		}
@@ -222,6 +250,9 @@ func (s *Server) finish(w http.ResponseWriter, r *http.Request) (any, error) {
 		}
 		if !found {
 			return nil, denied
+		}
+		if f.action == "operator.login" {
+			return s.finishOperator(w, r.Context(), f)
 		}
 		if f.action == "recover" && f.first == nil {
 			f.first = c.ID
@@ -261,6 +292,24 @@ func (s *Server) finish(w http.ResponseWriter, r *http.Request) (any, error) {
 		if _, err = tx.ExecContext(ctx, "DELETE FROM enrollment_grants WHERE workspace_id=? AND location_id=?", s.workspace, s.location); err != nil {
 			return nil, err
 		}
+		// End operator sessions and invalidate outstanding challenges and invites.
+		if _, err = tx.ExecContext(ctx, `UPDATE management_operators SET revision=revision+1,session_digest=NULL,session_expiry=NULL,
+		 revoked_at=IF(registered_at IS NULL,UTC_TIMESTAMP(6),NULL),invite_digest=NULL,invite_expiry=NULL`+operatorScope+
+			" AND revoked_at IS NULL", s.workspace, s.location); err != nil {
+			return nil, err
+		}
+	case "operator.invite", "operator.revoke":
+		if !same(current.session, s.sessionDigest(cookie(r, sessionCookie))) {
+			return nil, denied
+		}
+		code, err := s.manageOperator(ctx, tx, f)
+		if err != nil {
+			return nil, err
+		}
+		if code != "" {
+			response["token"] = code
+		}
+		session = secret()
 	case "enroll", "rotate", "revoke":
 		if !same(current.session, s.sessionDigest(cookie(r, sessionCookie))) {
 			return nil, denied
@@ -279,8 +328,10 @@ func (s *Server) finish(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err = s.save(ctx, tx, o, session); err != nil {
 		return nil, err
 	}
-	if err = s.audit(ctx, tx, f.action, f.source); err != nil {
-		return nil, err
+	if f.operator == nil {
+		if err = s.audit(ctx, tx, f.action, f.source); err != nil {
+			return nil, err
+		}
 	}
 	if err = tx.Commit(); err != nil {
 		return nil, err

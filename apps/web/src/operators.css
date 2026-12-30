@@ -1,0 +1,31 @@
+.operator-directory h2 {
+  font-size: 15px;
+  margin: 28px 0 8px;
+}
+.operator-directory input[type="search"] {
+  margin-bottom: 12px;
+}
+.operator-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.operator-row div {
+  min-width: 0;
+  flex: 1 1 135px;
+}
+.operator-row button {
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--error);
+}
+.operator-identity {
+  overflow-wrap: anywhere;
+  color: var(--accent);
+  font-weight: 560;
+}

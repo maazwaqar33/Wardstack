@@ -16,6 +16,7 @@ import {
   RefreshCw,
   Server,
   ShieldOff,
+  Users,
 } from "lucide-react";
 import "./access.css";
 import { ScopeReview, verifyScope, type Review } from "./Onboarding";
@@ -23,12 +24,15 @@ import { DeliveryReport } from "./Delivery";
 import { AccessReviews } from "./AccessReviews";
 import { OwnerResponses } from "./OwnerResponses";
 import { SourceInventory } from "./SourceInventory";
+import { OperatorDirectory } from "./OperatorDirectory";
 
 type Mode =
   | "loading"
   | "error"
   | "setup"
   | "login"
+  | "activate"
+  | "operators"
   | "recover"
   | "manage"
   | "inventory"
@@ -49,6 +53,8 @@ type Options = {
   };
 };
 type State = {
+  operator?: string;
+  role?: "viewer" | "reviewer";
   setup?: boolean;
   active?: boolean;
   workspace?: string;
@@ -80,6 +86,12 @@ const actions = [
     "Check failures, retries and relay acceptance.",
   ],
   [
+    "operators",
+    Users,
+    "Operators and devices",
+    "Invite inventory viewers or reviewers and revoke access.",
+  ],
+  [
     "enroll",
     Server,
     "Enroll an agent",
@@ -103,6 +115,8 @@ const titles: Record<Mode, string> = {
   loading: "Checking access",
   error: "Couldn’t reach Wardstack",
   login: "Welcome back",
+  operators: "Operators and devices",
+  activate: "Register this device",
   setup: "Set up the owner",
   recover: "Reset your password",
   manage: "Manage access",
@@ -116,7 +130,9 @@ const titles: Record<Mode, string> = {
   revoke: "Revoke access",
 };
 const hints: Partial<Record<Mode, string>> = {
-  login: "Use your owner password, then verify a passkey.",
+  login: "Use your password, then verify a passkey.",
+  activate:
+    "Use your private invitation on the device you’ll sign in from. A built-in passkey that stays on this device is required.",
   setup:
     "Step 1 of 3 · Enter the private setup code. Have two separate authenticators ready.",
   recover: "Verify both registered passkeys to set a new password.",
@@ -145,9 +161,11 @@ async function post(path: string, body: unknown, proof = "", review = false) {
     throw new Error(
       res.status === 429
         ? "Wait one minute and try again."
-        : res.status === 403
-          ? "Verification failed. Check the details and start again."
-          : "The service is unavailable. Try again shortly.",
+        : res.status === 409
+          ? "The operator list changed or that name is already in use. Check the directory and try again."
+          : res.status === 403
+            ? "Verification failed. Check the details and start again."
+            : "The service is unavailable. Try again shortly.",
     );
   return res.json();
 }
@@ -163,7 +181,11 @@ function App() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const auth = mode === "login" || mode === "setup" || mode === "recover";
+  const auth =
+    mode === "login" ||
+    mode === "setup" ||
+    mode === "recover" ||
+    mode === "activate";
   const needsReview =
     mode === "setup" || mode === "enroll" || mode === "rotate";
   function change(next: Mode) {
@@ -176,7 +198,7 @@ function App() {
     setToken("");
     setCopied(false);
   }
-  async function refresh(note = "") {
+  async function refresh(note = "", directory = false) {
     try {
       const res = await fetch("/state", { cache: "no-store" });
       if (
@@ -186,7 +208,17 @@ function App() {
         throw Error();
       const data: State = await res.json();
       setScope(data);
-      change(data.setup ? "setup" : data.active ? "manage" : "login");
+      change(
+        data.setup
+          ? "setup"
+          : !data.active
+            ? "login"
+            : data.operator
+              ? "inventory"
+              : directory
+                ? "operators"
+                : "manage",
+      );
       setMessage(note);
     } catch {
       change("error");
@@ -196,17 +228,58 @@ function App() {
     void refresh();
   }, []);
   useEffect(() => {
+    if (!scope.operator || mode !== "inventory") return;
+    const controller = new AbortController();
+    let checking = false;
+    async function checkAccess() {
+      if (checking || document.hidden) return;
+      checking = true;
+      try {
+        const res = await fetch("/state", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!res.ok) throw Error();
+        const current: State = await res.json();
+        if (controller.signal.aborted) return;
+        if (
+          !current.active ||
+          current.operator !== scope.operator ||
+          current.role !== scope.role ||
+          current.workspace !== scope.workspace ||
+          current.location !== scope.location
+        ) {
+          change("loading");
+          await refresh("Access changed. Check your sign-in.");
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setScope({});
+          change("error");
+        }
+      } finally {
+        checking = false;
+      }
+    }
+    const timer = window.setInterval(checkAccess, 30000);
+    document.addEventListener("visibilitychange", checkAccess);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", checkAccess);
+    };
+  }, [scope, mode]);
+  useEffect(() => {
     heading.current?.focus();
   }, [mode, step, token]);
   useEffect(() => {
     if (token) {
       const t = setTimeout(() => {
-        change("manage");
-        setMessage("Grant display expired.");
+        void refresh("Code display expired.", mode === "operators");
       }, 300000);
       return () => clearTimeout(t);
     }
-  }, [token]);
+  }, [token, mode]);
   async function run(fn: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -217,7 +290,7 @@ function App() {
       setStep(null);
       setSecond(false);
       if (scope.active && !token) {
-        await refresh();
+        await refresh("", mode === "operators");
       }
       setError(
         e instanceof DOMException
@@ -253,7 +326,7 @@ function App() {
         {
           ...data,
           slot: Number(data.slot || 0),
-          action: mode,
+          action: mode === "operators" ? data.action : mode,
         },
         "",
         needsReview,
@@ -261,16 +334,34 @@ function App() {
       if (needsReview)
         verifyScope(next.review, scope, data.source, data.certificate);
       setSummary(
-        data.source
-          ? titles[mode] +
-              " · Source " +
-              data.source +
-              (data.certificate ? " · " + data.certificate : "")
-          : mode === "replace"
-            ? Number(data.slot) === 1
-              ? "Retire primary passkey"
-              : "Retire recovery passkey"
-            : "",
+        mode === "operators"
+          ? (data.action === "operator.invite"
+              ? "Invite " + String(data.name).toLowerCase() + " · " + data.role
+              : "Revoke " + data.name + " and cancel device access") +
+              " · Workspace " +
+              scope.workspace +
+              " · Location " +
+              scope.location
+          : mode === "activate"
+            ? String(data.name).toLowerCase() +
+              " · " +
+              data.device +
+              " · " +
+              next.enrollment.role +
+              " · Workspace " +
+              next.enrollment.workspace +
+              " · Location " +
+              next.enrollment.location
+            : data.source
+              ? titles[mode] +
+                " · Source " +
+                data.source +
+                (data.certificate ? " · " + data.certificate : "")
+              : mode === "replace"
+                ? Number(data.slot) === 1
+                  ? "Retire primary passkey"
+                  : "Retire recovery passkey"
+                : "",
       );
       setStep(next);
     });
@@ -301,16 +392,25 @@ function App() {
       setToken(next.token);
       return;
     }
+    if (mode === "operators") {
+      await refresh(
+        "Operator access and any pending invitation revoked.",
+        true,
+      );
+      return;
+    }
     await refresh(
-      mode === "setup"
-        ? "Owner created. Remove the setup file and unset WARDSTACK_BOOTSTRAP_FILE. Sign in to continue."
-        : mode === "recover"
-          ? "Password reset. Sign in again."
-          : mode === "replace"
-            ? "Passkey replaced. Sign in again."
-            : mode === "revoke"
-              ? "Source access and pending grants revoked."
-              : "",
+      mode === "activate"
+        ? "Device registered. Sign in with your password and this device."
+        : mode === "setup"
+          ? "Owner created. Remove the setup file and unset WARDSTACK_BOOTSTRAP_FILE. Sign in to continue."
+          : mode === "recover"
+            ? "Password reset. Sign in again."
+            : mode === "replace"
+              ? "Passkey replaced. Sign in again."
+              : mode === "revoke"
+                ? "Source access and pending grants revoked."
+                : "",
     );
   }
   const creating = step?.kind === "create";
@@ -323,7 +423,12 @@ function App() {
       </div>
       <section aria-busy={busy}>
         <div className="eyebrow">
-          <LockKeyhole size={14} /> Owner access
+          <LockKeyhole size={14} />{" "}
+          {scope.operator
+            ? "Operator access"
+            : scope.active
+              ? "Owner access"
+              : "Management access"}
           {scope.active && (
             <button
               disabled={busy}
@@ -341,7 +446,9 @@ function App() {
         </div>
         <h1 ref={heading} tabIndex={-1}>
           {token
-            ? "Enrollment grant"
+            ? mode === "operators"
+              ? "Operator invitation"
+              : "Enrollment grant"
             : review
               ? mode === "setup"
                 ? "Review installation"
@@ -373,9 +480,11 @@ function App() {
         ) : token ? (
           <>
             <p>
-              Transfer this code privately to the agent. It works once and
-              expires in five minutes.
+              {mode === "operators"
+                ? "Send this code privately to the named operator. On the sign-in page, choose Accept invitation. The code works once and expires in five minutes."
+                : "Transfer this code privately to the agent. It works once and expires in five minutes."}
             </p>
+            {mode === "operators" && <p>{summary}</p>}
             <code>{token}</code>
             <button
               className="primary"
@@ -405,7 +514,9 @@ function App() {
                   {creating
                     ? second && mode === "setup"
                       ? "Step 3 of 3 · Use a different authenticator and store it separately."
-                      : "Follow the prompt on your device."
+                      : mode === "activate"
+                        ? "Check your role and location. Use this device’s built-in authenticator. Synced passkeys are not supported for operators."
+                        : "Follow the prompt on your device."
                     : mode === "replace"
                       ? "Use the passkey you’re keeping."
                       : "Use your device PIN or biometric verification."}
@@ -422,11 +533,27 @@ function App() {
                   : "Verify passkey"}
             </button>
           </form>
+        ) : mode === "operators" ? (
+          <>
+            <p>
+              Workspace {scope.workspace} · Location {scope.location}
+            </p>
+            <OperatorDirectory
+              start={start}
+              busy={busy}
+              expired={() => void refresh("Sign in to manage operators.")}
+            />
+          </>
         ) : mode === "responses" ||
           mode === "inventory" ||
           mode === "delivery" ||
           mode === "reviews" ? (
           <>
+            {scope.operator && (
+              <div className="operator-identity">
+                {scope.operator} · Inventory {scope.role}
+              </div>
+            )}
             <p>
               Workspace {scope.workspace} · Location {scope.location}
             </p>
@@ -449,6 +576,7 @@ function App() {
               />
             ) : (
               <SourceInventory
+                readOnly={scope.role === "viewer"}
                 expired={() => void refresh("Sign in to view inventory.")}
               />
             )}
@@ -483,22 +611,30 @@ function App() {
               </button>
             ) : (
               <form key={mode} onSubmit={start}>
-                {mode === "setup" && (
+                {(mode === "setup" || mode === "activate") && (
                   <label>
-                    Setup code
+                    {mode === "activate" ? "Invitation code" : "Setup code"}
                     <input
                       name="bootstrap"
                       type="password"
                       required
                       autoComplete="off"
-                      placeholder="Paste the private setup code"
+                      placeholder={
+                        mode === "activate"
+                          ? "Paste your invitation code"
+                          : "Paste the private setup code"
+                      }
                     />
                   </label>
                 )}
                 {auth ? (
                   <>
                     <label>
-                      Owner name
+                      {mode === "login"
+                        ? "Account name"
+                        : mode === "activate"
+                          ? "Operator name"
+                          : "Owner name"}
                       <input
                         name="name"
                         autoComplete="username"
@@ -509,6 +645,20 @@ function App() {
                         placeholder="e.g. alex.chen"
                       />
                     </label>
+                    {mode === "activate" && (
+                      <label>
+                        Device name
+                        <input
+                          name="device"
+                          autoComplete="off"
+                          required
+                          minLength={3}
+                          maxLength={64}
+                          pattern="[A-Za-z0-9][A-Za-z0-9._\-]*"
+                          placeholder="e.g. work-laptop"
+                        />
+                      </label>
+                    )}
                     <label>
                       {mode === "login" ? "Password" : "New password"}
                       <input
@@ -587,28 +737,49 @@ function App() {
           </>
         )}
         {mode === "login" && !step && (
-          <button
-            className="back"
-            onClick={() => change("recover")}
-            disabled={busy}
-          >
-            Forgot password?
-          </button>
+          <>
+            <button
+              className="back"
+              onClick={() => change("activate")}
+              disabled={busy}
+            >
+              Accept invitation
+            </button>
+            <button
+              className="back"
+              onClick={() => change("recover")}
+              disabled={busy}
+            >
+              Recover owner password
+            </button>
+          </>
         )}
-        {(token ||
-          step ||
-          !["login", "setup", "loading", "error", "manage"].includes(mode)) && (
-          <button className="back" disabled={busy} onClick={() => refresh()}>
-            {token
-              ? "Done"
-              : mode === "responses" ||
-                  mode === "inventory" ||
-                  mode === "delivery" ||
-                  mode === "reviews"
-                ? "Back to access"
-                : "Start over"}
-          </button>
-        )}
+        {!scope.operator &&
+          (token ||
+            step ||
+            !["login", "setup", "loading", "error", "manage"].includes(
+              mode,
+            )) && (
+            <button
+              className="back"
+              disabled={busy}
+              onClick={() =>
+                refresh("", mode === "operators" && Boolean(step || token))
+              }
+            >
+              {token
+                ? "Done"
+                : mode === "operators" && step
+                  ? "Cancel"
+                  : mode === "operators" ||
+                      mode === "responses" ||
+                      mode === "inventory" ||
+                      mode === "delivery" ||
+                      mode === "reviews"
+                    ? "Back to access"
+                    : "Start over"}
+            </button>
+          )}
       </section>
     </main>
   );

@@ -25,7 +25,7 @@ Each command that uses MySQL takes `WARDSTACK_DB_ADDR` (private IP and port), `W
 | Command and database account | Required access |
 | --- | --- |
 | migrate · wardstack_migrate | CREATE and REFERENCES on the schema. Grant CREATE, ALTER and INSERT together on sources, heartbeats, signal_gaps and incidents, including when pre-granting before table creation. SELECT, INSERT and UPDATE on wardstack_schema. |
-| access · wardstack_access | SELECT, INSERT, UPDATE on installation_owner. SELECT, INSERT, DELETE on enrollment_grants. SELECT and INSERT on access_audit. SELECT and INSERT on sources with UPDATE limited to cert_sha256, revoked_at, last_seen, review_days, review_version, review_due_at, review_captured_at, review_signal_at and review_outcome. SELECT and INSERT on review_history and inventory_decisions. SELECT on signal_clock and heartbeats. |
+| access · wardstack_access | SELECT, INSERT, UPDATE on installation_owner and management_operators. SELECT, INSERT, DELETE on enrollment_grants. SELECT and INSERT on access_audit. SELECT and INSERT on sources with UPDATE limited to cert_sha256, revoked_at, last_seen, review_days, review_version, review_due_at, review_captured_at, review_signal_at and review_outcome. SELECT and INSERT on review_history and inventory_decisions. SELECT on signal_clock and heartbeats. |
 | control-plane · wardstack_ingest | SELECT on sources and UPDATE on last_seen. SELECT and INSERT on heartbeats, signal_clock and signal_gaps. UPDATE on signal_clock.revision and the id, closed_at and resolution columns of signal_gaps. |
 | coverage · wardstack_reader | SELECT on workspace_id, location_id, source_id, last_seen and revoked_at in sources. SELECT on id, workspace_id, location_id, source_id, last_seen, opened_at, closed_at, resolution and rule_version in signal_gaps. This account can read all lab locations. |
 
@@ -51,6 +51,27 @@ Set the following environment variables for the access command. Address values u
 4. Remove the setup file and unset WARDSTACK_BOOTSTRAP_FILE after registration. Sign in using the password and either key. A new sign-in replaces the previous session. Each session expires after 15 minutes. Sensitive operations require another passkey verification.
 
 If one key is lost, sign in with the other and use **Replace a passkey**. A forgotten password requires both registered passkeys. Either change ends the session and cancels unused grants. There is no bypass for loss of both keys. Keep recovery materials independently protected.
+
+### Operators and devices
+
+Before upgrading, back up with the installed build. Apply migrations through 021. Migration 019 adds the operator directory, 020 records the operator name on audit events and 021 attributes inventory decisions. Update the access and [archive grants](recovery.md#database-access) before deploying the matching access service, console and archive command.
+
+An installation owner can delegate inventory work within the configured workspace and location. The directory accepts up to 100 active accounts and pending invitations combined. Operators can read every source in that location. There is no per-source assignment.
+
+| Account | Read inventory and history | Record assessment decisions | Manage people, agents and other console workflows |
+| --- | --- | --- | --- |
+| Viewer | Yes | No | No |
+| Reviewer | Yes | Yes | No |
+| Installation owner | Yes | Yes | Yes |
+
+1. In **Operators and devices**, enter a unique name, choose an inventory role and select **Invite operator**. Review the name, role and scope. Verify the owner passkey. Send the five-minute, single-use code through an approved private channel.
+2. On the intended device, open the private console and choose **Accept invitation**. Enter the code, operator name, device label and a new password of at least 15 characters. Use 3–64 letters or digits for names and labels. Periods, underscores and hyphens are allowed after the first character. Operator names are stored in lowercase. Reserve each name for one person.
+3. Check the workspace, location and role. Register the built-in authenticator. Enrollment requires WebAuthn user verification, platform attachment and a credential reported as ineligible for backup. Synced passkeys and external security keys are excluded for operators. This policy does not attest hardware identity or device health.
+4. Sign in with the password and registered passkey. Operators land in Inventory. Their own session lasts 15 minutes and a new sign-in replaces it. The account and role are checked for each inventory request. The visible console also checks access every 30 seconds and when the tab becomes visible.
+
+To remove access, find the account or device and select **Revoke**. **Cancel** withdraws a pending invitation. Confirm with the owner passkey. If the record changed, review the updated directory before retrying. Revocation clears the credential and session. A role change, forgotten password or device replacement requires revocation and a new invitation. Owner password recovery or key replacement cancels pending operator invitations and ends operator sessions. Restored operators must enroll again.
+
+The directory stores account names, role and active device labels locally. Credential records use the installation vault. A revoked name and role remain in the directory table for re-enrollment. Inventory decisions preserve the operator name. The limited audit export includes operation names and omits operator and device labels.
 
 ### Enroll an agent
 
@@ -154,7 +175,7 @@ Under **Inventory history**, enter the source ID and open **Assessment**. CPU-01
 
 Open **Inventory history** in the owner console, enter a source ID and select **View inventory**. The result shows the latest observation, capacity readings and any CPU change. Expand **Snapshot history** for supporting revisions and timestamps. Use **Refresh inventory** for a new assessment. Results describe the time of lookup.
 
-Before upgrading, [back up](recovery.md) with the installed build. Apply migrations through 018, grant access to `inventory_decisions` as listed above and in the [recovery guide](recovery.md#database-access), then deploy the matching controller, access service, web bundle and archive tool. Update agents last. Older controllers reject the new fields and can cause samples to enter quarantine. Existing agents can continue sending their original payloads. Existing heartbeat grants and retention cover the new fields.
+Before upgrading, [back up](recovery.md) with the installed build. Apply migrations through 021, grant access to `management_operators` and `inventory_decisions` as listed above and in the [recovery guide](recovery.md#database-access), then deploy the matching controller, access service, web bundle and archive tool. Update agents last. Older controllers reject the new fields and can cause samples to enter quarantine. Existing agents can continue sending their original payloads. Existing heartbeat grants and retention cover the new fields.
 
 With the [encrypted queue configured](#buffer-samples-on-linux), each reading is independently optional. For example, `bin/agent -watch -memory -spool-space` reports capacity once per minute with CPU inventory disabled.
 
@@ -178,11 +199,11 @@ Each version includes the first and last observation times, sample count, first 
 
 #### Record an inventory decision
 
-In the owner console, choose **Record decision** on a fresh, complete inventory window. **Mark reviewed** records that you inspected the results. **Flag for follow-up** records that more work is needed. Neither choice changes the source, opens a case or sends mail. Missing metrics remain unknown. The sample dashboard has no save action.
+As the installation owner or an inventory reviewer, choose **Record decision** on a fresh, complete inventory window. **Mark reviewed** records that you inspected the results. **Flag for follow-up** records that more work is needed. Neither choice changes the source, opens a case or sends mail. Missing metrics remain unknown. The sample dashboard has no save action.
 
 **Decision history** shows up to 20 unexpired decisions per source, newest first. Each preserves the decision, the original CPU, memory and queue disk outcomes, individual rule versions, the capacity threshold, UTC observation and decision times, expiry, the evidence revision and any CPU reference revision. Decisions can outlive the underlying samples. The service keeps references instead of copying raw readings. A later rule change or delayed sample leaves a saved result unchanged.
 
-The owner sends `POST /v1/inventory/decisions` with the standard console headers. Include string IDs `source`, `revision` and, for a measured CPU comparison, `reference_revision`. Supply `decision` (`reviewed` or `follow_up`), `threshold_percent` and the displayed `cpu_version`, `memory_version`, `spool_version`, `cpu_result`, `memory_result` and `spool_result`. The service recomputes these values in the configured workspace and location. It accepts one decision per source revision and writes an audit entry in the same transaction.
+The owner or reviewer sends `POST /v1/inventory/decisions` with the standard console headers. Include string IDs `source`, `revision` and, for a measured CPU comparison, `reference_revision`. Supply `decision` (`reviewed` or `follow_up`), `threshold_percent` and the displayed `cpu_version`, `memory_version`, `spool_version`, `cpu_result`, `memory_result` and `spool_result`. The service recomputes these values in the configured workspace and location. It accepts one decision per source revision and writes an audit entry in the same transaction.
 
 Refresh inventory after a conflict (HTTP 409) or an uncertain save. Check the latest reading and history before deciding again. An inactive source cannot accept new decisions. [Retention and holds](recovery.md#preview-retention) govern deletion.
 

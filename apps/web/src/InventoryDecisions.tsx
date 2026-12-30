@@ -7,6 +7,7 @@ import "./inventoryDecisions.css";
 type Choice = "reviewed" | "follow_up";
 type Outcome = "Pass" | "Fail" | "Unknown";
 export type SavedAssessment = {
+  operator?: string;
   revision: string;
   reference_revision?: string;
   observed_at: string;
@@ -27,6 +28,9 @@ export function validDecision(d: SavedAssessment) {
   const outcomes = ["Pass", "Fail", "Unknown"];
   return (
     id(d?.revision) &&
+    (d.operator === undefined ||
+      (typeof d.operator === "string" &&
+        /^[a-z0-9][a-z0-9._-]{2,63}$/.test(d.operator))) &&
     (d.reference_revision === undefined || id(d.reference_revision)) &&
     (d.decision === "reviewed" || d.decision === "follow_up") &&
     [d.decided_at, d.observed_at, d.expires_at].every(
@@ -82,6 +86,7 @@ function label(d: SavedAssessment) {
 }
 
 export function InventoryDecisions({
+  readOnly,
   history,
   saving,
   pending,
@@ -89,6 +94,7 @@ export function InventoryDecisions({
   onOpen,
   onSave,
 }: {
+  readOnly: boolean;
   history: History;
   saving: boolean;
   pending: boolean;
@@ -108,7 +114,7 @@ export function InventoryDecisions({
     latest?.latest_revision && !history.partial && age >= -5000 && age < 120000;
   return (
     <>
-      {latest && (
+      {latest && (!readOnly || saved) && (
         <div className="inventory-decision">
           {saved ? (
             <span role="status" data-choice={saved.decision}>
@@ -164,7 +170,10 @@ export function InventoryDecisions({
             {decisions.map((d) => (
               <li key={d.revision}>
                 <b data-choice={d.decision}>{label(d)}</b> · Rev {d.revision}
-                <div>Saved {stamp(d.decided_at)}</div>
+                <div>
+                  Saved by {d.operator ?? "installation owner"} ·{" "}
+                  {stamp(d.decided_at)}
+                </div>
                 <div>Observed {stamp(d.observed_at)}</div>
                 <div>
                   CPU-01 v{d.cpu_version} · {d.cpu_result}

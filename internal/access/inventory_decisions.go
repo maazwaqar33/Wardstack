@@ -24,6 +24,7 @@ type inventoryResults struct {
 
 type inventoryDecision struct {
 	inventoryResults
+	Operator  string    `json:"operator,omitempty"`
 	Revision  uint64    `json:"revision,string"`
 	Reference uint64    `json:"reference_revision,omitempty,string"`
 	Observed  time.Time `json:"observed_at"`
@@ -34,7 +35,7 @@ type inventoryDecision struct {
 
 func (s *Server) inventoryDecisions(ctx context.Context, source uint64) ([]inventoryDecision, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT revision,COALESCE(reference_revision,0),observed_at,decided_at,expires_at,decision,
- cpu_version,memory_version,spool_version,threshold_percent,cpu_result,memory_result,spool_result
+ cpu_version,memory_version,spool_version,threshold_percent,cpu_result,memory_result,spool_result,COALESCE(operator_name,'')
  FROM inventory_decisions WHERE workspace_id=? AND location_id=? AND source_id=? AND expires_at>=UTC_TIMESTAMP(6)
  ORDER BY decided_at DESC,revision DESC LIMIT ?`, s.workspace, s.location, source, inventoryHistoryLimit)
 	if err != nil {
@@ -45,7 +46,7 @@ func (s *Server) inventoryDecisions(ctx context.Context, source uint64) ([]inven
 	for rows.Next() {
 		var d inventoryDecision
 		if err := rows.Scan(&d.Revision, &d.Reference, &d.Observed, &d.Decided, &d.Expires, &d.Decision,
-			&d.CPUVersion, &d.MemoryVersion, &d.SpoolVersion, &d.Threshold, &d.CPU, &d.Memory, &d.Spool); err != nil {
+			&d.CPUVersion, &d.MemoryVersion, &d.SpoolVersion, &d.Threshold, &d.CPU, &d.Memory, &d.Spool, &d.Operator); err != nil {
 			return nil, err
 		}
 		out = append(out, d)
@@ -130,10 +131,19 @@ func (s *Server) recordInventoryDecision(r *http.Request) (any, error) {
 	}
 	defer tx.Rollback()
 	var active int
+	var actor string
 	err = tx.QueryRowContext(ctx, `SELECT 1 FROM installation_owner WHERE singleton=1
  AND session_digest=? AND session_expiry>UTC_TIMESTAMP(6) FOR SHARE`, s.sessionDigest(cookie(r, sessionCookie))).Scan(&active)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, denied
+		v, e := s.operatorSession(ctx, tx, cookie(r, sessionCookie), true)
+		if e != nil {
+			return nil, e
+		}
+		if v.Role != "reviewer" {
+			return nil, denied
+		}
+		actor = v.Name
+		err = nil
 	}
 	if err != nil {
 		return nil, err
@@ -173,16 +183,22 @@ func (s *Server) recordInventoryDecision(r *http.Request) (any, error) {
 		return nil, conflict
 	}
 	d.Decision = input.Decision
+	d.Operator = actor
 	_, err = tx.ExecContext(ctx, `INSERT INTO inventory_decisions
  (workspace_id,location_id,source_id,revision,reference_revision,observed_at,decided_at,expires_at,decision,
- cpu_version,memory_version,spool_version,threshold_percent,cpu_result,memory_result,spool_result)
- VALUES(?,?,?,?,NULLIF(?,0),?,?,?,?,?,?,?,?,?,?,?)`,
+ cpu_version,memory_version,spool_version,threshold_percent,cpu_result,memory_result,spool_result,operator_name)
+ VALUES(?,?,?,?,NULLIF(?,0),?,?,?,?,?,?,?,?,?,?,?,NULLIF(?,''))`,
 		s.workspace, s.location, input.Source, d.Revision, d.Reference, d.Observed, d.Decided, d.Expires, d.Decision,
-		d.CPUVersion, d.MemoryVersion, d.SpoolVersion, d.Threshold, d.CPU, d.Memory, d.Spool)
+		d.CPUVersion, d.MemoryVersion, d.SpoolVersion, d.Threshold, d.CPU, d.Memory, d.Spool, d.Operator)
 	if err != nil {
 		return nil, err
 	}
-	if err = s.audit(ctx, tx, "inventory."+d.Decision, input.Source); err != nil {
+	if actor != "" {
+		err = s.operatorAudit(ctx, tx, "inventory."+d.Decision, actor, input.Source)
+	} else {
+		err = s.audit(ctx, tx, "inventory."+d.Decision, input.Source)
+	}
+	if err != nil {
 		return nil, err
 	}
 	return d, tx.Commit()

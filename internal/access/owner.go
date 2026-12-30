@@ -1,4 +1,4 @@
-// Package access manages one installation owner and one configured enrollment scope.
+// Package access manages an installation owner and inventory operators in one configured scope.
 package access
 
 import (
