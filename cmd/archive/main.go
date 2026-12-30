@@ -120,6 +120,7 @@ func run() error {
 		if action == "restore" && !*apply {
 			return invalid
 		}
+		started := time.Now()
 		expected := receipt{SHA256: *hash}
 		if trustedFile != "" {
 			expected, err = readReceipt(trustedFile, *file)
@@ -130,7 +131,7 @@ func run() error {
 				return digestConflict
 			}
 		}
-		result, err = readBackup(ctx, *file, expected, action == "restore")
+		result, err = readBackup(ctx, *file, expected, action == "restore", started)
 	case "backup", "export":
 		var w window
 		if action == "export" {

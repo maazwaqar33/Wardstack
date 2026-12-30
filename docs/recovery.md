@@ -176,11 +176,55 @@ For each section, start with `rows`, subtract direct and dependent removals and 
 
 A missing receipt section or count mismatch produces a nonzero exit and JSON on standard error. The `stage` identifies `receipt`, `archive`, `import`, `expiry` or `recovery`. Inspect `missing` or the `expected` and `actual` counts under `differences`. A mismatch stops the operation before commit. Other failures, including an invalid digest or malformed input, use short error messages. Keep the target isolated, preserve the original evidence and check custody, schema version and retention settings. If the connection or output fails around commit, inspect the target before retrying.
 
+## Recovery timing
+
+Deploy the matching `bin/archive` build. Successful `verify` and `restore` commands include a `timing` object with either receipt or digest verification. The existing command lines, backup file and original receipt stay the same. No migration or new database permission is required.
+
+| Field under `timing` | Interpretation |
+| --- | --- |
+| `operation` | `verify` for the offline check or `restore` for an import that committed |
+| `snapshot_at` | UTC creation time from the verified archive header. |
+| `started_at`, `finished_at` | Recovery host UTC times from the start of input handling through verification or successful restore commit |
+| `elapsed_ms` | Whole milliseconds from the host monotonic clock. Includes receipt reading when supplied. Excludes command setup, output, service checks and reopening. |
+| `snapshot_age_ms` | Backup age at command start using millisecond timestamps, or `null` when a clock warning applies |
+| `clock_warnings` | Detected time inconsistencies. An empty list means no discrepancy was detected. |
+
+Restore includes its own verification. Keep each command result with the drill evidence and compare the digest and snapshot time across runs. The writer records the header time during backup preparation, so the reported age is approximate. Use source evidence to establish the last continuously recovered observation.
+
+### Clock warnings
+
+Check clock synchronization on the writer, recovery host and database before a drill. The timing report is advisory. Restore continues to use the database clock for expiry, and warnings appear in the result after commit. If a warning appears, keep the target isolated, check clock records and review the [expiry counts](#interpret-recovery-counts) before reopening. Preserve the original archive for another isolated restore if necessary.
+
+| Warning | What Wardstack observed |
+| --- | --- |
+| `snapshot_after_start` | The snapshot timestamp is later than the start of this command. |
+| `host_clock_changed` | The finish time precedes the start or the wall and monotonic durations differ by more than one second. |
+| `database_clock_skew` | The restore expiry timestamp falls outside the time taken to request and receive the database clock reading, allowing one second on each side. |
+| `expiry_before_snapshot` | The database expiry timestamp predates the snapshot. |
+
+### Record a recovery drill
+
+Use disposable infrastructure and synthetic records. Agree on the recovery point and recovery time objectives before starting. Keep this worksheet in the private drill record, outside the checkout. Use UTC timestamps and evidence references for each step. Mark an incomplete step as pending and record any retry or interruption.
+
+| Checkpoint | Evidence to record |
+| --- | --- |
+| Incident | Simulated service interruption time, affected scope, objectives and last known source sequence or observation |
+| Backup and verification | Trusted receipt reference, verified snapshot time, verification start and finish, elapsed milliseconds and any warnings |
+| Database restore | Start and finish, elapsed milliseconds, final counts, expiry and unexpected differences |
+| Access and re-enrollment | Owner access confirmed, affected devices reviewed, approved operators and sources re-enrolled, first accepted fresh observations |
+| Replay and coverage | Approved replay start and finish, duplicate and gap outcomes, last contiguous recovered point per source and unresolved losses |
+| Delivery review | Time the [receiver and relay reconciliation](notifications.md#recovery-limits) finished, unresolved attempts and acknowledgement or escalation changes |
+| Reopening | Time the operator verified usable service and approved reopening, remaining restrictions and decision owner |
+
+Measure **recovery time** from interruption until verified service reopening. Use the recorded endpoints to include waiting, retries and parallel work. Measure the **recovery point gap** from the latest continuously recovered pre-incident evidence to the interruption for each affected source. Record unknown coverage when continuity or clock order cannot be established. Compare both measures with the agreed objectives.
+
+For example, a simulated interruption at 10:00 UTC and reopening at 10:25 give 25 minutes of recovery time. If replay restores continuous evidence through 09:58, the recovery point gap is two minutes for that source. These figures illustrate the worksheet only.
+
 ## Back up and recover
 
 1. Avoid concurrent schema changes. Use the backup account and [save the original receipt](#backup-receipt-reconciliation). Keep the matching Wardstack build. The consistent InnoDB snapshot includes the encrypted owner record including installation names and profile, operator names and roles, sources with approved readings, review schedules and pending evidence, review history, inventory decisions, observations, revision clocks, gap history, incidents with duplicate links, recipient numbers, route digests, webhook delivery state and priority, delivery attempts, outcomes and escalation deadlines, owner decisions, audit, retention versions, periods and holds. It excludes operator credentials, device labels, invitation codes, sessions, unredeemed grants, service keys, configuration, agent queues and database accounts. The lab limit is one million rows across all sections.
 2. On the recovery machine set the archive identity. Run `bin/archive -file "$BACKUP" -receipt "$TRUSTED_RECEIPT" verify` without database access. Confirm success and `verification` equal to `receipt`. This checks decryption, the schema fingerprint, complete stream and section counts. Rehearse an actual restore to validate database compatibility.
 3. Prepare a separate, empty MySQL 8.4 target with strict SQL mode and verified TLS. Run the matching `bin/migrate` first. Keep all services stopped. Check the target address and use its temporary restore account. Review changes to retention periods, holds, owner credentials and deletions since the snapshot. A backup cannot know about later changes. If a newer hold or longer period affects the snapshot, preserve the backup and resolve the difference before proceeding.
-4. Run `bin/archive -file "$BACKUP" -receipt "$TRUSTED_RECEIPT" -apply restore`. The command refuses populated tables and checks the migration journal, storage engine, row counts and revision clocks. It reapplies expiry at recovery time using each recovered location policy, stored decision expiries and captured holds. Locations without a policy use defaults. Recovery applies all eligible expiries in the restore transaction, beyond the normal 500-row batch limit, and reports counts separately. Retain the [recovery counts](#interpret-recovery-counts) with the drill record.
+4. Run `bin/archive -file "$BACKUP" -receipt "$TRUSTED_RECEIPT" -apply restore`. The command refuses populated tables and checks the migration journal, storage engine, row counts and revision clocks. It reapplies expiry at recovery time using each recovered location policy, stored decision expiries and captured holds. Locations without a policy use defaults. Recovery applies all eligible expiries in the restore transaction, beyond the normal 500-row batch limit, and reports counts separately. Retain the [recovery counts](#interpret-recovery-counts) and [command timings](#recovery-timing) with the drill record.
 5. Keep the restored installation isolated. Verify the original vault key, origin and owner scope. Reconcile later credential changes and deletions before reopening access. A restored owner record represents the credentials valid at backup time. Verify sign-in, coverage, gap history and event pagination. All restored operators and agents start revoked. Reconcile operator names and roles with the owner, then issue [new invitations](integrations.md#operators-and-devices) only for approved devices and people. Verify the restored [review schedules](integrations.md#schedule-access-reviews) before re-enrollment. Enabled schedules become due after certificate rotation. Use [certificate rotation](integrations.md#enroll-an-agent) with new certificates and fresh queues after review. Keep old queues protected. Leave the notification worker stopped. Compare the restored routes with the original configuration and check both relay and webhook receiver records for deliveries accepted since the snapshot. Confirm the receiver still recognizes prior idempotency keys and restore the webhook client credentials separately. Reconcile acknowledgements made after the snapshot and inspect overdue escalation deadlines before allowing any sends. See [notification recovery limits](notifications.md#recovery-limits).
 6. If validation fails, keep the original installation unchanged and investigate on the isolated target. After a connection loss, inspect the target before retrying. Repeat recovery on another fresh database if needed.

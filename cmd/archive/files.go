@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"filippo.io/age"
 	"github.com/maazwaqar33/Wardstack/internal/secure"
@@ -30,6 +31,7 @@ type receipt struct {
 	Expired      map[string]int64 `json:"expired,omitempty"`
 	Verification string           `json:"verification,omitempty"`
 	Recovery     *recoveryReport  `json:"recovery,omitempty"`
+	Timing       *archiveTiming   `json:"timing,omitempty"`
 }
 
 func privateDir(path string) bool {
@@ -170,7 +172,7 @@ func publish(ctx context.Context, db *sql.DB, path string, w window) (receipt, e
 	return result, nil
 }
 
-func readBackup(ctx context.Context, path string, expected receipt, restore bool) (receipt, error) {
+func readBackup(ctx context.Context, path string, expected receipt, restore bool, started time.Time) (receipt, error) {
 	var result receipt
 	if !privateDir(path) || filepath.Ext(path) != ".age" || len(expected.SHA256) != 64 {
 		return result, invalid
@@ -217,7 +219,7 @@ func readBackup(ctx context.Context, path string, expected receipt, restore bool
 			return result, err
 		}
 	}
-	result.Counts, err = consume(ctx, plain, tx)
+	snapshot, err := consume(ctx, plain, tx)
 	if err != nil {
 		return result, err
 	}
@@ -225,6 +227,7 @@ func readBackup(ctx context.Context, path string, expected receipt, restore bool
 	if result.SHA256 != expected.SHA256 {
 		return result, invalidArchive
 	}
+	result.Counts = snapshot.counts
 	result.Verification = "digest"
 	if expected.Counts != nil {
 		if err = compareRows("archive", expected.Counts, result.Counts); err != nil {
@@ -236,7 +239,10 @@ func readBackup(ctx context.Context, path string, expected receipt, restore bool
 		if err = reconcile(ctx, tx, &result); err != nil {
 			return result, err
 		}
-		err = tx.Commit()
+		if err = tx.Commit(); err != nil {
+			return result, err
+		}
 	}
-	return result, err
+	result.Timing = measureTiming(started, time.Now(), snapshot.created, result.Recovery)
+	return result, nil
 }

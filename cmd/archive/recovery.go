@@ -13,6 +13,7 @@ import (
 // The original rows and direct expiries stay in the top-level receipt.
 // Recovery.Rows records the final counts observed inside the transaction.
 type recoveryReport struct {
+	clockSkew  bool
 	AsOf       time.Time        `json:"expiry_as_of"`
 	Cascaded   map[string]int64 `json:"cascaded"`
 	AuditAdded int64            `json:"audit_added"`
@@ -90,9 +91,12 @@ func reconcile(ctx context.Context, tx *sql.Tx, result *receipt) error {
 		return err
 	}
 	recovery := &recoveryReport{AuditAdded: 1}
+	beforeClock := time.Now()
 	if err = tx.QueryRowContext(ctx, "SELECT UTC_TIMESTAMP(6)").Scan(&recovery.AsOf); err != nil {
 		return err
 	}
+	// Bound the database clock comparison by the request and response times.
+	recovery.clockSkew = outsideClockWindow(recovery.AsOf, beforeClock, time.Now())
 	var direct, children []selection
 	for _, r := range store.RetentionRules() {
 		q := expirySelection(r, recovery.AsOf)

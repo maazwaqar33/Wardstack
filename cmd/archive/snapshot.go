@@ -209,17 +209,48 @@ func validRetentionRow(values [][]byte) bool {
 	return true
 }
 
+// Use the original v1 header keys exactly once. An ambiguous creation time
+// cannot be used to calculate backup age.
+func snapshotTime(raw []byte, schema string) (time.Time, bool) {
+	var h header
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	valid := object(dec, func(key string) bool {
+		switch key {
+		case "Format":
+			return dec.Decode(&h.Format) == nil
+		case "Schema":
+			return dec.Decode(&h.Schema) == nil
+		case "Created":
+			return dec.Decode(&h.Created) == nil
+		default:
+			return false
+		}
+	})
+	created := h.Created.UTC()
+	_, err := dec.Token()
+	return created, valid && err == io.EOF && h.Format == format && h.Schema == schema &&
+		!created.IsZero() && created.Year() >= 1 && created.Year() <= 9999
+}
+
+type decodedSnapshot struct {
+	created time.Time
+	counts  map[string]int64
+}
+
 // consume authenticates the complete stream, including the final age chunk.
 // A nil transaction performs the same structural verification offline.
-func consume(ctx context.Context, plain io.Reader, tx *sql.Tx) (map[string]int64, error) {
+func consume(ctx context.Context, plain io.Reader, tx *sql.Tx) (*decodedSnapshot, error) {
 	scanner := bufio.NewScanner(plain)
 	scanner.Buffer(make([]byte, 32<<10), 128<<10)
 	next := func(out any) bool {
 		return ctx.Err() == nil && scanner.Scan() && json.Unmarshal(scanner.Bytes(), out) == nil
 	}
-	var h header
 	schema, err := migrations.Fingerprint(ctx, nil)
-	if err != nil || !next(&h) || h.Format != format || h.Schema != schema || h.Created.IsZero() {
+	if err != nil || ctx.Err() != nil || !scanner.Scan() {
+		return nil, invalidArchive
+	}
+	created, valid := snapshotTime(scanner.Bytes(), schema)
+	if !valid {
 		return nil, invalidArchive
 	}
 	counts := map[string]int64{}
@@ -269,7 +300,7 @@ func consume(ctx context.Context, plain io.Reader, tx *sql.Tx) (map[string]int64
 	if _, err := dec.Token(); !valid || err != io.EOF || !maps.Equal(counts, trailer) || scanner.Scan() || scanner.Err() != nil {
 		return nil, invalidArchive
 	}
-	return counts, nil
+	return &decodedSnapshot{created: created, counts: counts}, nil
 }
 
 func (s section) insert(ctx context.Context, tx *sql.Tx, args []any) error {
