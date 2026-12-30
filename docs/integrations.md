@@ -150,7 +150,7 @@ The following read endpoints use the configured workspace and location. Each req
 
 Under **Inventory history**, enter the source ID and open **Assessment**. CPU-01 compares reported architecture and CPU count with a reference. MEM-01 and DISK-01 compare available space against the service threshold. Expand a result for its evidence, affected resource, owner, confidence and verification steps. Partial, missing and stale readings cannot establish recovery.
 
-**Recheck every minute** schedules up to ten additional lookups while the page is visible. It pauses in a hidden tab and stops on error. The reference and earlier findings stay in memory for this source while the view is open. Changing the source or leaving the view clears the comparison. The timer cannot replace unattended collection.
+**Recheck every minute** schedules up to ten additional lookups while the page is visible. It pauses in a hidden tab and stops on error. Changing source or leaving the view clears the CPU reference. Reopening a source rebuilds memory and queue disk comparisons from retained heartbeats. The timer cannot replace unattended collection.
 
 Open **Inventory history** in the owner console, enter a source ID and select **View inventory**. The result shows the latest observation, capacity readings and any CPU change. Expand **Snapshot history** for supporting revisions and timestamps. Use **Refresh inventory** for a new assessment. Results describe the time of lookup.
 
@@ -168,7 +168,11 @@ Capacity values are rounded down to whole MiB. Only aggregate values are sent. P
 
 The read-only assessment marks a fresh reading **Low** when less than 10% is available and **OK** otherwise. Check memory or volume use on the indicated agent before taking action. **Stale** means the observation is at least two minutes old. Missing readings and observations more than five seconds ahead of the service clock remain **Unknown**. **Incomplete** means the sample limit prevented confirmation of the latest reading. No result triggers a change or sends a notification.
 
-`GET /v1/inventory?source=3` returns `source`, `versions`, `partial` and `assessment` for one source in the owner’s scope. The service orders up to 2,048 receipts from the last 24 hours by observation time, breaking ties by revision. A buffered observation can predate that window. No receipts yield an empty history. Consecutive samples with the same CPU fields and capacity totals form one version. Missing fields break continuity. Changes in availability alone leave the version intact.
+`GET /v1/inventory?source=3` returns `source`, `versions`, `partial`, `prior_capacity` and `assessment` for one source in the owner’s scope. The service orders up to 2,048 receipts from the last 24 hours by observation time, breaking ties by revision. A buffered observation can predate that window. No receipts yield an empty history. Consecutive samples with the same CPU fields and capacity totals form one version. Missing fields break continuity. Changes in availability alone leave the version intact.
+
+Expand **Available memory** or **Queue disk** to see the latest three groups of earlier results, newest first. Each group shows its most recent reading, UTC observation time and revision. **Resolved** means a failure was followed by a pass. **Regressed** means a failure returned after a pass within the available sequence. **Ongoing** means consecutive failures. Missing readings, tied timestamps and intervals of two minutes or more break the comparison.
+
+`prior_capacity` contains up to ten observations before the latest, including those within the same configuration version. Each entry has a string `revision`, `observed_at` and the available capacity fields. The array is empty when the receipt limit is exceeded. Historical results use the current threshold. They expire with the evidence window and can change with delayed delivery. No separate assessment record or browser storage is created.
 
 Each version includes the first and last observation times, sample count, first `revision` and `latest_revision`. Capacity figures come from the last observation. Use `/v1/events` for individual readings. Either the sample limit or the 50-version limit sets `partial` when data is omitted. The version limit alone leaves the newest reading intact.
 

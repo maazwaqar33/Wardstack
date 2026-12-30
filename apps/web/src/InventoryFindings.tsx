@@ -67,7 +67,7 @@ export function Findings({
                   CPUs · Rev {reference.revision}
                 </div>
               )}
-              {prior && (
+              {prior && !f.readings && (
                 <div>
                   Earlier · {prior.status} · {prior.evidence} · Rev{" "}
                   {prior.revision}
@@ -77,6 +77,39 @@ export function Findings({
                 {current.status} · {current.evidence}
                 {current.revision && " · Rev " + current.revision}
               </div>
+              {f.readings && f.readings.length > 0 && (
+                <div className="capacity-trend">
+                  <b>Earlier readings · UTC</b>
+                  <ol aria-label={rule.label + " earlier readings"}>
+                    {f.readings
+                      .filter(
+                        (p, i, all) => !i || p.status !== all[i - 1].status,
+                      )
+                      .slice(0, 3)
+                      .map((p) => (
+                        <li key={p.revision}>
+                          <time dateTime={p.observed}>
+                            {new Date(p.observed)
+                              .toISOString()
+                              .slice(5, 19)
+                              .replace("T", " ")}
+                          </time>
+                          <span className="rule-outcome" data-state={p.status}>
+                            {p.status}
+                          </span>
+                          <div>
+                            {p.evidence} · Rev {p.revision}
+                          </div>
+                        </li>
+                      ))}
+                  </ol>
+                  <small>
+                    {f.readings.length === 1
+                      ? "One earlier sample."
+                      : `Latest results from ${f.readings.length} samples. Repeats grouped.`}
+                  </small>
+                </div>
+              )}
               <div>
                 Confidence ·{" "}
                 {isMeasured

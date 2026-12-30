@@ -40,6 +40,20 @@
 .inventory-rules .rule-current {
   font-weight: 600;
 }
+.inventory-rules .capacity-trend li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  padding: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+.inventory-rules .capacity-trend li div {
+  grid-column: 1 / -1;
+}
+.inventory-rules .capacity-trend small {
+  font-size: 12px;
+  color: var(--muted);
+}
 .inventory-rules .rule-guidance {
   border-top: 1px solid var(--rule);
   padding-top: 7px;

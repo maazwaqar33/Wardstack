@@ -1,4 +1,4 @@
-import type { History, Version } from "./Inventory";
+import type { Capacity, CapacityReading, History, Version } from "./Inventory";
 
 export const rules = [
   {
@@ -56,6 +56,7 @@ export type Finding = {
   rule: Rule;
   current: Point;
   prior?: Point;
+  readings?: Point[];
   transition: "New finding" | "Resolved" | "Regressed" | "Ongoing" | null;
   failedBefore: boolean;
 };
@@ -76,7 +77,7 @@ function cpu(v: Version | undefined) {
 
 function capacity(
   key: "memory" | "spool",
-  v: Version,
+  v: Capacity,
   threshold: number,
 ): Pick<Point, "status" | "evidence"> {
   const available = v[`${key}_available_mib`];
@@ -160,8 +161,38 @@ function conclusive(point: Point) {
   return point.status === "Pass" || point.status === "Fail";
 }
 
-// A lookup returns versions, not individual heartbeats. Retain only one
-// distinct earlier reading per rule and a fixed CPU reference while this view is open.
+// Compare adjacent readings only. Missing evidence, ties and reporting gaps
+// break continuity even if earlier evidence is still visible.
+function capacityTrend(
+  key: "memory" | "spool",
+  current: Point,
+  samples: CapacityReading[],
+  threshold: number,
+) {
+  const readings = samples.map((v) => ({
+    revision: v.revision,
+    observed: v.observed_at,
+    ...capacity(key, v, threshold),
+  }));
+  let previous = current;
+  let prior: Point | undefined;
+  let failedBefore = false;
+  for (const reading of readings) {
+    const elapsed =
+      Date.parse(previous.observed) - Date.parse(reading.observed);
+    if (
+      !conclusive(previous) ||
+      !conclusive(reading) ||
+      !(elapsed > 0 && elapsed < 120000)
+    )
+      break;
+    prior ??= reading;
+    failedBefore ||= reading.status === "Fail";
+    previous = reading;
+  }
+  return { readings, prior, failedBefore };
+}
+
 export function assess(history: History, last?: Assessment): Assessment {
   if (!history.source || history.source !== last?.source) last = undefined;
   const [v, older] = history.versions;
@@ -175,9 +206,17 @@ export function assess(history: History, last?: Assessment): Assessment {
         : undefined);
   const findings = rules.map((rule): Finding => {
     const current = point(rule, history, reference);
-    const old = last?.findings.find((f) => f.rule.key === rule.key);
+    const trend =
+      rule.key !== "cpu" && history.prior_capacity && threshold
+        ? capacityTrend(rule.key, current, history.prior_capacity, threshold)
+        : undefined;
+    const old = trend
+      ? undefined
+      : last?.findings.find((f) => f.rule.key === rule.key);
     let prior: Point | undefined;
-    if (old) {
+    if (trend) {
+      prior = trend.prior;
+    } else if (old) {
       if (old.current.revision === current.revision) prior = old.prior;
       else if (
         conclusive(old.current) &&
@@ -208,15 +247,17 @@ export function assess(history: History, last?: Assessment): Assessment {
       transition =
         old?.current.revision === current.revision
           ? old.transition
-          : old?.failedBefore
+          : trend?.failedBefore || old?.failedBefore
             ? "Regressed"
             : "New finding";
     return {
       rule,
       current,
+      readings: trend?.readings,
       prior,
       transition,
       failedBefore: Boolean(
+        trend?.failedBefore ||
         old?.failedBefore ||
         current.status === "Fail" ||
         prior?.status === "Fail",

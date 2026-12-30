@@ -8,13 +8,13 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 | Phase | Verified checks | Open checks | Decision |
 | --- | ---: | ---: | --- |
-| Phase 1 — Core platform | 48 | 35 | In development |
+| Phase 1 — Core platform | 49 | 36 | In development |
 | Phase 2 — Application monitoring and network protection | 9 | 39 | In development |
 | Phase 3 — Database, identity, cloud and data protection | 0 | 22 | Waiting |
 | Phase 4 — Advanced detection, investigation and response | 0 | 13 | Waiting |
 | Phase 5 — Enterprise infrastructure and mobility | 0 | 11 | Waiting |
 | Final integration and handover | 0 | 5 | Waiting |
-| **All checks** | **57** | **125** | **0 of 5 phases accepted** |
+| **All checks** | **58** | **126** | **0 of 5 phases accepted** |
 
 **Why Phase 1 is open.** Scheduled reviews previously covered the right of an agent to report. Linux account grants are separate. The dashboard is still a demonstration, response actions are previews, and the package has not completed a full clean-host recovery drill. The earlier tracker counted whole areas as soon as any part worked.
 
@@ -91,7 +91,9 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 - [ ] Report collector integrity, unsupported platforms, suppressed signals and independent evidence gaps.
 - [x] Add a versioned assessment catalog with applicability, rule references, severity, confidence and ownership.
 - [x] Support pass, fail, partial, unknown and not-applicable findings with evidence and remediation verification.
-- [x] Schedule bounded assessments and compare new findings, regressions and resolved findings against the prior baseline. The owner view retains comparisons only while open.
+- [x] Schedule bounded assessments and compare new findings, regressions and resolved findings against the prior baseline. The CPU reference lasts for the open view.
+- [x] Rebuild [memory and queue disk comparisons](integrations.md#compare-linux-inventory) from retained readings across lookups, including changes within one configuration version.
+- [ ] Retain assessment decisions with rule version, threshold, evidence references and expiry. Verify history after policy changes, late receipts and retention runs.
 - [ ] Test mixed agent versions and verify thresholds under realistic memory, disk and queue pressure.
 
 ### 1C · Storage, event search and cases
@@ -301,6 +303,10 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Inventory change checks on 30 December 2026
+
+A focused Linux check covered ordering, grouping, the ten-reading limit, large revision identifiers and truncation. Eleven synthetic rule scenarios covered changes, stale data, missing evidence, ties and gaps. The asset preview showed regression history at 360 and 1280 pixels. Automated accessibility checks reported no violations in those states. The owner interface accepted a keyboard lookup, reload and source change with synthetic responses. The updated module still needs a connected deployment run with retained MySQL data.
 
 ## Phase 1 evidence added 29 December 2026
 

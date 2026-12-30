@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Inventory, type History } from "./Inventory";
+import { Inventory, type History, type Capacity } from "./Inventory";
 import { assess, type Assessment } from "./inventoryRules";
 import { Search } from "lucide-react";
 
@@ -10,6 +10,13 @@ function validHistory(h: History, source: string) {
   const reading = (v: string) =>
     ["ok", "low", "stale", "unknown", "incomplete"].includes(v);
   const assessment = h?.assessment;
+  const validCapacity = (v: Capacity) =>
+    [
+      v.memory_total_mib,
+      v.memory_available_mib,
+      v.spool_total_mib,
+      v.spool_available_mib,
+    ].every((n) => n === undefined || (Number.isSafeInteger(n) && n >= 0));
   return (
     h?.source === source &&
     typeof h.partial === "boolean" &&
@@ -22,6 +29,16 @@ function validHistory(h: History, source: string) {
     assessment.threshold_percent <= 100 &&
     Array.isArray(h.versions) &&
     h.versions.length <= 50 &&
+    (h.prior_capacity === undefined ||
+      (Array.isArray(h.prior_capacity) &&
+        h.prior_capacity.length <= 10 &&
+        h.prior_capacity.every(
+          (v) =>
+            typeof v?.revision === "string" &&
+            /^[1-9]\d{0,19}$/.test(v.revision) &&
+            validDate(v.observed_at) &&
+            validCapacity(v),
+        ))) &&
     h.versions.every(
       (v) =>
         typeof v?.revision === "string" &&
@@ -32,13 +49,9 @@ function validHistory(h: History, source: string) {
         validDate(v.last_observed) &&
         validDate(v.first_observed) &&
         (v.linux_arch === undefined || typeof v.linux_arch === "string") &&
-        [
-          v.logical_cpus,
-          v.memory_total_mib,
-          v.memory_available_mib,
-          v.spool_total_mib,
-          v.spool_available_mib,
-        ].every((n) => n === undefined || (Number.isSafeInteger(n) && n >= 0)),
+        (v.logical_cpus === undefined ||
+          (Number.isSafeInteger(v.logical_cpus) && v.logical_cpus >= 0)) &&
+        validCapacity(v),
     )
   );
 }
@@ -171,7 +184,7 @@ export function SourceInventory({ expired }: { expired: () => void }) {
               {remaining
                 ? remaining + " checks left while visible."
                 : "Up to " + watchLimit + " checks while visible."}{" "}
-              Leaving this view clears comparisons.
+              Leaving stops rechecks and clears the CPU reference.
             </small>
           </div>
           <div aria-live="polite" aria-busy={pending}>

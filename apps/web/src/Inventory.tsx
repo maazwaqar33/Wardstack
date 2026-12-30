@@ -10,13 +10,19 @@ import "./inventory.css";
 import { Findings } from "./InventoryFindings";
 import { assess, type Assessment } from "./inventoryRules";
 
-export type Version = {
-  revision: string;
-  latest_revision?: string;
+export type Capacity = {
   memory_total_mib?: number;
   memory_available_mib?: number;
   spool_total_mib?: number;
   spool_available_mib?: number;
+};
+export type CapacityReading = Capacity & {
+  revision: string;
+  observed_at: string;
+};
+export type Version = Capacity & {
+  revision: string;
+  latest_revision?: string;
   first_observed: string;
   last_observed: string;
   samples: number;
@@ -26,6 +32,7 @@ export type Version = {
 type Reading = "ok" | "low" | "stale" | "unknown" | "incomplete";
 export type History = {
   source?: string;
+  prior_capacity?: CapacityReading[];
   assessment?: {
     assessed_at: string;
     threshold_percent: number;

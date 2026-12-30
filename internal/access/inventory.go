@@ -13,6 +13,7 @@ import (
 
 const maxInventorySamples = 2048
 const maxInventoryVersions = 50
+const maxPriorReadings = 10
 
 // A version groups consecutive observations of the same inventory. The
 // revision identifies the first supporting event within the read window.
@@ -34,7 +35,14 @@ type capacityAssessment struct {
 	Spool     string    `json:"spool"`
 }
 
+type capacityReading struct {
+	heartbeat.Capacity
+	Revision uint64    `json:"revision,string"`
+	Observed time.Time `json:"observed_at"`
+}
+
 type inventoryHistory struct {
+	Prior      []capacityReading  `json:"prior_capacity"`
 	Assessment capacityAssessment `json:"assessment"`
 	Source     uint64             `json:"source,string"`
 	Versions   []inventoryVersion `json:"versions"`
@@ -48,7 +56,7 @@ func sameTotal(a, b *uint64) bool {
 // Availability belongs to the most recent sample in a version. Routine
 // fluctuations must not crowd out changes in provisioned capacity.
 func inventoryVersions(samples []observation, source uint64) inventoryHistory {
-	history := inventoryHistory{Source: source, Versions: []inventoryVersion{}}
+	history := inventoryHistory{Source: source, Versions: []inventoryVersion{}, Prior: []capacityReading{}}
 	if len(samples) > maxInventorySamples {
 		history.Partial = true
 		samples = samples[:maxInventorySamples]
@@ -60,6 +68,15 @@ func inventoryVersions(samples []observation, source uint64) inventoryHistory {
 		}
 		return samples[i].Observed.After(samples[j].Observed)
 	})
+	// Keep individual readings independent of configuration versions. A
+	// truncated receipt window cannot establish the latest observation.
+	if !history.Partial && len(samples) > 1 {
+		for _, event := range samples[1:min(len(samples), maxPriorReadings+1)] {
+			history.Prior = append(history.Prior, capacityReading{
+				Capacity: event.Capacity, Revision: event.Revision, Observed: event.Observed,
+			})
+		}
+	}
 	for _, event := range samples {
 		var arch string
 		var cpus uint16

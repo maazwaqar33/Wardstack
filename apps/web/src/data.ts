@@ -219,6 +219,20 @@ function sampleHistory(index: number, gap: boolean, age: number): History {
   }
   return {
     versions,
+    prior_capacity: latest
+      ? Array.from({ length: Math.min(latest.samples - 1, 10) }, (_, i) => ({
+          revision: String(Number(latest.latest_revision) - i - 1),
+          observed_at: at(age + (i + 1) * 60),
+          memory_total_mib: latest.memory_total_mib,
+          memory_available_mib: latest.memory_total_mib
+            ? (index === 0 || index === 4) && i >= 2 && i <= 4
+              ? 512
+              : 3072
+            : undefined,
+          spool_total_mib: latest.spool_total_mib,
+          spool_available_mib: index === 1 && i < 2 ? 2048 : 18432,
+        }))
+      : [],
     partial: false,
     assessment: {
       assessed_at: at(0),
