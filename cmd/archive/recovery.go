@@ -18,6 +18,7 @@ type recoveryReport struct {
 	Cascaded   map[string]int64 `json:"cascaded"`
 	AuditAdded int64            `json:"audit_added"`
 	Rows       map[string]int64 `json:"rows"`
+	Delivery   *deliveryReview  `json:"delivery"`
 }
 
 type selection struct {
@@ -150,6 +151,16 @@ func reconcile(ctx context.Context, tx *sql.Tx, result *receipt) error {
 		return err
 	}
 	if err = compareRows("recovery", expected, recovery.Rows); err != nil {
+		return err
+	}
+	// Read the surviving routes only after expiry and row reconciliation.
+	// Use a fresh database timestamp for deadlines reached during import.
+	var reviewAt time.Time
+	if err = tx.QueryRowContext(ctx, "SELECT UTC_TIMESTAMP(6)").Scan(&reviewAt); err != nil {
+		return err
+	}
+	recovery.Delivery, err = summarizeDeliveries(ctx, tx, reviewAt)
+	if err != nil {
 		return err
 	}
 	result.Recovery = recovery

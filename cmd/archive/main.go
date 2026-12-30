@@ -44,12 +44,13 @@ func main() {
 
 func run() error {
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage: archive [options] keygen|recipient|backup|verify|restore|export|retention|storage")
+		fmt.Fprintln(os.Stderr, "Usage: archive [options] keygen|recipient|backup|verify|restore|export|retention|storage|delivery-review")
 		flag.PrintDefaults()
 	}
 	var s scope
-	flag.Uint64Var(&s.Workspace, "workspace", 0, "positive workspace ID for export, retention or storage")
-	flag.Uint64Var(&s.Location, "location", 0, "positive location ID for export, retention or storage")
+	flag.Uint64Var(&s.Workspace, "workspace", 0, "positive workspace ID for export, retention, storage or delivery-review")
+	flag.Uint64Var(&s.Location, "location", 0, "positive location ID for export, retention, storage or delivery-review")
+	after := flag.Uint64("after", 0, "last incident ID on the previous delivery-review page")
 	file := flag.String("file", "", "absolute .age file path in a private directory")
 	hash := flag.String("sha256", "", "trusted backup digest for verify or restore")
 	var trustedFile string
@@ -82,7 +83,10 @@ func run() error {
 	if action != "storage" && (*volume != "" || *publishReading) {
 		return invalid
 	}
-	if action == "export" || action == "retention" || action == "storage" {
+	if action != "delivery-review" && *after != 0 {
+		return invalid
+	}
+	if action == "export" || action == "retention" || action == "storage" || action == "delivery-review" {
 		if s.Workspace == 0 || s.Location == 0 {
 			return invalid
 		}
@@ -102,6 +106,11 @@ func run() error {
 	var result any
 	var err error
 	switch action {
+	case "delivery-review":
+		if *file != "" {
+			return invalid
+		}
+		result, err = reviewDeliveries(ctx, s, *after)
 	case "storage":
 		if *file != "" {
 			return invalid

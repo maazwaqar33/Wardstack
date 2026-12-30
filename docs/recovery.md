@@ -176,6 +176,41 @@ For each section, start with `rows`, subtract direct and dependent removals and 
 
 A missing receipt section or count mismatch produces a nonzero exit and JSON on standard error. The `stage` identifies `receipt`, `archive`, `import`, `expiry` or `recovery`. Inspect `missing` or the `expected` and `actual` counts under `differences`. A mismatch stops the operation before commit. Other failures, including an invalid digest or malformed input, use short error messages. Keep the target isolated, preserve the original evidence and check custody, schema version and retention settings. If the connection or output fails around commit, inspect the target before retrying.
 
+## Delivery review after restore
+
+Keep the notification worker stopped. A successful restore includes `recovery.delivery` across the installation. It uses the surviving records after expiry and a fresh database UTC timestamp in `as_of`. If the summary cannot be read, restore stops before commit. Offline archive verification has no restored database to summarize. Deploy the matching archive command with the existing schema and grants.
+
+| Field | How to read it |
+| --- | --- |
+| `routes` | Counts by email recipient, webhook, escalation and `incident_only`. The last category represents an unclaimed or legacy incident without a separate primary route. A mirrored incident status does not count twice. |
+| `pending`, `retrying`, `sending`, `failed`, `accepted` | Current states for active routes. Ordinary routes are active for open, investigating and blocked incidents. Escalations require an open incident and an unstopped timer. |
+| `inactive` | Routes on closed cases or inactive escalation timers, regardless of outcome |
+| `uncertain` | A subset of active and inactive routes with a send in progress, a retry scheduled, an unavailable or interrupted result, or a failure without a reason |
+| `uncertain_attempts` | Retained attempt counts by primary, additional, fallback, escalation and webhook route. Earlier uncertainty remains visible even after acceptance, closure or a manual retry. |
+| `overdue_escalations` | Active deadlines reached by `as_of` without recorded acceptance. Includes failed escalations and retries scheduled later. |
+
+Count each route once by state or as inactive. The uncertainty and overdue figures overlap those counts. Attempts are a separate unit. An incident can have multiple recipients. An active route may still be waiting for a lease, backoff or quiet period.
+
+### Inspect individual incidents
+
+Before removing the temporary `wardstack_restore` account, use it on the isolated target for a read-only review. The example selects workspace 1 and location 1. Repeat for each restored location.
+
+```sh
+bin/archive -workspace 1 -location 1 delivery-review
+```
+
+The command returns up to 50 retained incidents in ascending ID order, including closed cases. When `next` appears, use that exact value with the same workspace and location.
+
+```sh
+bin/archive -workspace 1 -location 1 -after "$NEXT" delivery-review
+```
+
+Each page is a separate read-only snapshot with its own UTC `as_of`. A deadline can pass between pages. Keep the target isolated and restart the review if its records change. Empty `items` means no incidents remain in that range.
+
+Each incident includes its state and routes with current status, failure code, recipient number and applicable timestamps. The `active`, `uncertain` and `overdue` flags use the summary rules. Uncertain attempts are grouped by recipient, route kind and outcome with first and last start times. The report omits destination addresses, route digests and receiver replies. Keep incident references and results private.
+
+Follow the [independent delivery checks](notifications.md#recovery-limits) before any restart. The review never starts the worker, contacts a destination, changes a queue or approves a retry.
+
 ## Recovery timing
 
 Deploy the matching `bin/archive` build. Successful `verify` and `restore` commands include a `timing` object with either receipt or digest verification. The existing command lines, backup file and original receipt stay the same. No migration or new database permission is required.
@@ -213,7 +248,7 @@ Use disposable infrastructure and synthetic records. Agree on the recovery point
 | Database restore | Start and finish, elapsed milliseconds, final counts, expiry and unexpected differences |
 | Access and re-enrollment | Owner access confirmed, affected devices reviewed, approved operators and sources re-enrolled, first accepted fresh observations |
 | Replay and coverage | Approved replay start and finish, duplicate and gap outcomes, last contiguous recovered point per source and unresolved losses |
-| Delivery review | Time the [receiver and relay reconciliation](notifications.md#recovery-limits) finished, unresolved attempts and acknowledgement or escalation changes |
+| Delivery review | Time the [delivery review](#delivery-review-after-restore) and [receiver checks](notifications.md#recovery-limits) finished, unresolved attempts and acknowledgement or escalation changes |
 | Reopening | Time the operator verified usable service and approved reopening, remaining restrictions and decision owner |
 
 Measure **recovery time** from interruption until verified service reopening. Use the recorded endpoints to include waiting, retries and parallel work. Measure the **recovery point gap** from the latest continuously recovered pre-incident evidence to the interruption for each affected source. Record unknown coverage when continuity or clock order cannot be established. Compare both measures with the agreed objectives.
@@ -226,5 +261,5 @@ For example, a simulated interruption at 10:00 UTC and reopening at 10:25 give 2
 2. On the recovery machine set the archive identity. Run `bin/archive -file "$BACKUP" -receipt "$TRUSTED_RECEIPT" verify` without database access. Confirm success and `verification` equal to `receipt`. This checks decryption, the schema fingerprint, complete stream and section counts. Rehearse an actual restore to validate database compatibility.
 3. Prepare a separate, empty MySQL 8.4 target with strict SQL mode and verified TLS. Run the matching `bin/migrate` first. Keep all services stopped. Check the target address and use its temporary restore account. Review changes to retention periods, holds, owner credentials and deletions since the snapshot. A backup cannot know about later changes. If a newer hold or longer period affects the snapshot, preserve the backup and resolve the difference before proceeding.
 4. Run `bin/archive -file "$BACKUP" -receipt "$TRUSTED_RECEIPT" -apply restore`. The command refuses populated tables and checks the migration journal, storage engine, row counts and revision clocks. It reapplies expiry at recovery time using each recovered location policy, stored decision expiries and captured holds. Locations without a policy use defaults. Recovery applies all eligible expiries in the restore transaction, beyond the normal 500-row batch limit, and reports counts separately. Retain the [recovery counts](#interpret-recovery-counts) and [command timings](#recovery-timing) with the drill record.
-5. Keep the restored installation isolated. Verify the original vault key, origin and owner scope. Reconcile later credential changes and deletions before reopening access. A restored owner record represents the credentials valid at backup time. Verify sign-in, coverage, gap history and event pagination. All restored operators and agents start revoked. Reconcile operator names and roles with the owner, then issue [new invitations](integrations.md#operators-and-devices) only for approved devices and people. Verify the restored [review schedules](integrations.md#schedule-access-reviews) before re-enrollment. Enabled schedules become due after certificate rotation. Use [certificate rotation](integrations.md#enroll-an-agent) with new certificates and fresh queues after review. Keep old queues protected. Leave the notification worker stopped. Compare the restored routes with the original configuration and check both relay and webhook receiver records for deliveries accepted since the snapshot. Confirm the receiver still recognizes prior idempotency keys and restore the webhook client credentials separately. Reconcile acknowledgements made after the snapshot and inspect overdue escalation deadlines before allowing any sends. See [notification recovery limits](notifications.md#recovery-limits).
+5. Keep the restored installation isolated. Verify the original vault key, origin and owner scope. Reconcile later credential changes and deletions before reopening access. A restored owner record represents the credentials valid at backup time. Verify sign-in, coverage, gap history and event pagination. All restored operators and agents start revoked. Reconcile operator names and roles with the owner, then issue [new invitations](integrations.md#operators-and-devices) only for approved devices and people. Verify the restored [review schedules](integrations.md#schedule-access-reviews) before re-enrollment. Enabled schedules become due after certificate rotation. Use [certificate rotation](integrations.md#enroll-an-agent) with new certificates and fresh queues after review. Keep old queues protected. Leave the notification worker stopped. [Review delivery state](#delivery-review-after-restore) for each restored location. Compare the restored routes with the original configuration and check both relay and webhook receiver records for deliveries accepted since the snapshot. Confirm the receiver still recognizes prior idempotency keys and restore the webhook client credentials separately. Reconcile acknowledgements made after the snapshot and inspect overdue escalation deadlines before allowing any sends. See [notification recovery limits](notifications.md#recovery-limits).
 6. If validation fails, keep the original installation unchanged and investigate on the isolated target. After a connection loss, inspect the target before retrying. Repeat recovery on another fresh database if needed.

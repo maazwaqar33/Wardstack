@@ -124,11 +124,24 @@ The worker checks for unresolved final failures after the first batch and every 
 
 A permanent SMTP rejection stops that recipient’s retries. A transient failure allows up to five attempts per recipient. Check for earlier acceptance before retrying. For example, `bin/notify -workspace 1 -location 1 -retry 42 -recipient 2` resets only failed recipient 2. Omit `-recipient` to requeue all failed regular email recipients of that active incident. The command resets their attempt counters without sending. A running worker may claim them immediately. The delivery report supports incident acknowledgement. Requeuing is a worker command.
 
-Only open and investigating incidents are eligible at claim time. Closing an incident stops further claims. An in-flight delivery may finish. Reopening retains the previous delivery state. New evidence on an accepted incident does not send another notification.
+Ordinary delivery claims cover open, investigating and blocked incidents. Escalations require an open incident with an unstopped deadline. Closing an incident stops further claims. An in-flight delivery may finish. Reopening retains the previous delivery state. New evidence on an accepted incident does not send another notification.
 
 ## Recovery limits
 
 The queue stores email and webhook outcomes, attempt history and escalation deadlines. Incident expiry removes these rows. Worker restarts reuse that state. The email message ID stays stable for the incident, recipient number and sender domain. Recipient 1 retains the original ID. Delivery can repeat if a destination accepted a message before a connection loss, database write failure or restore from an earlier backup. Check the relay or receiver log before retrying uncertain outcomes. Keep the worker stopped during [restoration](recovery.md#back-up-and-recover) and reconcile each restored recipient against the private routing record, relay logs and receiver idempotency records before reconnecting it.
+
+Use the [restore summary and incident pages](recovery.md#delivery-review-after-restore) to locate work by workspace, location, incident and recipient. A zero count cannot establish what happened after the backup. Record each decision in the private drill record.
+
+| Evidence | Independent check before resuming |
+| --- | --- |
+| Pending, retrying or incident-only | Compare the saved routing configuration with the intended recipients. Look for acceptance since the snapshot, including attempts absent from older backups. |
+| Sending, interrupted, unavailable or unexplained failure | Treat the outcome as uncertain. Check the relay or receiver over the recorded time window and through the outage. Check both the original and fallback mailbox for recipient 1. |
+| Rejected or route changed | Confirm the approved route and resolve the rejection or configuration difference. Inspect earlier attempts for possible acceptance before considering a retry. |
+| Webhook | Compare the receiver record and retained idempotency key history, including timeouts after remote acceptance. |
+| Overdue escalation | Check later acknowledgement, closure and escalation delivery with the owner and relay. A passed deadline alone cannot authorize another send. |
+| Accepted or inactive | Preserve prior acceptance and stopped timers. Review any older uncertain attempts and downstream processing separately. |
+
+If acceptance remains unclear, keep the worker stopped and refer the decision to the recovery operator. A restart can claim restored work immediately.
 
 For lab acceptance, use synthetic cases and a controlled sink. Exercise a temporary refusal followed by acceptance, a permanent rejection, two workers competing for the same case, shutdown during delivery, a closed case and a separate scope. Confirm only the expected messages arrive. Check mixed outcomes, targeted retry, list changes, scope mismatch, closed incidents, concurrent leases and restoration. Check acknowledgement before and after the deadline, concurrent owner decisions, escalation during relay outage, history pagination and retention after closure.
 

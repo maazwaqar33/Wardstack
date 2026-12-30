@@ -4,7 +4,7 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 
 ## Contributor handoff
 
-**Current module · Retention and recovery.** The latest implementation is 1.34d. **Module acceptance remains deferred.** Review of pending deliveries after restore is next. The table tracks implementation separately from release checks. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Response previews.** The latest implementation is 1.34e. **Module acceptance remains deferred.** Response preview safeguards are next. The table tracks implementation separately from release checks. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -21,13 +21,14 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 | 1.34b · [Storage pressure](recovery.md#storage-pressure) | Implemented, acceptance pending | Database and archive capacity, agent backlog and disk warnings, missing and stale readings, and retention batch overflow. Host measurements require a publisher. |
 | 1.34c · [Backup receipt reconciliation](recovery.md#backup-receipt-reconciliation) | Implemented, acceptance pending | Verify the trusted receipt and account for expiry, dependent records and the new audit entry before restore commits. |
 | 1.34d · [Recovery timing](recovery.md#recovery-timing) | Implemented, acceptance pending | Report verified snapshot time, age, elapsed command time and clock warnings. Record the full service recovery during a drill. |
-| 1.34e · Delivery review after restore | Next | Summarize outstanding deliveries, uncertain outcomes and overdue escalations for review while the worker is stopped. |
+| 1.34e · [Delivery review after restore](recovery.md#delivery-review-after-restore) | Implemented, acceptance pending | Summarize routes, uncertain attempts and overdue escalations after expiry. Inspect a location in read-only pages before restarting the worker. |
+| 1.35a · Response preview safeguards | Next | Show protection checks for the last administrator, emergency access, service dependencies and incomplete evidence. Keep execution disabled. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-For 1.34e, add a read-only summary of restored delivery state after expiry. Separate pending work, uncertain attempts and overdue escalations. Document which outcomes require [independent receiver checks](notifications.md#recovery-limits). Keep the worker stopped and leave delivery decisions with the operator.
+For 1.35a, extend the [response preview](incidents.md#preview-a-response) with explicit protection checks. Explain what is known, what is protected and what evidence is missing. Keep previews read-only and use the existing owner scope. Leave approval simulation and testing as separate steps.
 
 | Area | Entry point |
 | --- | --- |
@@ -39,7 +40,8 @@ For 1.34e, add a read-only summary of restored delivery state after expiry. Sepa
 | Backup receipts | [Receipt reader](../cmd/archive/receipt.go), [verification](../cmd/archive/files.go) and [recovery counts](recovery.md#interpret-recovery-counts) |
 | Recovery timing | [Command timings](../cmd/archive/timing.go), [snapshot header](../cmd/archive/snapshot.go) and [drill worksheet](recovery.md#record-a-recovery-drill) |
 | Storage pressure | [Host readings](../cmd/archive/storage.go), [owner summary](../internal/access/storage.go) and [warning panel](../apps/web/src/StoragePressure.tsx) |
-| Delivery and recovery | [Worker](../cmd/notify/queue.go), [delivery report](../internal/access/notifications.go) and [archive tables](../cmd/archive/snapshot.go) |
+| Delivery and recovery | [Worker](../cmd/notify/queue.go), [delivery report](../internal/access/notifications.go), [restore summary](../cmd/archive/delivery.go) and [incident pages](../cmd/archive/delivery_page.go) |
+| Response preview | [Policy](../internal/access/response.go) and [owner workflow](incidents.md#preview-a-response) |
 
 With each milestone push, update this handoff and the relevant module guide in the same commit. Record the next task, migration and permission changes, remaining checks and any rollout limits. Add verification evidence to the phase checklist only after the checks run. Keep local working notes and private fixtures out of Git.
 
@@ -61,7 +63,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [delivery review after restore](#where-to-continue). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [response preview safeguards](#where-to-continue). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -80,7 +82,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
 | 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, blocking, resuming review, scoped assignments, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
 | 4 | 1D · Delivery and response | Recipient history, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation and private webhooks | Use isolated receivers. Verify scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
-| 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts and timing, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
+| 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, timing, delivery review, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
 | 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, release codebooks, occurrence trends, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
 | 8 | 2D · Reliability | Passive deadlines, maintenance and routing decisions | Verify conflicts, repeated reports and delivery handoff before connecting a route |
@@ -158,7 +160,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 - [x] Deliver scoped queued notifications through a local TLS receiver with competing workers and bounded retries.
 - [x] Verify outage recovery, accepted-message suppression and delivery status reporting.
 - [ ] Configure approved recipients, escalation schedules, quiet periods and persistent failure alerts.
-- [ ] Verify the relay and private webhook and document ambiguous deliveries and post-restore reconciliation.
+- [ ] Verify the relay and private webhook and document ambiguous deliveries and post-restore reconciliation. Include the [1.34e delivery checks](#delivery-review-after-restore--31-december-2026).
 - [x] Preview case responses with protected-owner checks, impact, cancellation and rollback guidance.
 - [ ] Validate policy restrictions for the last administrator, service dependencies and emergency access.
 - [ ] Simulate two distinct approvers, expiry, conflict, cancellation, rollback and post-action verification without executing changes.
@@ -344,6 +346,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Delivery review after restore · 31 December 2026
+
+Milestone 1.34e adds [post-expiry delivery counts](recovery.md#delivery-review-after-restore) to successful restores and a read-only `delivery-review` command for the isolated target. Inspect current routes, uncertain history and overdue escalations in pages of 50 incidents per location. The [receiver checklist](notifications.md#recovery-limits) covers later acceptance and missed acknowledgements. Deploy the matching archive build. No new grant, migration, archive format or worker change is required.
+
+Acceptance remains deferred. Check no routes, unclaimed and legacy incidents, mixed and webhook-only delivery, multiple recipients, fallback, interrupted attempts followed by acceptance, quiet hours and failed escalations. Include deadline equality, stopped timers, blocking, closure, reopening, held and expired cases, multiple locations, 50 and 51 incidents, read-only enforcement, summary failure rollback and private output. Measure query time at the archive limit. No live restore, worker run or external delivery took place. Verified totals are unchanged.
 
 ## Recovery timing · 31 December 2026
 
