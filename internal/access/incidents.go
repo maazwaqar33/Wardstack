@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -54,9 +55,9 @@ func (c *incident) read(row interface{ Scan(...any) error }) error {
 }
 
 type casePage struct {
-	State           string
-	Limit, Priority int
-	ID              uint64
+	State, Rule, Summary  string
+	Limit, Priority, Risk int
+	ID, Source            uint64
 }
 
 func (s *Server) incidents(w http.ResponseWriter, r *http.Request) {
@@ -89,8 +90,34 @@ func (s *Server) incidents(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// The searchable summaries are fixed labels. No raw signal text, names or
+// user input becomes a SQL expression or a database wildcard.
+var ruleSummaries = []struct{ code, title string }{
+	{"signal_gap", "reporting gap"},
+	{"access_denials", "access denials"},
+	{"queue_backlog", "queue backlog"},
+}
+
+func matchRules(rule, summary string) ([]string, error) {
+	found := rule == ""
+	var codes []string
+	for _, entry := range ruleSummaries {
+		if rule != "" && entry.code != rule {
+			continue
+		}
+		found = true
+		if strings.Contains(entry.code, summary) || strings.Contains(entry.title, summary) {
+			codes = append(codes, entry.code)
+		}
+	}
+	if !found {
+		return nil, badCase
+	}
+	return codes, nil
+}
+
 // Sort urgency first, then newest ID. A cursor is valid for one session,
-// scope, state and page size. Refresh from the top after changing a case.
+// scope, filters and page size. Refresh from the top after changing a case.
 func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte) (any, error) {
 	p := casePage{State: "open", Limit: 25}
 	for k, v := range params {
@@ -109,6 +136,29 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 			}
 		case "state":
 			p.State = v[0]
+		case "rule":
+			p.Rule = v[0]
+		case "priority":
+			if v[0] != "1" && v[0] != "2" {
+				return nil, badCase
+			}
+			p.Risk = int(v[0][0] - '0')
+		case "source":
+			n, err := strconv.ParseUint(v[0], 10, 64)
+			if err != nil || n == 0 || strconv.FormatUint(n, 10) != v[0] {
+				return nil, badCase
+			}
+			p.Source = n
+		case "q":
+			if len(v[0]) > 48 || strings.TrimSpace(v[0]) == "" {
+				return nil, badCase
+			}
+			for _, c := range v[0] {
+				if c < ' ' || c > '~' {
+					return nil, badCase
+				}
+			}
+			p.Summary = strings.ToLower(strings.TrimSpace(v[0]))
 		case "limit":
 			n, err := strconv.Atoi(v[0])
 			if err != nil {
@@ -129,6 +179,27 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 	}
 	query := caseSelect + " AND state=?"
 	args := []any{s.workspace, s.location, p.State}
+	if p.Risk != 0 {
+		query += " AND priority=?"
+		args = append(args, p.Risk)
+	}
+	if p.Source != 0 {
+		query += " AND source_id=?"
+		args = append(args, p.Source)
+	}
+	if p.Rule != "" || p.Summary != "" {
+		codes, err := matchRules(p.Rule, p.Summary)
+		if err != nil {
+			return nil, err
+		}
+		if len(codes) == 0 {
+			return map[string]any{"incidents": []incident{}}, nil
+		}
+		query += " AND rule_code IN (" + strings.TrimSuffix(strings.Repeat("?,", len(codes)), ",") + ")"
+		for _, code := range codes {
+			args = append(args, code)
+		}
+	}
 	if p.ID != 0 {
 		query += " AND (priority>? OR (priority=? AND id<?))"
 		args = append(args, p.Priority, p.Priority, p.ID)

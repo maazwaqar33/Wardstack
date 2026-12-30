@@ -105,12 +105,32 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err = tx.Commit(); err != nil {
 		return nil, err
 	}
-	return s.challenge(w, f)
+	challenge, err := s.challenge(w, f)
+	if err != nil {
+		return nil, err
+	}
+	// Only a verified setup code or an active owner's enrollment operation
+	// may request deployment details. Keep the default challenge unchanged.
+	if r.Header.Get("X-Wardstack-Review") == "1" && (f.action == "setup" || f.action == "enroll" || f.action == "rotate") {
+		review := map[string]string{
+			"origin":     s.origin,
+			"workspace":  strconv.FormatUint(s.workspace, 10),
+			"location":   strconv.FormatUint(s.location, 10),
+			"management": s.network.String(),
+			"agents":     s.agents.String(),
+		}
+		if f.action != "setup" {
+			review["source"] = strconv.FormatUint(f.source, 10)
+			review["certificate"] = hex.EncodeToString(f.fingerprint)
+		}
+		challenge["review"] = review
+	}
+	return challenge, nil
 }
 
 // Each challenge is single use, tied to an HttpOnly cookie and scoped to a
 // server-side action. Only the saved parameters can be applied at completion.
-func (s *Server) challenge(w http.ResponseWriter, f *flow) (any, error) {
+func (s *Server) challenge(w http.ResponseWriter, f *flow) (map[string]any, error) {
 	o := f.account
 	var options any
 	var err error

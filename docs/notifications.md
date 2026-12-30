@@ -1,6 +1,6 @@
 # Local incident notifications
 
-Delivery is optional. The sample dashboard uses a timer and never sends mail. The operator worker connects to a configured private SMTP relay and sends one notification per active incident to one approved mailbox or distribution list. The message contains numeric workspace, location, incident and priority values. It omits raw evidence, asset details and links.
+Delivery is optional. The sample dashboard uses a timer and never sends mail. The operator worker connects to a configured private SMTP relay and sends a notification for an active incident to one approved mailbox or distribution list per attempt. The message contains numeric workspace, location, incident and priority values. It omits raw evidence, asset details and links.
 
 ## Prepare the worker
 
@@ -16,11 +16,23 @@ Delivery is optional. The sample dashboard uses a timer and never sends mail. Th
 | WARDSTACK_SMTP_FROM | One plain ASCII sender address |
 | WARDSTACK_SMTP_TO | One approved plain ASCII recipient address |
 
+## Optional delivery policy
+
+Configure identical settings on all workers for the same location. Defaults preserve the original route and allow claims at all hours. These new options await isolated relay testing.
+
+| Optional setting | Effect |
+| --- | --- |
+| WARDSTACK_QUIET_UTC | A daily UTC range such as `22:00-06:00`. The start is included and the end excluded. Medium priority items wait without consuming an attempt. High priority items remain eligible. |
+| WARDSTACK_SMTP_ESCALATE_TO | One distinct, approved fallback mailbox or list. Allow the address at the private relay first. |
+| WARDSTACK_ESCALATE_ATTEMPT | Set together with the fallback address. Use 2 through 5. From this attempt onward retries use only the fallback. |
+
+Escalation follows the existing retry schedule. It never resends an accepted case, overrides permanent rejection or detects an unread email. A lost relay acknowledgement can cause delivery to both recipients. Reconcile both mailboxes before manual retry. A manual retry starts at the primary address.
+
 ## Run and inspect
 
 `bin/notify -workspace 1 -location 1` attempts up to ten due items and exits. It can send real mail. A nonzero exit may include partial success. Add `-watch` to wait 15 seconds between batches. Use a supervised worker and review its local logs. A queued status alone does not show that the worker is running.
 
-Open **Notification delivery** in the owner console and select **Refresh**. The authenticated `GET /v1/notifications` endpoint returns up to 50 active incidents in the configured scope, failures first. The `more` flag indicates additional rows. The console displays local times. The API uses UTC.
+Open **Notification delivery** in the owner console and select **Refresh**. The authenticated `GET /v1/notifications` endpoint returns up to 50 active incidents in the configured scope, failures first. The `more` flag indicates additional rows. Select an incident number to review its evidence and decisions, then return to the refreshed delivery list. The console displays local times. The API uses UTC.
 
 | State | Operator action |
 | --- | --- |
@@ -30,6 +42,8 @@ Open **Notification delivery** in the owner console and select **Refresh**. The 
 | Delivery failed | Inspect relay logs for rejection, exhausted retries or an interrupted final attempt. Check for prior acceptance before requeuing. |
 | Relay accepted | The relay acknowledged the message. Downstream delivery and reading are outside Wardstack's visibility. |
 
+The worker checks for unresolved final failures after the first batch and every 15 minutes in watch mode. It logs the latest affected active incident ID for local supervision. Use the console for the full status list. These reminders do not depend on another successful SMTP delivery.
+
 A permanent SMTP rejection stops retries. A transient failure allows up to five total attempts. After fixing the cause, run `bin/notify -workspace 1 -location 1 -retry 42` with the intended incident ID. This only resets a failed active item and its attempt counter. A running worker may pick it up immediately. The status report is read-only.
 
 Only open and investigating incidents are eligible at claim time. Closing an incident stops further claims. An in-flight delivery may finish. Reopening retains the previous delivery state. New evidence on an accepted incident does not send another notification.
@@ -38,4 +52,4 @@ Only open and investigating incidents are eligible at claim time. Closing an inc
 
 The queue stores the latest outcome on the incident. Worker restarts reuse that state. The message ID stays stable for the incident and sender domain. Delivery can repeat if a relay accepted mail before a connection loss, database write failure or restore from an earlier backup. Check the relay log before retrying uncertain outcomes. Keep the worker stopped during [restoration](recovery.md#back-up-and-recover) and review the restored queue before reconnecting it.
 
-For lab acceptance, use synthetic cases and a controlled sink. Exercise a temporary refusal followed by acceptance, a permanent rejection, two workers competing for the same case, shutdown during delivery, a closed case and a separate scope. Confirm only the expected messages arrive. Multi-recipient routing, escalation policies and a per-attempt audit log are future work.
+For lab acceptance, use synthetic cases and a controlled sink. Exercise a temporary refusal followed by acceptance, a permanent rejection, two workers competing for the same case, shutdown during delivery, a closed case and a separate scope. Confirm only the expected messages arrive. Simultaneous multi-recipient routing, time-based escalation for unacknowledged cases and a per-attempt audit log are future work.

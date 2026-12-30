@@ -7,6 +7,8 @@ import {
   CircleCheck,
 } from "lucide-react";
 import "./inventory.css";
+import { Findings } from "./InventoryFindings";
+import { assess, type Assessment } from "./inventoryRules";
 
 export type Version = {
   revision: string;
@@ -23,6 +25,7 @@ export type Version = {
 };
 type Reading = "ok" | "low" | "stale" | "unknown" | "incomplete";
 export type History = {
+  source?: string;
   assessment?: {
     assessed_at: string;
     threshold_percent: number;
@@ -149,8 +152,10 @@ function Capacity({
 export function Inventory({
   history,
   sample = false,
+  findings,
 }: {
   history: History;
+  findings?: Assessment;
   sample?: boolean;
 }) {
   const { versions, partial, assessment } = history;
@@ -197,51 +202,57 @@ export function Inventory({
           {assessment && (
             <Capacity latest={latest} assessment={assessment} sample={sample} />
           )}
-          <details>
-            <summary>
-              Snapshot history <span>{versions.length}</span>
-              <ChevronDown size={16} />
-            </summary>
-            <ol>
-              {versions.map((v) => (
-                <li key={v.revision}>
-                  <strong>{description(v)}</strong>
+        </>
+      )}
+      <Findings
+        assessment={findings ?? assess(history)}
+        threshold={assessment?.threshold_percent}
+      />
+      {latest && (
+        <details>
+          <summary>
+            Snapshot history <span>{versions.length}</span>
+            <ChevronDown size={16} />
+          </summary>
+          <ol>
+            {versions.map((v) => (
+              <li key={v.revision}>
+                <strong>{description(v)}</strong>
+                <div>
+                  Revision {v.revision}
+                  {v.latest_revision && v.latest_revision !== v.revision && (
+                    <> · Latest {v.latest_revision}</>
+                  )}{" "}
+                  · {v.samples} {v.samples === 1 ? "sample" : "samples"}
+                </div>
+                <div>
+                  First observed{" "}
+                  <time dateTime={v.first_observed}>
+                    {stamp(v.first_observed)}
+                  </time>
+                </div>
+                {resources.map(({ key, label }) => {
+                  const total = v[`${key}_total_mib`],
+                    available = v[`${key}_available_mib`];
+                  return total && available !== undefined ? (
+                    <div key={key}>
+                      {label} · {size(available)} of {size(total)} available at
+                      last reading
+                    </div>
+                  ) : null;
+                })}
+                {v.samples > 1 && (
                   <div>
-                    Revision {v.revision}
-                    {v.latest_revision && v.latest_revision !== v.revision && (
-                      <> · Latest {v.latest_revision}</>
-                    )}{" "}
-                    · {v.samples} {v.samples === 1 ? "sample" : "samples"}
-                  </div>
-                  <div>
-                    First observed{" "}
-                    <time dateTime={v.first_observed}>
-                      {stamp(v.first_observed)}
+                    Last observed{" "}
+                    <time dateTime={v.last_observed}>
+                      {stamp(v.last_observed)}
                     </time>
                   </div>
-                  {resources.map(({ key, label }) => {
-                    const total = v[`${key}_total_mib`],
-                      available = v[`${key}_available_mib`];
-                    return total && available !== undefined ? (
-                      <div key={key}>
-                        {label} · {size(available)} of {size(total)} available
-                        at last reading
-                      </div>
-                    ) : null;
-                  })}
-                  {v.samples > 1 && (
-                    <div>
-                      Last observed{" "}
-                      <time dateTime={v.last_observed}>
-                        {stamp(v.last_observed)}
-                      </time>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </details>
-        </>
+                )}
+              </li>
+            ))}
+          </ol>
+        </details>
       )}
     </div>
   );

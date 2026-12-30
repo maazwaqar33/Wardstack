@@ -1,0 +1,457 @@
+import { decode, issueID, type Event, type Scope } from "./index.ts";
+
+type Alias = [id: number, label: string];
+type Book = Pick<Scope, "runtime" | "release"> & {
+  symbols: Alias[];
+  logs: Alias[];
+};
+export type DiagnosticWindow = Pick<Scope, "project" | "environment"> & {
+  from: number;
+  to: number;
+  books: Book[];
+};
+
+function exact(value: unknown, keys: string[]) {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === keys.length &&
+    keys.every((k) => Object.hasOwn(value, k))
+  );
+}
+function validID(value: number) {
+  return Number.isInteger(value) && value >= 1 && value <= 65535;
+}
+
+function loadBooks(window: DiagnosticWindow) {
+  const invalid = new Error("Invalid diagnostic window");
+  if (
+    !exact(window, ["project", "environment", "from", "to", "books"]) ||
+    !validID(window.project) ||
+    !["development", "staging", "production"].includes(window.environment) ||
+    !Number.isSafeInteger(window.from) ||
+    !Number.isSafeInteger(window.to) ||
+    window.from < 946684800000 ||
+    window.to > 4102444800000 ||
+    window.to - window.from < 60000 ||
+    window.to - window.from > 31 * 86400000 ||
+    !Array.isArray(window.books) ||
+    window.books.length > 32
+  )
+    throw invalid;
+  const books = new Map<
+    string,
+    { symbols: Map<number, string>; logs: Map<number, string> }
+  >();
+  function aliases(pairs: Alias[]) {
+    if (!Array.isArray(pairs) || pairs.length > 256) throw invalid;
+    const labels = new Map<number, string>();
+    for (const pair of pairs) {
+      if (
+        !Array.isArray(pair) ||
+        pair.length !== 2 ||
+        !validID(pair[0]) ||
+        labels.has(pair[0]) ||
+        typeof pair[1] !== "string" ||
+        !/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(pair[1])
+      )
+        throw invalid;
+      labels.set(pair[0], pair[1]);
+    }
+    return labels;
+  }
+  for (const book of window.books) {
+    if (
+      !exact(book, ["runtime", "release", "symbols", "logs"]) ||
+      !["browser", "node", "php"].includes(book.runtime) ||
+      typeof book.release !== "string" ||
+      !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(book.release)
+    )
+      throw invalid;
+    const key = book.release + "/" + book.runtime;
+    if (books.has(key)) throw invalid;
+    books.set(key, {
+      symbols: aliases(book.symbols),
+      logs: aliases(book.logs),
+    });
+  }
+  return books;
+}
+
+type Occurrence = {
+  at: number;
+  release: string;
+  trace?: string;
+  frames: { symbol: number; line: number; label: string | null }[];
+};
+type Group = {
+  id: string;
+  first: number;
+  last: number;
+  trend: number[];
+  occurrences: Occurrence[];
+  releases: Map<
+    string,
+    { release: string; first: number; last: number; count: number }
+  >;
+};
+type ObservedChecks = {
+  kind: "uptime" | "job";
+  operation: number;
+  runtime: Scope["runtime"];
+  total: number;
+  failed: number;
+};
+type Release = {
+  release: string;
+  first: number;
+  last: number;
+  deployments: number[];
+  errors: number;
+  checks: Map<string, ObservedChecks>;
+};
+
+type Span = Extract<Event, { kind: "span" }>;
+type Stack = Extract<Event, { kind: "profile" }>;
+type Branch = {
+  symbol: number;
+  label: string | null;
+  inclusiveUs: number;
+  selfUs: number;
+  children: Map<number, Branch>;
+};
+
+function profile(stacks: Stack[], symbols?: Map<number, string>) {
+  const { runtime, operation, release, mode, trace } = stacks[0];
+  const roots = new Map<number, Branch>();
+  const intervals = new Set<number>();
+  let totalUs = 0,
+    samples = 0;
+  for (const row of stacks) {
+    const weight = row.samples * row.intervalUs;
+    intervals.add(row.intervalUs);
+    totalUs += weight;
+    samples += row.samples;
+    let level = roots;
+    for (const [i, symbol] of row.stack.entries()) {
+      let node = level.get(symbol);
+      if (!node) {
+        node = {
+          symbol,
+          label: symbols?.get(symbol) ?? null,
+          inclusiveUs: 0,
+          selfUs: 0,
+          children: new Map(),
+        };
+        level.set(symbol, node);
+      }
+      node.inclusiveUs += weight;
+      if (i === row.stack.length - 1) node.selfUs += weight;
+      level = node.children;
+    }
+  }
+  // Flatten in preorder so each stack prefix has one contiguous horizontal
+  // range. Self time occupies the unused space above a parent's children.
+  const frames: (Omit<Branch, "children"> & {
+    depth: number;
+    offsetUs: number;
+  })[] = [];
+  function walk(level: Map<number, Branch>, offsetUs: number, depth: number) {
+    const ordered = Array.from(level.values()).sort(
+      (a, b) => b.inclusiveUs - a.inclusiveUs || a.symbol - b.symbol,
+    );
+    for (const { children, ...frame } of ordered) {
+      frames.push({ ...frame, depth, offsetUs });
+      walk(children, offsetUs, depth + 1);
+      offsetUs += frame.inclusiveUs;
+    }
+  }
+  walk(roots, 0, 0);
+  return {
+    runtime,
+    operation,
+    release,
+    mode,
+    trace,
+    totalUs,
+    samples,
+    intervalsUs: Array.from(intervals),
+    frames,
+  };
+}
+
+function timeline(trace: string, spans: Span[]) {
+  const byID = new Map<string, Span>();
+  for (const row of spans) {
+    if (!row.span) continue;
+    if (byID.has(row.span)) throw Error("Conflicting span ID");
+    byID.set(row.span, row);
+  }
+  const start = Math.min(...spans.map((s) => s.at - s.ms));
+  const end = Math.max(...spans.map((s) => s.at));
+  const entries = spans.map((s) => {
+    let depth = 0;
+    let node = s;
+    const seen = new Set<string>();
+    while (node.parent && byID.has(node.parent)) {
+      if (depth === 64 || seen.has(node.parent))
+        throw Error("Invalid trace tree");
+      seen.add(node.parent);
+      node = byID.get(node.parent)!;
+      depth++;
+    }
+    return {
+      ...s,
+      depth,
+      missingParent: Boolean(node.parent),
+      offsetMs: s.at - s.ms - start,
+    };
+  });
+  entries.sort((a, b) => a.offsetMs - b.offsetMs || a.depth - b.depth);
+  return { trace, start, end, entries };
+}
+
+// The explicit window fixes the same 24 bins for every group. Empty bins
+// mean no error reports were supplied, not proof of service availability.
+export function diagnostics(
+  events: readonly Event[],
+  window: DiagnosticWindow,
+) {
+  const books = loadBooks(window);
+  if (events.length > 10000) throw Error("Batch too large");
+  const releases = new Map<string, Release>();
+  const groups = new Map<string, Group>();
+  const spans = new Map<string, Span[]>();
+  const stacks = new Map<string, Stack[]>();
+  let stackBudget = 50000;
+  const logs: (Extract<Event, { kind: "log" }> & { label: string | null })[] =
+    [];
+  const { from, to, environment, project } = window;
+  const rows = events.map(decode).sort((a, b) => a.at - b.at);
+  for (const row of rows) {
+    if (
+      row.project !== project ||
+      row.environment !== environment ||
+      row.at < from ||
+      row.at >= to
+    )
+      throw Error("Outside diagnostic window");
+    const { release, at, runtime, operation } = row;
+    let summary = releases.get(release);
+    if (!summary) {
+      summary = {
+        release,
+        first: at,
+        last: at,
+        deployments: [],
+        errors: 0,
+        checks: new Map(),
+      };
+      releases.set(release, summary);
+    }
+    summary.last = at;
+    const book = books.get(release + "/" + runtime);
+    switch (row.kind) {
+      case "span": {
+        if (row.trace) {
+          const list = spans.get(row.trace) ?? [];
+          list.push(row);
+          spans.set(row.trace, list);
+        }
+        break;
+      }
+      case "profile": {
+        stackBudget -= row.stack.length;
+        if (stackBudget < 0) throw Error("Too many profile frames");
+        const key = [release, runtime, operation, row.trace ?? row.mode].join(
+          "/",
+        );
+        const list = stacks.get(key) ?? [];
+        list.push(row);
+        stacks.set(key, list);
+        break;
+      }
+      case "deploy":
+        summary.deployments.push(at);
+        break;
+      case "job":
+      case "uptime": {
+        const key = [row.kind, runtime, operation].join("/");
+        const c = summary.checks.get(key) ?? {
+          kind: row.kind,
+          runtime,
+          operation,
+          total: 0,
+          failed: 0,
+        };
+        c.total++;
+        if (!row.ok) c.failed++;
+        summary.checks.set(key, c);
+        break;
+      }
+      case "error": {
+        summary.errors++;
+        const id = issueID(row);
+        let group = groups.get(id);
+        if (!group) {
+          group = {
+            id,
+            first: at,
+            last: at,
+            occurrences: [],
+            trend: Array<number>(24).fill(0),
+            releases: new Map(),
+          };
+          groups.set(id, group);
+        }
+        group.last = at;
+        group.trend[Math.floor(((at - from) * 24) / (to - from))]++;
+        const totals = group.releases.get(release) ?? {
+          release,
+          first: at,
+          last: at,
+          count: 0,
+        };
+        totals.count++;
+        totals.last = at;
+        group.releases.set(release, totals);
+        group.occurrences.push({
+          at,
+          release,
+          trace: row.trace,
+          frames: row.frames.map(([symbol, line]) => ({
+            symbol,
+            line,
+            label: book?.symbols.get(symbol) ?? null,
+          })),
+        });
+        break;
+      }
+      case "log":
+        logs.push({ ...row, label: book?.logs.get(row.code) ?? null });
+    }
+  }
+  return {
+    project,
+    environment,
+    from,
+    to,
+    timelines: Array.from(spans, ([id, entries]) => timeline(id, entries)),
+    profiles: Array.from(stacks.values(), (list) =>
+      profile(
+        list,
+        books.get(list[0].release + "/" + list[0].runtime)?.symbols,
+      ),
+    ),
+    releases: Array.from(releases.values(), (r) => ({
+      ...r,
+      checks: Array.from(r.checks.values(), (c) => ({
+        ...c,
+        failureRatio: c.failed / c.total,
+      })),
+    })),
+    groups: Array.from(groups.values(), (g) => ({
+      ...g,
+      releases: Array.from(g.releases.values()),
+      occurrences: g.occurrences.reverse(),
+    })),
+    logs,
+  };
+}
+
+export type ReplayStep = {
+  action: "view" | "select" | "submit" | "request" | "warning" | "fault";
+  code: number;
+  offsetMs: number;
+  durationMs?: number;
+};
+
+// Manual, content-free action history for a single approved browser trace.
+// The application supplies permission checks. No DOM, input or console hooks.
+export function interactionHistory(
+  scope: Pick<Scope, "project" | "environment" | "release">,
+  trace: string,
+  consent: () => boolean,
+  mayReview: () => boolean,
+) {
+  const { project, environment, release } = scope;
+  decode({
+    project,
+    environment,
+    release,
+    trace,
+    runtime: "browser",
+    operation: 1,
+    kind: "log",
+    code: 1,
+    level: "info",
+    at: Date.now(),
+  });
+  const steps: ReplayStep[] = [];
+  const started = performance.now();
+  let closed = false;
+  const expiry = setTimeout(clear, 300000);
+  function clear() {
+    closed = true;
+    steps.length = 0;
+    clearTimeout(expiry);
+  }
+  function allowed() {
+    try {
+      if (!closed && performance.now() - started < 300000 && consent() === true)
+        return true;
+    } catch {
+      // Permission callback failures end capture.
+    }
+    clear();
+    return false;
+  }
+  if (!allowed()) throw Error("Consent required");
+  return {
+    clear,
+    mark(action: ReplayStep["action"], code: number, durationMs?: number) {
+      if (
+        !allowed() ||
+        steps.length >= 256 ||
+        !validID(code) ||
+        !["view", "select", "submit", "request", "warning", "fault"].includes(
+          action,
+        )
+      )
+        return false;
+      if (action === "request") {
+        if (
+          durationMs === undefined ||
+          !Number.isInteger(durationMs) ||
+          durationMs < 0 ||
+          durationMs > 300000
+        )
+          return false;
+      } else if (durationMs !== undefined) return false;
+      const offsetMs = Math.round(performance.now() - started);
+      steps.push({
+        action,
+        code,
+        offsetMs,
+        ...(durationMs === undefined ? {} : { durationMs }),
+      });
+      return true;
+    },
+    review() {
+      if (!allowed()) return null;
+      try {
+        if (mayReview() !== true) return null;
+      } catch {
+        return null;
+      }
+      return {
+        project,
+        environment,
+        release,
+        trace,
+        steps: steps.map((step) => ({ ...step })),
+      };
+    },
+  };
+}

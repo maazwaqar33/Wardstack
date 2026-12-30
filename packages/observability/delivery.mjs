@@ -1,0 +1,220 @@
+// Optional Node adapter. A host-supplied transport decides where records go.
+// The app thread never opens a database or waits for a disk operation.
+import { Worker } from "node:worker_threads";
+import { randomBytes } from "node:crypto";
+
+const unavailable = () => new Error("Telemetry journal unavailable");
+
+async function journal(
+  { path, project, environment, source, key, policy },
+  role,
+) {
+  const worker = new Worker(new URL("./journal.mjs", import.meta.url), {
+    workerData: { path, project, environment, source, key, policy, role },
+  });
+  const calls = new Map();
+  let ticket = 0;
+  let stopped = false;
+  function stop() {
+    stopped = true;
+    for (const call of calls.values()) call.reject(unavailable());
+    calls.clear();
+  }
+  worker.on("error", stop);
+  worker.on("exit", stop);
+  worker.on("message", ({ ticket, failed, value }) => {
+    const call = calls.get(ticket);
+    if (!call) return;
+    calls.delete(ticket);
+    if (failed) call.reject(unavailable());
+    else call.resolve(value);
+  });
+  const count = await new Promise((resolve, reject) =>
+    calls.set(0, { resolve, reject }),
+  );
+  function send(op, fields = {}) {
+    return new Promise((resolve, reject) => {
+      if (stopped || (op !== "close" && calls.size >= 132)) throw unavailable();
+      const id = ++ticket;
+      calls.set(id, { resolve, reject });
+      try {
+        worker.postMessage({ ticket: id, op, ...fields });
+      } catch {
+        calls.delete(id);
+        reject(unavailable());
+      }
+    });
+  }
+  let closing;
+  function close() {
+    if (!closing) {
+      closing = send("close").finally(() => worker.terminate());
+      stopped = true;
+    }
+    return closing;
+  }
+  return { count, send, close, available: () => !stopped };
+}
+
+const bounded = (line) =>
+  typeof line === "string" && line.length <= 2049 && line.endsWith("\n");
+
+// Use one instance per authenticated source. Admit callers only after the
+// host resolves the source and project from its own authorization context.
+export async function openInbox(options, authorize) {
+  function reviewer(action) {
+    const actor = authorize?.(action);
+    if (!Number.isSafeInteger(actor) || actor < 1 || actor > 65535)
+      throw unavailable();
+    return actor;
+  }
+  const db = await journal(options, "receiver");
+  let stored = 0,
+    duplicates = 0,
+    rejected = 0;
+  return {
+    async receive({ id, line } = {}) {
+      try {
+        if (
+          typeof id !== "string" ||
+          !/^[a-f0-9]{32}$/.test(id) ||
+          !bounded(line)
+        )
+          throw unavailable();
+        const result = await db.send("put", { id, line });
+        if (result === "stored") stored++;
+        else if (result === "duplicate") duplicates++;
+        else throw unavailable();
+        return id;
+      } catch {
+        rejected++;
+        return null;
+      }
+    },
+    async issues(after = 0) {
+      reviewer("read");
+      return db.send("issues", { after });
+    },
+    async decide({ id, version, action, value, targetVersion }) {
+      if (
+        !["assign", "note", "resolve", "reopen", "merge"].includes(action) ||
+        typeof id !== "string" ||
+        id.length > 64 ||
+        !Number.isSafeInteger(version) ||
+        (targetVersion !== undefined && !Number.isSafeInteger(targetVersion)) ||
+        (value != null &&
+          !Number.isInteger(value) &&
+          !(typeof value === "string" && value.length <= 64))
+      )
+        throw unavailable();
+      const actor = reviewer(action);
+      return db.send("decide", {
+        decision: { id, version, actor, action, value, targetVersion },
+      });
+    },
+    read: (after = 0) => db.send("read", { after }),
+    expireBefore: (cutoff) => db.send("expire", { cutoff }),
+    counts: () => ({ stored, duplicates, rejected, available: db.available() }),
+    close: db.close,
+  };
+}
+
+export async function openOutbox(options, deliver) {
+  if (typeof deliver !== "function") throw unavailable();
+  const db = await journal(options, "sender");
+  let queued = db.count,
+    writing = 0,
+    dropped = 0,
+    delivered = 0,
+    retries = 0;
+  let busy = false,
+    closed = false,
+    delay = 0,
+    timer,
+    attempt;
+  function schedule() {
+    if (closed || busy || timer || !queued || !db.available()) return;
+    timer = setTimeout(pump, delay);
+  }
+  async function pump() {
+    timer = undefined;
+    if (closed) return;
+    busy = true;
+    let timeout;
+    try {
+      const row = await db.send("next");
+      if (!row || closed) return;
+      attempt = new AbortController();
+      const signal = attempt.signal;
+      // Never overlap attempts if a faulty transport ignores cancellation.
+      timeout = setTimeout(() => attempt.abort(), 5000);
+      const { id, line } = row;
+      const receipt = await deliver({ id, line }, signal);
+      if (closed || signal.aborted || receipt !== id) throw unavailable();
+      const removed = await db.send("ack", { id });
+      if (removed !== 1) throw unavailable();
+      queued--;
+      delivered++;
+      delay = 0;
+    } catch {
+      if (!closed) {
+        retries++;
+        delay = delay ? Math.min(delay * 2, 60000) : 1000;
+      }
+    } finally {
+      clearTimeout(timeout);
+      attempt = undefined;
+      busy = false;
+      schedule();
+    }
+  }
+  function sink(line) {
+    if (
+      closed ||
+      !db.available() ||
+      !bounded(line) ||
+      writing >= 128 ||
+      queued + writing >= 2048
+    ) {
+      dropped++;
+      return false;
+    }
+    const id = randomBytes(16).toString("hex");
+    writing++;
+    db.send("put", { id, line }).then(
+      (result) => {
+        writing--;
+        if (result === "stored") queued++;
+        else dropped++;
+        schedule();
+      },
+      () => {
+        writing--;
+        dropped++;
+      },
+    );
+    return true;
+  }
+  schedule();
+  return {
+    sink,
+    counts: () => ({
+      writing,
+      queued,
+      delivered,
+      dropped,
+      retries,
+      retryDelayMs: delay,
+      timedOut: attempt?.signal.aborted ?? false,
+      available: db.available(),
+    }),
+    close() {
+      closed = true;
+      clearTimeout(timer);
+      attempt?.abort();
+      // The worker processes already posted writes before closing. Undelivered
+      // entries remain in the journal and are retried on the next open.
+      return db.close();
+    },
+  };
+}

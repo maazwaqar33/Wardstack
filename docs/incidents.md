@@ -27,7 +27,11 @@ Reloading resets sample decisions. **Blocked** describes the review only and has
 
 On the sample overview select **Preview response** on a critical row. Other active cases offer **Response preview** inside incident details. Try the first two rows to compare a protected service account with a hypothetical 15-minute watch. The sample illustrates potential workflows using local examples only.
 
-In the owner console, open **Response previews**, choose **Open** or **In review**, then select an incident. Review the source or location, case version, policy version, check time, impact, rollback limits and verification steps. **Cancel preview** or Escape discards the preview and returns focus to the originating control. Changing cases also cancels a pending read. Refresh the list if the incident changes.
+In the owner console, open **Incident review**. Search by type or filter by state, priority, rule and source. Select an incident, then expand **Response preview**. Review the source or location, case version, policy version, check time, impact, rollback limits and verification steps. **Cancel preview** or Escape discards the preview and returns focus to the originating control. Changing cases also cancels a pending read. Refresh the list if the incident changes.
+
+For an eligible source with complete evidence, **Rehearse approvals** opens a local exercise. Two fictional reviewers have five minutes. Try the safety checks, simulate a result, then choose a successful check or work through rollback. Leaving the detail discards the exercise. It cannot grant approval or execute a command.
+
+**Start review**, **Resolve**, **Dismiss** and **Reopen incident** are separate controls that update real case records in the authenticated console. Read **Evidence** and **Owner history** before making a decision. If the version changes, return to the list and reload. A lost reply can leave the outcome uncertain. Check the history before repeating a decision.
 
 Policy version 1 evaluates the same read-only database snapshot as the incident detail. Each result describes the evidence at lookup time. The console has no response execution, approval or rollback endpoint. Opening and cancelling previews leave case state, history, notifications, accounts and agents unchanged. No new database grants or migrations are required.
 
@@ -50,6 +54,8 @@ Build the [Linux commands](integrations.md#prepare-an-installation), back up the
 
 With the detector credential set in `WARDSTACK_DB_PASSWORD_FILE`, run one pass using `bin/detect -workspace 1 -location 1`. Substitute the authorized IDs. Add `-watch` to repeat 30 seconds after each pass. Each rule has six seconds and processes at most 100 changed groups per pass. Run another pass to continue after a backlog. Errors indicate incomplete coverage. This experimental worker does not guarantee detection after outages exceeding its lookback.
 
+The optional `-watch -fast` mode checks for changed records every three seconds between successful full passes. It uses a shared 1.5 second budget per extra pass. A rule with more than 10,000 input rows falls back to the ordinary cadence for that interval. The preflight counts all scoped gaps and one day of denials input and heartbeats. Delayed commits can miss a fast check. The regular pass remains authoritative. This option awaits load and latency testing. Leave it disabled until measured for the installation.
+
 ## Rule decisions
 
 | Version 1 rule | Evidence and grouping | Priority |
@@ -66,7 +72,7 @@ Repeated evaluation keeps a single case per scope, source, rule version and time
 
 Use the exact console origin and an active owner session. The service supplies the workspace and location. The list is live. Reload the first page after a change.
 
-- `GET /v1/incidents` returns open cases ordered by priority then descending ID. Priority 1 is high and 2 is medium. Optional `state` values are `open`, `investigating`, `resolved` and `dismissed`. Use `limit` from 1 to 100, default 25. Continue with the returned `next` token as the only `cursor` parameter.
+- `GET /v1/incidents` returns open cases ordered by priority then descending ID. Priority 1 is high and 2 is medium. Optional `state` values are `open`, `investigating`, `resolved` and `dismissed`. Optional filters include `priority` (1 or 2), positive `source`, `rule` (one code in the table above) and `q` (up to 48 printable ASCII characters, matched case-insensitively against fixed rule titles and codes). Use `limit` from 1 to 100, default 25. Continue with the returned `next` token as the only `cursor` parameter.
 - `GET /v1/incidents?id=42` returns the case summary, up to 25 supporting observations and the last 50 owner decisions. The `response_preview` field contains the [policy result](#preview-a-response) with `execution_enabled` fixed to false. An absent source indicates a location-wide rule. A partial evidence flag can mean that records aged out or exceeded the response limit. A partial history flag indicates older decisions exist.
 - `POST /v1/incidents` accepts a JSON object with string fields `id`, `version`, `action` and `reason`. Use the current version, `Content-Type: application/json`, matching Origin and `X-Wardstack: 1`. A 409 means the version or transition is invalid. Reload the detail before deciding again. Each successful change commits the case, owner decision and audit entry together.
 

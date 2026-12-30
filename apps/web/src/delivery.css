@@ -95,3 +95,15 @@
     flex-wrap: wrap;
   }
 }
+.delivery-report .delivery-title button {
+  color: var(--delivery-accent);
+  font-weight: 640;
+  padding: 0 4px;
+  width: auto;
+  min-height: 40px;
+  background: transparent;
+  border: none;
+}
+.delivery-report .delivery-title button:hover {
+  text-decoration: underline;
+}

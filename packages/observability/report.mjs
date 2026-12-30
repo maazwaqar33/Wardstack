@@ -1,7 +1,15 @@
 // One project/environment per invocation. No network, files or long-lived state.
-import { decode, report } from "./index.ts";
+import { decode, report, reliability } from "./index.ts";
+import { diagnostics } from "./diagnostics.ts";
 
 async function readBatch() {
+  const scheduled = process.argv[2] === "--reliability";
+  const detailed = process.argv[2] === "--diagnostics";
+  const configured = scheduled || detailed;
+  if (process.argv.length !== (configured ? 3 : 2)) throw Error();
+  let policy;
+  const limit = () =>
+    configured && policy === undefined ? (detailed ? 32768 : 16384) : 2048;
   const rows = [];
   let pending = "";
   let bytes = 0;
@@ -11,17 +19,22 @@ async function readBatch() {
     if (bytes > 4 * 1024 * 1024) throw Error();
     const lines = (pending + chunk).split("\n");
     pending = lines.pop();
-    if (pending.length > 2048) throw Error();
+    if (pending.length > limit()) throw Error();
     for (const raw of lines) {
       const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
-      if (line.length > 2048 || rows.length >= 10000) throw Error();
+      if (line.length > limit() || rows.length >= 10000) throw Error();
       const data = JSON.parse(line);
       // Compact encoder output only. This also rejects repeated JSON keys.
       if (JSON.stringify(data) !== line) throw Error();
-      rows.push(decode(data));
+      if (configured && policy === undefined) policy = data;
+      else rows.push(decode(data));
     }
   }
   if (pending) throw Error();
+  if (detailed)
+    return { ...report(rows), diagnostics: diagnostics(rows, policy) };
+  if (scheduled)
+    return { ...report(rows), reliability: reliability(rows, policy) };
   return report(rows);
 }
 

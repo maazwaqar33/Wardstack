@@ -15,10 +15,10 @@ import (
 	"github.com/maazwaqar33/Wardstack/internal/store"
 )
 
-func (q queue) batch(ctx context.Context, send func(context.Context, job) error) error {
+func (q queue) batch(ctx context.Context, send func(context.Context, job) error, routing policy) error {
 	var incomplete bool
 	for i := 0; i < 10 && ctx.Err() == nil; i++ {
-		j, err := q.claim(ctx)
+		j, err := q.claim(ctx, routing.quiet(time.Now()))
 		if errors.Is(err, sql.ErrNoRows) {
 			break
 		}
@@ -73,8 +73,23 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	routing, err := loadPolicy(relay.to)
+	if err != nil {
+		return err
+	}
+	send := func(ctx context.Context, j job) error {
+		destination := routing.route(*relay, j)
+		return destination.send(ctx, j)
+	}
+	var nextReport time.Time
 	for {
-		err = q.batch(ctx, relay.send)
+		err = q.batch(ctx, send, routing)
+		if time.Now().After(nextReport) && ctx.Err() == nil {
+			if reportErr := q.reportFailure(ctx); reportErr != nil {
+				err = errors.Join(err, reportErr)
+			}
+			nextReport = time.Now().Add(15 * time.Minute)
+		}
 		if ctx.Err() != nil {
 			return nil
 		}

@@ -1,6 +1,6 @@
 # Wardstack development checklist
 
-Last reviewed 29 December 2026. **Active phase · 1 — Core platform.** Phase 2 work already in the tree is recorded below. Further expansion waits for the Phase 1 exit review.
+Last reviewed 30 December 2026. **Phases 1 and 2 are in development.** Module testing is deferred by owner request. Release decisions remain in phase order.
 
 ## How to read this tracker
 
@@ -8,26 +8,49 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 | Phase | Verified checks | Open checks | Decision |
 | --- | ---: | ---: | --- |
-| Phase 1 — Core platform | 41 | 42 | Active |
-| Phase 2 — Application monitoring and network protection | 9 | 39 | Paused |
+| Phase 1 — Core platform | 48 | 35 | In development |
+| Phase 2 — Application monitoring and network protection | 9 | 39 | In development |
 | Phase 3 — Database, identity, cloud and data protection | 0 | 22 | Waiting |
 | Phase 4 — Advanced detection, investigation and response | 0 | 13 | Waiting |
 | Phase 5 — Enterprise infrastructure and mobility | 0 | 11 | Waiting |
 | Final integration and handover | 0 | 5 | Waiting |
-| **All checks** | **50** | **132** | **0 of 5 phases accepted** |
+| **All checks** | **57** | **125** | **0 of 5 phases accepted** |
 
 **Why Phase 1 is open.** Scheduled reviews previously covered the right of an agent to report. Linux account grants are separate. The dashboard is still a demonstration, response actions are previews, and the package has not completed a full clean-host recovery drill. The earlier tracker counted whole areas as soon as any part worked.
 
 ## What to do first
 
-1. **Developers** work down Phase 1 in order. Start with the approval and inventory flow, account evidence and the missing assessment rules. Continue with incidents, delivery, recovery and the release tests. Repeat the relevant negative tests after each change.
-2. **Owner** can review the [sample workflows](preview.md) immediately. On desktop and mobile, find a new administrator, open incident evidence, inspect a response preview, then resolve and reopen a sample case. Record any confusing step. No credentials or production data are needed.
+1. **Developers** continue with named operators and device scope, approved account snapshots and persistent assessment history. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
 
 **Proposed lab targets.** Revisit the budgets with the owner on representative hardware. Measure 30 minutes of idle agent operation against 1% of one CPU core, 64 MiB RSS and 2 KiB/s. Then exercise ten synthetic agents at 100 events per second in aggregate for 30 minutes and a one-minute burst at 500 per second. Reconcile acknowledged IDs, deferrals and duplicates. Measure p95 time to a case against five seconds and missed heartbeat notification against two reporting intervals plus 15 seconds. Use a safe resource limit and stop on disk or memory pressure. These are targets, not capacity claims.
 
 **Deferred integration.** The owner requested sample dashboard data during development. Use isolated synthetic data for acceptance. Live dashboard connection stays on the final integration checklist. No permission to read real systems or execute response actions is implied.
+
+## Module testing order
+
+Every entry below awaits a run against the updated build. Earlier demonstrations remain recorded as historical evidence. Each row points to the corresponding checklist and adds no extra checks to the totals.
+
+| Order | Module | Work in the tree | Next acceptance work |
+| --- | --- | --- | --- |
+| 1 | 1A · Owner access | Installation and certificate scope review | Confirm setup, wrong scope rejection, recovery and revocation with two devices |
+| 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling and comparison | Exercise missed samples, changes, partial coverage, source isolation and memory pressure |
+| 3 | 1C · Incidents | Indexed change hints, optional faster polling, case filters, history and owner decisions | Measure latency and query plans under skew. Verify pagination, version conflicts and permissions |
+| 4 | 1D · Delivery and response | UTC quiet periods, alternate retry mailbox, local failure reminders, direct incident links and two-reviewer exercise | Use a local mail sink. Verify retry boundaries, rollback rehearsal, protected cases and ambiguous delivery |
+| 5 | 1D–1E · Recovery and deployment | Existing archive, package and Compose paths | Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
+| 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
+| 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, release codebooks, occurrence trends, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
+| 8 | 2D · Reliability | Passive deadlines, maintenance and routing decisions | Verify conflicts, repeated reports and delivery handoff before connecting a route |
+| 9 | 2E · Approved integrations | Requirements listed below | Implement and review authorized inputs separately before combined acceptance |
+
+### Evidence recorded before testing was deferred
+
+- Setup and enrollment screens used synthetic browser credentials at 320, 360 and 1280 pixels. Separate startup checks rejected missing, public and mismatched listener settings. Password boundaries, two lockout intervals, recovery, session replacement and logout used synthetic credentials. Physical devices and end-to-end installation remain open.
+- CPU-01, MEM-01 and DISK-01 covered the five result states, evidence and follow-up comparisons. Browser exercises included hidden-tab pause, malformed responses and source changes. These results concern in-view comparisons only.
+- For each of the three version 1 detection rules, eight synthetic examples produced four true positives, three true negatives and one unknown. Precision and recall were 100% on the seven labeled examples per rule. The unknown share was 12.5%. The sample is too small for deployment predictions. All 12 expected cases were visible by 28.916 seconds on the regular schedule. A buffered delivery case took 28.189 seconds after receipt. The five-second target remains unmet. The new optional polling mode has no timing result.
+- Earlier passive schedules exercised timeouts, gaps, maintenance, recovery, decision IDs and report limits. No live probes or escalation messages were sent. The later diagnostics, policy and journal work still needs its first module run.
 
 ## Phase 1 — Core platform
 
@@ -40,11 +63,11 @@ A check means the specific result described was demonstrated. An unchecked box m
 - [x] Exercise password plus passkey login, origin checks, session expiry controls, logout, throttling and audit events in the lab.
 - [x] Replace a simulated authenticator, deny the old one and recover with two distinct credentials.
 - [ ] Guide a first install through organization, locations, profile, trusted networks, HTTPS, recovery and scope review.
-- [ ] Show the permissions, expected overhead, retention and coverage of every enabled source before approval.
+- [x] Show the permissions, expected overhead, retention and coverage of every enabled source before approval. The current enrollment covers the Linux agent.
 - [ ] Add named operator accounts, scoped roles, management-device registration and revocation.
 - [ ] Require renewed authentication for privileged changes and verify least privilege across operators and locations.
-- [ ] Exercise password policy, credential rotation, session termination and owner recovery under repeated lockouts.
-- [ ] Confirm safe first-run defaults and denial of public management access on each installation profile.
+- [x] Exercise password policy, credential rotation, session termination and owner recovery under repeated lockouts.
+- [x] Confirm safe first-run defaults and denial of public management access on each installation profile.
 - [ ] Complete the physical authenticator and lost-device recovery drill with the owner.
 
 ### 1B · Linux agent, inventory and assessments
@@ -66,9 +89,9 @@ A check means the specific result described was demonstrated. An unchecked box m
 - [ ] Record approved OS, software, service and configuration baselines. Distinguish changed, missing and unsupported evidence.
 - [ ] Add scoped authentication, process and service change events and file integrity evidence.
 - [ ] Report collector integrity, unsupported platforms, suppressed signals and independent evidence gaps.
-- [ ] Add a versioned assessment catalog with applicability, rule references, severity, confidence and ownership.
-- [ ] Support pass, fail, partial, unknown and not-applicable findings with evidence and remediation verification.
-- [ ] Schedule bounded assessments and compare new findings, regressions and resolved findings against the prior baseline.
+- [x] Add a versioned assessment catalog with applicability, rule references, severity, confidence and ownership.
+- [x] Support pass, fail, partial, unknown and not-applicable findings with evidence and remediation verification.
+- [x] Schedule bounded assessments and compare new findings, regressions and resolved findings against the prior baseline. The owner view retains comparisons only while open.
 - [ ] Test mixed agent versions and verify thresholds under realistic memory, disk and queue pressure.
 
 ### 1C · Storage, event search and cases
@@ -82,9 +105,9 @@ A check means the specific result described was demonstrated. An unchecked box m
 - [x] Verify priority, evidence, case history, ownership, dismissal, resolution and automatic reopening.
 - [x] Exercise concurrent detection and stale decisions against MySQL.
 - [ ] Normalize additional event types and correlate related sources with explicit evidence and confidence.
-- [ ] Add structured filters for event kind, risk, outcome and bounded text summaries where authorized.
+- [ ] Add structured filters for event kind, risk, outcome and bounded text summaries where authorized. Case filters are implemented. Event search and acceptance remain open.
 - [ ] Measure incident and inventory query plans under skew, deep pagination and concurrent updates.
-- [ ] Record per-rule precision, recall, unknown rate and alert latency with labeled synthetic fixtures.
+- [x] Record per-rule precision, recall, unknown rate and alert latency with labeled synthetic fixtures.
 - [ ] Support cross-operator assignment, escalation, duplicate grouping and audited false-positive review.
 
 ### 1D · Notifications, response and recovery
@@ -131,14 +154,14 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## Phase 2 — Application monitoring and network protection
 
-Resume after Phase 1 acceptance. Work in the order below. The first four areas already contain isolated work. Keep each integration disabled until its own data and permissions have been reviewed.
+Development proceeds alongside Phase 1. Release acceptance follows Phase 1. Keep each integration disabled until its own data and permissions have been reviewed.
 
 ### 2A · Projects, intake and privacy
 
 - [x] Run opt-in [browser, Node and PHP adapters](application-health.md) with synthetic data and a local sink.
 - [x] Bound offline batches by count, line length and size. Reject unexpected fields, duplicate keys and mixed scope.
 - [x] Record accepted and dropped events and contain a failing sink in the tested adapters.
-- [ ] Add project onboarding for service, environment, deployment, data fields, permissions and sampling.
+- [ ] Add project onboarding for service, environment, deployment, data fields, permissions and sampling. The local policy form awaits verification.
 - [ ] Isolate authenticated intake by project and environment with per-source limits and credential revocation.
 - [ ] Add asynchronous bounded queues, encrypted spooling, retry backoff, idempotent receipt and visible losses.
 - [ ] Minimize before capture and again at intake. Verify exclusion of secrets, personal identifiers, bodies, cookies, query values, SQL parameters and source.
@@ -151,7 +174,7 @@ Resume after Phase 1 acceptance. Work in the order below. The first four areas a
 - [x] Group offline errors by runtime, operation, error category and top symbol across releases.
 - [x] Show sample occurrence counts, first and last observation, numeric frames, activity and release filters.
 - [x] Exercise sample assignment, resolution, reopening, no-telemetry guidance and returning to the selected issue.
-- [ ] Persist issue history, assignment, comments, status, duplicate merging and regression detection.
+- [ ] Persist issue history, assignment, comments, status, duplicate merging and regression detection. The local Node inbox has bounded history and coded notes for a single deployment. Integration and testing remain open.
 - [ ] Map approved frame identifiers, linked causes and breadcrumbs to private release artifacts. Exclude source by default.
 - [ ] Add frequency trends, occurrence drill-down, affected sessions where permitted, crash diagnostics and user feedback.
 - [ ] Compare releases using deployment markers, adoption, failure rates and regression alerts.
@@ -173,7 +196,7 @@ Resume after Phase 1 acceptance. Work in the order below. The first four areas a
 
 - [x] Aggregate passive job and availability checks with failure counts and recovery timestamps.
 - [x] Exercise sample uptime and worker history with filters, latest results and empty states.
-- [ ] Configure approved service checks and scheduled job expectations with timeouts, missed check-ins and outage history.
+- [ ] Configure approved service checks and scheduled job expectations with timeouts, missed check-ins and outage history. Offline schedules exist. Operational configuration remains open.
 - [ ] Add maintenance windows, alert routing, deduplication, escalation and recovery notices.
 - [ ] Provide saved queries, custom dashboards, issue links, notification preferences and project administration.
 - [ ] Test direct navigation and measure interactions, completion time and errors for common investigations.
@@ -274,7 +297,7 @@ For **each phase**, record the release revision, environment, approvals, test da
 | Phase | Synthetic evidence | Owner review | Release decision |
 | --- | --- | --- | --- |
 | 1 | See results below. Operational drills remain. | Hardware, workflow and recovery checks pending | Open |
-| 2 | Offline adapters and sample UI only | Pending | Paused |
+| 2 | Earlier offline adapter, scheduling and sample UI evidence. New modules await testing. | Pending | Open |
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |

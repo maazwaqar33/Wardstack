@@ -1,0 +1,73 @@
+.inventory-rules .checks-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 16px 0 6px;
+}
+.inventory-rules .checks-title span,
+.inventory-rules .rule-line {
+  font-size: 12px;
+  color: var(--muted);
+}
+.inventory-rules .rule-outcome {
+  margin-left: auto;
+  text-align: right;
+  color: var(--muted);
+  font-size: 12px;
+}
+.inventory-rules .rule-outcome[data-state="Fail"] {
+  color: var(--block, #904600);
+}
+.inventory-rules .rule-outcome[data-state="Pass"] {
+  color: var(--resolve, var(--ok));
+}
+.inventory .inventory-rules summary svg {
+  margin: 0;
+  flex-shrink: 0;
+}
+.inventory-rules .rule-evidence {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  font-size: 12.5px;
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  margin: 0 0 12px;
+}
+.inventory-rules .rule-current {
+  font-weight: 600;
+}
+.inventory-rules .rule-guidance {
+  border-top: 1px solid var(--rule);
+  padding-top: 7px;
+}
+.inventory-watch {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.inventory-watch label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  cursor: pointer;
+}
+.inventory-watch input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.inventory-watch small {
+  font-size: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  .inventory-rules .rule-outcome[data-state="Fail"] {
+    color: var(--block, #ffcb89);
+  }
+}

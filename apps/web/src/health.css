@@ -296,3 +296,241 @@
     font-size: 12px;
   }
 }
+.ah-checks h3 {
+  margin: 14px 0 6px;
+  font-size: 14px;
+}
+.ah-schedule {
+  border-block: 1px solid var(--border);
+  padding-bottom: 14px;
+}
+.ah-schedule article {
+  background: var(--soft);
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.ah-schedule article + article {
+  margin-top: 10px;
+}
+.ah-schedule p {
+  margin: 4px 0 8px;
+}
+.ah-schedule ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ah-schedule li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 10px;
+  padding: 4px 0;
+  color: var(--body);
+}
+.ah-compare {
+  padding: 0 18px;
+}
+.ah-compare summary {
+  cursor: pointer;
+  color: var(--link);
+  font-weight: 600;
+  line-height: 1.45;
+  padding: 13px 0;
+}
+.ah-compare > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr));
+  gap: 10px;
+  margin: 10px 0 16px;
+}
+.ah-compare article {
+  padding: 12px;
+  background: var(--soft);
+  border-radius: 10px;
+}
+.ah-compare p {
+  margin: 2px 0 0;
+}
+.ah-frequency {
+  display: flex;
+  gap: 3px;
+  height: 32px;
+  align-items: end;
+  margin: 14px 0 4px;
+}
+.ah-frequency i {
+  flex: 1;
+  min-width: 1px;
+  background: var(--violet);
+  border-radius: 2px;
+}
+.ah-frequency i[data-empty="true"] {
+  background: var(--border);
+}
+.ah-occurrence {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 14px 0;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.ah-occurrence select {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  padding: 0 8px;
+  min-height: 40px;
+  border-radius: 9px;
+  background: var(--surface);
+  font-weight: 500;
+}
+@media (max-width: 760px) {
+  .ah-occurrence select {
+    width: 100%;
+    min-height: 44px;
+  }
+  .ah-compare {
+    padding: 0 12px;
+  }
+}
+.ah-span small {
+  grid-column: 1 / -1;
+}
+.ah-profiler {
+  font-size: 13px;
+  margin-top: 16px;
+  padding-block: 4px;
+  border-block: 1px solid var(--border);
+}
+.ah-profiler summary {
+  font-weight: 600;
+  color: var(--link);
+  cursor: pointer;
+  padding-block: 12px;
+}
+.ah-flame {
+  position: relative;
+  margin-block: 12px;
+}
+.ah-flame button {
+  position: absolute;
+  height: 34px;
+  background: color-mix(in srgb, var(--violet) 16%, var(--surface));
+  border: 1px solid var(--surface);
+  color: var(--body);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  padding: 0;
+  border-radius: 6px;
+}
+.ah-flame button[aria-pressed="true"] {
+  background: var(--link);
+  color: var(--surface);
+}
+.ah-call {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.ah-call code {
+  overflow-wrap: anywhere;
+}
+.ah-call span {
+  white-space: nowrap;
+}
+.ah-setup,
+.ah-project > label,
+.ah-project fieldset label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  min-height: 38px;
+}
+.ah-setup {
+  color: var(--link);
+  font-weight: 600;
+  padding-inline: 8px;
+}
+.ah-project {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.ah-project p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ah-project-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  gap: 12px;
+}
+.ah-project-fields label,
+.ah-project .ah-policy {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ah-project-fields input,
+.ah-project-fields select,
+.ah-project textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  background: var(--surface);
+  color: var(--body);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  min-height: 40px;
+}
+.ah-project fieldset {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  min-width: 0;
+}
+.ah-project legend {
+  font-weight: 600;
+  font-size: 14px;
+}
+.ah-project input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--link);
+}
+.ah-project textarea {
+  font-family: monospace;
+  resize: vertical;
+}
+.ah-replay {
+  background: var(--soft);
+  padding: 12px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+}
+.ah-replay input {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  accent-color: var(--link);
+}
+.ah-replay button {
+  color: var(--link);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 8px;
+  margin: 0 6px 6px 0;
+  border-radius: 8px;
+  min-height: 40px;
+}

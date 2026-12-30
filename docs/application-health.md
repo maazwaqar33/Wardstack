@@ -5,9 +5,16 @@ The [web preview](../README.md#try-it-locally) and the offline reporting command
 ## Review the sample
 
 1. Open **App health**. Select a release or time window. The first open issue shows its latest stack trace and the activity carrying the same trace ID. Frame names and warning labels come from the sample's local codebook.
-2. Choose a different issue. **Assign** toggles ownership. **Resolve** moves it to **Resolved**, where **Reopen** returns it to the open list. Decisions stay in memory until the preview reloads.
-3. Select **Uptime checks** or **Receipt worker** for the most recent five observations. The percentage is the share of successful checks in the selected window. Unobserved time is unknown.
-4. Choose **Staging** for the no-telemetry state. Use **Show production sample** to return. Both environments are examples.
+2. Select an occurrence to see the corresponding release, stack and timeline. **CPU profile** opens the sample flame graph and call tree. Select a frame to compare inclusive and self time. **Session replay** starts at the checkout error. Play the example from the beginning or move between actions. The preview never records visitors.
+3. Choose a different issue. **Assign** toggles ownership. **Resolve** moves it to **Resolved**, where **Reopen** returns it to the open list. Decisions stay in memory until the preview reloads.
+4. Select **Uptime checks** or **Receipt worker** for the most recent five observations. The percentage is the share of successful checks in the selected window. Unobserved time is unknown.
+5. Choose **Staging** for the no-telemetry state. Use **Show production sample** to return. Both environments are examples.
+
+## Configure the project
+
+**Project setup** creates a local policy for a browser or Node adapter. Enter numeric project and service IDs, deployment, runtime and release. Choose approved signal types and a sampling percentage. Copy the generated policy into the private deployment configuration. The form stores nothing and makes no network request.
+
+Call `projectMonitor(policy, sink)` from the TypeScript module to enforce these choices. Its `record`, `exception` and `start` methods follow the example below. A random trace ID gives consistent sampling across calls within a trace. Unlinked observations are sampled independently. Enabled deployments, jobs and uptime checks bypass random sampling. Clear their checkboxes to omit them. Inspect `counts()` for suppressed and sampled-out records, both included in dropped totals. Calling `revoke()` stops that instance from admitting more events. It does not erase queued evidence or revoke a network credential.
 
 ## Instrument an isolated application
 
@@ -53,8 +60,9 @@ Each event contains a numeric project and operation (1–65535), environment (de
 
 | Kind | Payload | Interpretation |
 | --- | --- | --- |
-| error | Fault category and up to 12 numeric symbol/line pairs, innermost first | Groups by runtime, operation, category and top symbol across releases. Missing frames reduce precision. Only the latest frames are retained per group. |
+| error | Fault category and up to 12 numeric symbol/line pairs, innermost first | Groups by runtime, operation, category and top symbol across releases. Missing frames reduce precision. The basic summary keeps the latest frames. Diagnostics keeps each supplied occurrence. |
 | span | Category http, db, render or work and elapsed milliseconds | Nearest-rank p50 and p95 per runtime, operation and category. |
+| profile | Transaction or continuous mode, numeric stack, sample count and interval in microseconds | The host supplies already minimized stack counts. No runtime sampler starts automatically. |
 | log | Level info, warn or error and numeric code | No free text. |
 | uptime, job | Success boolean and elapsed milliseconds | Counts observed failures and reports the latest state and recovery. The host supplies these observations. |
 | deploy | No additional fields | Marks the release at the recorded time. |
@@ -71,4 +79,69 @@ node packages/observability/report.mjs < "$PRIVATE_BATCH"
 
 The reader takes compact JSON lines from the adapters. Each line must end with a newline. It rejects the whole batch on a malformed record, duplicate keys, unexpected fields, mixed scope or exceeded bounds. Limits are 2,048 characters per line, 4 MiB total and 10,000 events. Failures emit a generic diagnostic to standard error and a nonzero exit code. A valid empty stream returns a zero count and null scope. The report goes to standard output and may contain sensitive operational metadata. Restrict its destination and lifetime.
 
-Input order breaks ties between equal timestamps. Each accepted row counts once. Do not concatenate overlapping exports. The report covers only the supplied batch. There is no persisted issue lifecycle, automatic probing, replay capture, profiler, network listener or live dashboard connection. See [progress](progress.md) for remaining work.
+Input order breaks ties between equal timestamps. Each accepted row counts once. Do not concatenate overlapping exports. The report covers only the supplied batch. The reader has no persisted issue lifecycle, automatic probing, runtime sampler, network listener or live dashboard connection. See [progress](progress.md) for remaining work.
+
+## Evaluate passive schedules
+
+Open **Uptime checks** or **Receipt worker** with **All releases** selected to inspect missed check-ins, maintenance, outages and routing decisions. A release filter hides schedule analysis because filtering out another release can create artificial gaps.
+
+For a private offline batch, prepend one compact JSON policy line, then run `node packages/observability/report.mjs --reliability < "$PRIVATE_BATCH"`. The policy sets the project, environment and evaluation instant in Unix milliseconds. The following example monitors operation 5 hourly with five minutes of grace and a ten-second duration limit.
+
+```json
+{"project":1,"environment":"staging","asOf":1798502400000,"monitors":[{"kind":"job","operation":5,"intervalMs":3600000,"graceMs":300000,"timeoutMs":10000,"route":1,"escalateMs":1800000,"escalateRoute":2,"maintenance":[]}]}
+```
+
+- Configure 1–32 distinct kind and operation pairs. Use `job` or `uptime` and two different numeric route aliases (1–65535). Keep the policy within 16,384 characters and the complete stream within 4 MiB.
+- Intervals range from one second to 31 days. Grace is nonnegative and shorter than the interval. The timeout and escalation delay are positive, up to one day and 31 days respectively. All durations use integer milliseconds.
+- Each observation starts a new interval. A check exactly at the grace deadline is on time. A never-seen monitor remains unknown. A failed or over-time result opens an outage. Missed deadlines indicate reporting gaps. The next timely-duration success closes the episode. Equal timestamps with conflicting results, mixed scopes and observations after `asOf` invalidate the batch.
+- Supply up to 16 sorted, non-overlapping maintenance pairs `[start,end]` in Unix milliseconds. Windows include the start and exclude the end. They defer notices and preserve evidence. An outage that clears before notification stays silent. An unresolved outage escalates once after the first eligible notice. Recovery goes to previously notified routes.
+
+The optional `reliability` result includes the current state, missed counts, outage history and deterministic notice IDs. Evaluation uses only the supplied batch. Keep the full episode and the same policy when comparing repeated runs. Nothing is sent, scheduled in the background or persisted across invocations.
+
+## Inspect traces and profiles
+
+Run `node packages/observability/report.mjs --diagnostics < "$PRIVATE_BATCH"` with one compact policy line before the events. Use the same project and environment as the stream. For example, this policy names two symbols and a log code for one release.
+
+```json
+{"project":1,"environment":"staging","from":1798416000000,"to":1798502400000,"books":[{"runtime":"node","release":"1.0.0","symbols":[[41,"runJob"],[42,"priceOrder"]],"logs":[[9,"jobDelayed"]]}]}
+```
+
+- Use a window of one minute to 31 days, inclusive at the start and exclusive at the end. The policy line may contain up to 32,768 characters and 32 release/runtime codebooks. Each book supports up to 256 symbols and 256 log aliases. Use operator-approved identifiers of at most 40 letters, digits or underscores beginning with a letter. Unmapped IDs stay numeric.
+- Inspect 24 equal frequency intervals, individual occurrences, deployment markers, and failure ratios for observed checks per release. Empty intervals indicate missing observations. The report cannot infer user adoption or the fraction of affected sessions.
+- Supply a shared trace and optional `{ span, parent }` as the fourth argument of `start`. Use a distinct nonzero 16-digit lowercase hexadecimal span ID. Omit the parent at the root. Span timestamps represent completion. Diagnostics rejects cycles, duplicate IDs and ancestry deeper than 64 edges. A missing parent stays visible. Clock differences between hosts can distort the timeline.
+- For a transaction pass `{ kind: "profile", mode: "transaction", stack: [41,42], samples: 15, intervalUs: 1000 }` as the signal to `record` with its trace. For continuous aggregates omit the trace and use `continuous`. Stacks are root first, up to 32 numeric symbols each and 50,000 symbols per diagnostic batch. Sample counts range from 1 to 65,535 and intervals from 1 to 1,000,000 microseconds. Width shows sample weight. Concurrent work and sampling bias can separate this estimate from elapsed time.
+
+## Review a short action history
+
+The optional browser helper `interactionHistory(scope, trace, consent, mayReview)` in `diagnostics.ts` accepts project, environment and release, plus one trace ID. Provide separate permission callbacks. Call `mark(action, code, durationMs?)` only for approved numeric codes. Allowed actions are view, select, submit, request, warning and fault. Only request accepts a duration and requires one. No DOM, text fields, URL, screenshot, console content or automatic event capture is involved.
+
+The in-memory buffer stops at 256 actions and expires after five minutes. A failed consent check deletes the buffer. Call `clear()` immediately on withdrawal, sign-out or navigation. The host must authorize each `review()` and discard any returned copy when access ends. The helper has no remote viewer, playback service or durable storage. Real replay remains disabled pending privacy and access review.
+
+## Queue approved Node events locally
+
+The optional Linux Node 24 module `delivery.mjs` uses separate SQLite workers. This path awaits module testing. Use only isolated data. Neither journal opens a listener. The host must authenticate the sender, authorize the service and enforce transport limits before accepting an event.
+
+1. Prepare different empty files for sender and receiver outside the repository. Each requires an absolute canonical path, an owner-only directory and an owner-only regular file, for example modes 0700 and 0600. Use one running instance per file.
+2. Pass each side its own `{ path, project, environment, source, key, policy }`. Use the approved service ID as `source` and a separate random 32-byte Uint8Array key for each side, kept outside the journal. Supply a locally approved policy at both boundaries. The role, scope and policy are bound to the encrypted records. Drain before changing the policy or release and start new files. Preserve old keys for retained files.
+3. Await `openInbox(receiverOptions)`. For isolated local use, pass `record => inbox.receive(record)` as the second argument of `openOutbox(senderOptions, deliver)`. Await opening and pass `outbox.sink` to `projectMonitor`. A custom transport must honor the second argument, an AbortSignal, and return the exact ID only after durable acceptance.
+4. Read `outbox.counts()` alongside the adapter counters. A successful sink call reserves a memory slot. Up to 128 writes can await commit and a process crash can lose them. The sender holds up to 2,048 events. Disk errors and full buffers increment drops. Retries reuse the ID and back off from one second to one minute. The five-second abort requests cancellation. A transport that ignores cancellation can stall delivery.
+5. The inbox keeps up to 10,000 records and acknowledges identical duplicates. A conflicting ID fails. Page through `await inbox.read(after)` in sequence order, starting at zero and continuing from the last returned `seq`. Each page returns up to 100 records. Avoid logging lines or keys. Await `close()` on both sides, sender first. A later sender instance resumes committed unacknowledged records.
+
+Payloads use AES-256-GCM. File sizes, IDs, sequence and receipt times remain visible locally. Use `inbox.expireBefore(utcMilliseconds)` only for an approved deletion after checking holds and outstanding retries. It deletes up to 100 older receipts per call, including their duplicate protection. Automated holds, key rotation, backup reconciliation and integration with the owner database remain open.
+
+## Triage a local inbox
+
+The Node receiver maintains a separate encrypted issue summary for each error group in this deployment. Receipt and grouping commit together. Retried IDs count once while their receipts exist. New observations after resolution reopen the issue and increment its regression count. Older buffered observations increase the count without reopening it. Compare clocks before interpreting a regression.
+
+Pass a synchronous authorization callback as the second argument of `openInbox` to enable issue review. The trusted host must check the current operator and deployment on each call. Return an approved numeric operator alias from 1 to 65,535 for the requested action. Deny by returning null. Issue access is disabled without that callback. Keep the inbox object private. Its raw read, receipt and expiry methods are internal host capabilities.
+
+Use `await inbox.issues(after)` with zero or the previous page's final sequence number. It returns up to 50 summaries. Supply the current `id` and `version` with every `inbox.decide` call. Reload on a conflict. Actor zero denotes a system event.
+
+| Action | Input and effect |
+| --- | --- |
+| assign | Set `value` to an approved operator alias or null to clear it. |
+| note | Choose `reviewing`, `needs_context`, `fix_pending` or `verified`. Free-form content is excluded. |
+| resolve, reopen | Omit `value`. Only an open case can be resolved and only a resolved case can reopen. |
+| merge | Set `value` to the destination ID and supply `targetVersion`. Both groups must be open. Only a group with no prior merged children can be merged. This is a permanent local decision. Future occurrences update the destination. Exclude merged rows from aggregate totals. |
+
+The journal holds up to 10,000 groups and 32 history entries per group with an omitted count. Raw event expiry leaves issue summaries in place. At capacity new groups require a new approved journal. Preserve both journals according to retention and hold rules. Cross-deployment reconciliation, operator directories and the owner-facing issue service are separate work.

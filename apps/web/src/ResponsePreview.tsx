@@ -9,6 +9,7 @@ import {
   ListChecks,
 } from "lucide-react";
 import type { Incident } from "./data";
+import { Rehearsal } from "./Rehearsal";
 import "./response.css";
 
 const labels = {
@@ -35,10 +36,14 @@ export function PreviewCard({
   plan,
   scope,
   cancel,
+  version,
+  complete,
 }: {
   plan: Plan;
   scope: string;
   cancel: () => void;
+  version: string;
+  complete: boolean;
 }) {
   const StatusIcon =
     plan.status === "protected"
@@ -81,6 +86,14 @@ export function PreviewCard({
           </div>
         </div>
       </div>
+      {plan.status === "preview" && complete && (
+        <Rehearsal
+          key={version}
+          version={version}
+          verify={plan.verify}
+          rollback={plan.rollback}
+        />
+      )}
       <div className="response-end">
         <span>No changes applied</span>
         <button type="button" onClick={cancel}>
@@ -179,6 +192,8 @@ export function SampleResponse({
       {open && (
         <PreviewCard
           plan={samplePlan(item)}
+          complete={true}
+          version={item.id}
           scope={"Sample · " + item.asset + " · " + item.id}
           cancel={toggle}
         />

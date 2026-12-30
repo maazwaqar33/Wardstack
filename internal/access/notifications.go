@@ -8,6 +8,8 @@ import (
 
 type delivery struct {
 	ID       uint64     `json:"incident,string"`
+	Version  uint64     `json:"version,string"`
+	State    string     `json:"state"`
 	Status   string     `json:"status"`
 	Attempts int        `json:"attempts"`
 	Reason   *string    `json:"reason,omitempty"`
@@ -23,7 +25,7 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 		reply(w, nil, err)
 		return
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id,notify_state,notify_attempts,notify_error,notify_next_at,notify_updated_at
+	rows, err := s.db.QueryContext(ctx, `SELECT id,version,state,notify_state,notify_attempts,notify_error,notify_next_at,notify_updated_at
  FROM incidents WHERE workspace_id=? AND location_id=? AND state IN ('open','investigating')
  ORDER BY notify_state,notify_updated_at DESC,id DESC LIMIT 51`, s.workspace, s.location)
 	if err != nil {
@@ -41,7 +43,7 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		var d delivery
-		if err := rows.Scan(&d.ID, &d.Status, &d.Attempts, &d.Reason, &d.Next, &d.Updated); err != nil {
+		if err := rows.Scan(&d.ID, &d.Version, &d.State, &d.Status, &d.Attempts, &d.Reason, &d.Next, &d.Updated); err != nil {
 			reply(w, nil, err)
 			return
 		}

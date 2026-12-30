@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Clock3, RefreshCw } from "lucide-react";
+import type { CaseLink, OwnerResponses } from "./OwnerResponses";
 import "./delivery.css";
 
 const labels = {
@@ -12,6 +13,8 @@ const labels = {
 type Status = keyof typeof labels;
 type Delivery = {
   incident: string;
+  version?: string;
+  state?: "open" | "investigating";
   status: Status;
   attempts: number;
   reason?: "unavailable" | "rejected" | "interrupted";
@@ -46,11 +49,26 @@ function when(value: string) {
     timeStyle: "short",
   });
 }
-export function DeliveryReport({ expired }: { expired: () => void }) {
+export function DeliveryReport({
+  expired,
+  Review,
+}: {
+  expired: () => void;
+  Review: typeof OwnerResponses;
+}) {
+  const [linked, openCase] = useState<CaseLink | null>(null);
+  const restore = useRef("");
   const [report, setReport] = useState<Report | null>(null);
   const [refresh, reload] = useState(0);
   const [error, setError] = useState("");
   useEffect(() => {
+    if (!report || linked || !restore.current) return;
+    const row = document.getElementById("delivery-" + restore.current);
+    (row ?? document.getElementById("delivery-refresh"))?.focus();
+    restore.current = "";
+  }, [report, linked]);
+  useEffect(() => {
+    if (linked) return;
     const request = new AbortController();
     async function load() {
       try {
@@ -74,13 +92,28 @@ export function DeliveryReport({ expired }: { expired: () => void }) {
     }
     void load();
     return () => request.abort();
-  }, [refresh, expired]);
+  }, [refresh, expired, linked]);
+  if (linked)
+    return (
+      <Review
+        expired={expired}
+        linked={{
+          target: linked,
+          back() {
+            restore.current = linked.id;
+            setReport(null);
+            openCase(null);
+          },
+        }}
+      />
+    );
   const loading = !report && !error;
   return (
     <div className="delivery-report">
       <div className="delivery-tools">
         Active incidents
         <button
+          id="delivery-refresh"
           disabled={loading}
           onClick={() => {
             setError("");
@@ -107,7 +140,29 @@ export function DeliveryReport({ expired }: { expired: () => void }) {
             {report.items.map((item) => (
               <li key={item.incident}>
                 <div className="delivery-title">
-                  <strong>Incident {item.incident}</strong>
+                  {item.version && item.state ? (
+                    <button
+                      type="button"
+                      id={"delivery-" + item.incident}
+                      title="Review evidence and decisions"
+                      onClick={() => {
+                        openCase({
+                          id: item.incident,
+                          state: item.state!,
+                          version: item.version!,
+                        });
+                        requestAnimationFrame(() =>
+                          document
+                            .querySelector<HTMLElement>(".owner-case-heading")
+                            ?.focus(),
+                        );
+                      }}
+                    >
+                      Incident {item.incident} →
+                    </button>
+                  ) : (
+                    <strong>Incident {item.incident}</strong>
+                  )}
                   <StatusLabel status={item.status} />
                 </div>
                 <small>

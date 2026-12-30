@@ -24,7 +24,7 @@ const active = " AND state IN ('open','investigating')"
 
 // Commit the lease before talking to SMTP. The detector and owner can still
 // update the incident while the relay is unavailable.
-func (q queue) claim(ctx context.Context) (job, error) {
+func (q queue) claim(ctx context.Context, quiet bool) (job, error) {
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 	j := job{workspace: q.workspace, location: q.location}
@@ -33,9 +33,14 @@ func (q queue) claim(ctx context.Context) (job, error) {
 		return j, err
 	}
 	defer tx.Rollback()
+	filter := ""
+	if quiet {
+		// Retire expired final leases even during the quiet period.
+		filter = " AND (priority=1 OR notify_attempts>=5)"
+	}
 	err = tx.QueryRowContext(ctx, `SELECT id,priority,notify_attempts FROM incidents
  WHERE workspace_id=? AND location_id=? AND notify_state IN ('retrying','sending','pending')
- AND (notify_next_at IS NULL OR notify_next_at<=UTC_TIMESTAMP(6))`+active+`
+ AND (notify_next_at IS NULL OR notify_next_at<=UTC_TIMESTAMP(6))`+active+filter+`
  ORDER BY notify_state,notify_next_at,priority,id LIMIT 1 FOR UPDATE SKIP LOCKED`, q.workspace, q.location).Scan(&j.id, &j.priority, &j.attempt)
 	if err != nil {
 		return j, err

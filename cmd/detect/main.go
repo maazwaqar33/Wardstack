@@ -80,11 +80,76 @@ func (r rule) evaluate(ctx context.Context, db *sql.DB, workspace, location uint
 	return err
 }
 
+// A change hint only. Delayed commits and equal timestamps can evade a hint,
+// so every regular pass still evaluates all rules from the original evidence.
+const latest = `SELECT
+ COALESCE((SELECT id FROM signal_gaps WHERE workspace_id=? AND location_id=? ORDER BY id DESC LIMIT 1),0),
+ COALESCE((SELECT id FROM access_audit WHERE workspace_id=? AND location_id=? ORDER BY occurred_at DESC,id DESC LIMIT 1),0),
+ COALESCE((SELECT revision FROM heartbeats WHERE workspace_id=? AND location_id=? ORDER BY revision DESC LIMIT 1),0)`
+
+var sizeChecks = map[string]string{
+	"signal_gap":     "SELECT 1 FROM signal_gaps WHERE workspace_id=? AND location_id=? LIMIT 10001",
+	"access_denials": "SELECT 1 FROM access_audit WHERE workspace_id=? AND location_id=? AND occurred_at>=UTC_TIMESTAMP(6)-INTERVAL 1 DAY LIMIT 10001",
+	"queue_backlog":  "SELECT 1 FROM heartbeats WHERE workspace_id=? AND location_id=? AND received_at>=UTC_TIMESTAMP(6)-INTERVAL 1 DAY LIMIT 10001",
+}
+
+// Run serially in the idle time between ordinary passes. Stop extra polling
+// for the rest of this interval on error or excessive input for a rule.
+func pollChanges(ctx context.Context, db *sql.DB, workspace, location uint64) error {
+	var previous [3]uint64
+	skip := make(map[string]bool)
+	tick := time.NewTicker(3 * time.Second)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-tick.C:
+		}
+		check, stop := context.WithTimeout(ctx, 1500*time.Millisecond)
+		var current [3]uint64
+		err := db.QueryRowContext(check, latest, workspace, location, workspace, location, workspace, location).
+			Scan(&current[0], &current[1], &current[2])
+		if err != nil {
+			stop()
+			return err
+		}
+		markers := map[string]int{"signal_gap": 0, "access_denials": 1, "queue_backlog": 2}
+		for _, r := range rules {
+			i, ok := markers[r.code]
+			if !ok || skip[r.code] || current[i] == previous[i] {
+				continue
+			}
+			var count int
+			err = db.QueryRowContext(check, "SELECT COUNT(*) FROM ("+sizeChecks[r.code]+") bounded", workspace, location).Scan(&count)
+			if err != nil {
+				break
+			}
+			if count > 10000 {
+				skip[r.code] = true
+				continue
+			}
+			if err = r.evaluate(check, db, workspace, location); err != nil {
+				break
+			}
+		}
+		stop()
+		if err != nil {
+			return err
+		}
+		previous = current
+	}
+}
+
 func run() error {
 	workspace := flag.Uint64("workspace", 0, "workspace ID")
 	location := flag.Uint64("location", 0, "location ID")
 	watch := flag.Bool("watch", false, "evaluate every 30 seconds")
+	fast := flag.Bool("fast", false, "also check small scopes for changes every three seconds in watch mode")
 	flag.Parse()
+	if *fast && !*watch {
+		return errors.New("-fast requires -watch")
+	}
 	if *workspace == 0 || *location == 0 || flag.NArg() != 0 {
 		return errors.New("provide positive workspace and location IDs")
 	}
@@ -115,10 +180,16 @@ func run() error {
 			}
 			return nil
 		}
-		select {
-		case <-ctx.Done():
+		idle, finish := context.WithTimeout(ctx, 30*time.Second)
+		if *fast && !failed {
+			if err := pollChanges(idle, db, *workspace, *location); err != nil && idle.Err() == nil {
+				log.Print("extra polling paused until next full evaluation")
+			}
+		}
+		<-idle.Done()
+		finish()
+		if ctx.Err() != nil {
 			return nil
-		case <-time.After(30 * time.Second):
 		}
 	}
 }

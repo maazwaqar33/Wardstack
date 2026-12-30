@@ -18,6 +18,7 @@ import {
   ShieldOff,
 } from "lucide-react";
 import "./access.css";
+import { ScopeReview, verifyScope, type Review } from "./Onboarding";
 import { DeliveryReport } from "./Delivery";
 import { AccessReviews } from "./AccessReviews";
 import { OwnerResponses } from "./OwnerResponses";
@@ -41,6 +42,7 @@ type Mode =
 type Options = {
   kind: "get" | "create";
   proof: string;
+  review?: Review;
   options: {
     publicKey: PublicKeyCredentialCreationOptionsJSON &
       PublicKeyCredentialRequestOptionsJSON;
@@ -56,8 +58,8 @@ const actions = [
   [
     "responses",
     Eye,
-    "Response previews",
-    "Review incident impact, safeguards and rollback.",
+    "Incident review",
+    "Inspect evidence, decide cases and preview responses.",
   ],
   [
     "reviews",
@@ -105,7 +107,7 @@ const titles: Record<Mode, string> = {
   recover: "Reset your password",
   manage: "Manage access",
   inventory: "Inventory history",
-  responses: "Response previews",
+  responses: "Incident review",
   reviews: "Access reviews",
   delivery: "Notification delivery",
   replace: "Replace a passkey",
@@ -116,7 +118,7 @@ const titles: Record<Mode, string> = {
 const hints: Partial<Record<Mode, string>> = {
   login: "Use your owner password, then verify a passkey.",
   setup:
-    "Start with the private setup code. Keep two separate authenticators nearby.",
+    "Step 1 of 3 · Enter the private setup code. Have two separate authenticators ready.",
   recover: "Verify both registered passkeys to set a new password.",
   replace:
     "Choose the key to retire. Verify the other one, then register a replacement.",
@@ -128,13 +130,14 @@ const hints: Partial<Record<Mode, string>> = {
     "Confirm the source ID. This stops future heartbeats and cancels any unused grant.",
   error: "Open the private HTTPS address for your owner console.",
 };
-async function post(path: string, body: unknown, proof = "") {
+async function post(path: string, body: unknown, proof = "", review = false) {
   const res = await fetch(path, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "X-Wardstack": "1",
       "X-Ceremony": proof,
+      ...(review ? { "X-Wardstack-Review": "1" } : {}),
     },
     body: JSON.stringify(body),
   });
@@ -161,6 +164,8 @@ function App() {
   const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const auth = mode === "login" || mode === "setup" || mode === "recover";
+  const needsReview =
+    mode === "setup" || mode === "enroll" || mode === "rotate";
   function change(next: Mode) {
     setMode(next);
     setSummary("");
@@ -243,11 +248,18 @@ function App() {
         throw Error(
           "Open this page over HTTPS in a browser with passkey support.",
         );
-      const next = await post("/begin", {
-        ...data,
-        slot: Number(data.slot || 0),
-        action: mode,
-      });
+      const next = await post(
+        "/begin",
+        {
+          ...data,
+          slot: Number(data.slot || 0),
+          action: mode,
+        },
+        "",
+        needsReview,
+      );
+      if (needsReview)
+        verifyScope(next.review, scope, data.source, data.certificate);
       setSummary(
         data.source
           ? titles[mode] +
@@ -291,7 +303,7 @@ function App() {
     }
     await refresh(
       mode === "setup"
-        ? "Owner created. Sign in to continue."
+        ? "Owner created. Remove the setup file and unset WARDSTACK_BOOTSTRAP_FILE. Sign in to continue."
         : mode === "recover"
           ? "Password reset. Sign in again."
           : mode === "replace"
@@ -302,6 +314,7 @@ function App() {
     );
   }
   const creating = step?.kind === "create";
+  const review = needsReview && !second ? step?.review : undefined;
   return (
     <main>
       <div className="wordmark">
@@ -329,15 +342,21 @@ function App() {
         <h1 ref={heading} tabIndex={-1}>
           {token
             ? "Enrollment grant"
-            : step
-              ? creating
-                ? second && mode === "setup"
-                  ? "Add a recovery passkey"
-                  : "Register a passkey"
-                : second
-                  ? "Verify your other passkey"
-                  : "Verify your passkey"
-              : titles[mode]}
+            : review
+              ? mode === "setup"
+                ? "Review installation"
+                : mode === "rotate"
+                  ? "Review rotation"
+                  : "Review enrollment"
+              : step
+                ? creating
+                  ? second && mode === "setup"
+                    ? "Add a recovery passkey"
+                    : "Register a passkey"
+                  : second
+                    ? "Verify your other passkey"
+                    : "Verify your passkey"
+                : titles[mode]}
         </h1>
         {message && (
           <p role="status" className="success">
@@ -372,22 +391,29 @@ function App() {
             </button>
           </>
         ) : step ? (
-          <>
-            <p>
-              {creating
-                ? second && mode === "setup"
-                  ? "Use a different authenticator and store it separately."
-                  : "Follow the prompt on your device."
-                : mode === "replace"
-                  ? "Use the passkey you’re keeping."
-                  : "Use your device PIN or biometric verification."}
-            </p>
-            {summary && <code>{summary}</code>}
-            <button
-              className="primary"
-              disabled={busy}
-              onClick={() => run(verify)}
-            >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!busy) void run(verify);
+            }}
+          >
+            {review ? (
+              <ScopeReview review={review} busy={busy} />
+            ) : (
+              <>
+                <p>
+                  {creating
+                    ? second && mode === "setup"
+                      ? "Step 3 of 3 · Use a different authenticator and store it separately."
+                      : "Follow the prompt on your device."
+                    : mode === "replace"
+                      ? "Use the passkey you’re keeping."
+                      : "Use your device PIN or biometric verification."}
+                </p>
+                {summary && <code>{summary}</code>}
+              </>
+            )}
+            <button className="primary" disabled={busy}>
               <Fingerprint />
               {busy
                 ? "Waiting for device…"
@@ -395,7 +421,7 @@ function App() {
                   ? "Create passkey"
                   : "Verify passkey"}
             </button>
-          </>
+          </form>
         ) : mode === "responses" ||
           mode === "inventory" ||
           mode === "delivery" ||
@@ -406,7 +432,7 @@ function App() {
             </p>
             {mode === "responses" ? (
               <OwnerResponses
-                expired={() => void refresh("Sign in to preview a response.")}
+                expired={() => void refresh("Sign in to review incidents.")}
               />
             ) : mode === "reviews" ? (
               <AccessReviews
@@ -418,6 +444,7 @@ function App() {
               />
             ) : mode === "delivery" ? (
               <DeliveryReport
+                Review={OwnerResponses}
                 expired={() => void refresh("Sign in to view delivery status.")}
               />
             ) : (

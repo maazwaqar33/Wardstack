@@ -47,7 +47,7 @@ Set the following environment variables for the access command. Address values u
 
 1. Run `bin/access -init-key` once. Back up the resulting key separately from MySQL. The owner record depends on this key, the origin and the configured scope.
 2. Run `bin/access -init-setup` and start `bin/access`. The private code expires 15 minutes after creation. The initialization commands refuse to overwrite files.
-3. Open the configured origin. In a browser with WebAuthn JSON support, enter the setup code, a named owner and a password of at least 15 characters. Register two distinct passkeys. Keep them on separate authenticators. The service verifies distinct credentials and cannot guarantee physical separation.
+3. Open the configured origin. In a browser with WebAuthn JSON support, enter the setup code, a named owner and a password of at least 15 characters. Review the verified HTTPS origin, workspace, location and network ranges. Choose the installed profile for local guidance. Correct an unexpected value in the service configuration before continuing. Register two distinct passkeys. Keep them on separate authenticators. The service verifies distinct credentials and cannot guarantee physical separation.
 4. Remove the setup file and unset WARDSTACK_BOOTSTRAP_FILE after registration. Sign in using the password and either key. A new sign-in replaces the previous session. Each session expires after 15 minutes. Sensitive operations require another passkey verification.
 
 If one key is lost, sign in with the other and use **Replace a passkey**. A forgotten password requires both registered passkeys. Either change ends the session and cancels unused grants. There is no bypass for loss of both keys. Keep recovery materials independently protected.
@@ -55,6 +55,8 @@ If one key is lost, sign in with the other and use **Replace a passkey**. A forg
 ### Enroll an agent
 
 Use an independently issued client certificate. On the agent, set WARDSTACK_CERT and WARDSTACK_KEY to its own certificate and owner-only private key. Run `bin/enroll -fingerprint`. Compare the displayed fingerprint over a trusted channel before approving the source ID in **Enroll an agent**.
+
+The console shows the submitted certificate fingerprint and source together with the configured workspace, location and network ranges. Confirm collection permissions, packaged resource limits and retention before verifying the passkey. These limits describe the packaged configuration. Check local overrides and the actual expiry schedule separately. Rotation requires the same review.
 
 Transfer the five-minute single-use code privately to an owner-only file named by WARDSTACK_ENROLL_TOKEN_FILE. Set WARDSTACK_SERVER_CA and WARDSTACK_ENROLL_ADDR, run `bin/enroll`, then remove the code file. Rotation follows the same procedure with the replacement certificate. Revoking the source cancels pending grants and stops future accepted heartbeats.
 
@@ -145,6 +147,10 @@ The following read endpoints use the configured workspace and location. Each req
 - `GET /v1/stream` sends a server-sent `refresh` event with the latest revision as its ID. Fetch a new first page on refresh. Reconnect with `Last-Event-ID` after disconnect. Streams recheck the session every three seconds, close after one minute and share eight slots.
 
 ### Compare Linux inventory
+
+Under **Inventory history**, enter the source ID and open **Assessment**. CPU-01 compares reported architecture and CPU count with a reference. MEM-01 and DISK-01 compare available space against the service threshold. Expand a result for its evidence, affected resource, owner, confidence and verification steps. Partial, missing and stale readings cannot establish recovery.
+
+**Recheck every minute** schedules up to ten additional lookups while the page is visible. It pauses in a hidden tab and stops on error. The reference and earlier findings stay in memory for this source while the view is open. Changing the source or leaving the view clears the comparison. The timer cannot replace unattended collection.
 
 Open **Inventory history** in the owner console, enter a source ID and select **View inventory**. The result shows the latest observation, capacity readings and any CPU change. Expand **Snapshot history** for supporting revisions and timestamps. Use **Refresh inventory** for a new assessment. Results describe the time of lookup.
 

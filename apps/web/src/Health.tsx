@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   CheckCircle2,
@@ -10,10 +10,18 @@ import {
 } from "lucide-react";
 import {
   report,
+  reliability,
+  type MonitorPolicy,
   type Event,
   type Scope,
 } from "../../../packages/observability";
 import { Tip } from "./Primitives";
+import {
+  diagnostics,
+  type DiagnosticWindow,
+  type ReplayStep,
+} from "../../../packages/observability/diagnostics";
+import { ProjectSetup } from "./ProjectSetup";
 import "./health.css";
 
 const operations: Record<number, string> = {
@@ -22,15 +30,6 @@ const operations: Record<number, string> = {
   3: "Order history",
   4: "Storefront",
   5: "Receipt worker",
-};
-const symbols: Record<number, string> = {
-  11: "formatAmount",
-  12: "renderSummary",
-  13: "submitOrder",
-  21: "loadCatalog",
-  22: "listProducts",
-  31: "parseOrder",
-  32: "fetchOrders",
 };
 const stamp = (at: number) =>
   new Date(at).toLocaleString(undefined, {
@@ -45,6 +44,378 @@ const ago = (age: number) =>
     : age < 1440
       ? Math.floor(age / 60) + "h ago"
       : Math.floor(age / 1440) + "d ago";
+
+const books: DiagnosticWindow["books"] = ["2.7.3", "2.8.0"].flatMap(
+  (release): DiagnosticWindow["books"] => [
+    {
+      release,
+      runtime: "browser",
+      symbols: [
+        [11, release === "2.7.3" ? "formatPrice" : "formatAmount"],
+        [12, "renderSummary"],
+        [13, "submitOrder"],
+      ],
+      logs: [[17, "missingCurrency"]],
+    },
+    {
+      release,
+      runtime: "node",
+      symbols: [
+        [21, "loadCatalog"],
+        [22, "listProducts"],
+        [23, "handleRequest"],
+        [24, "readPrices"],
+        [25, "computeTotals"],
+        [26, "formatResponse"],
+      ],
+      logs: [],
+    },
+    {
+      release,
+      runtime: "php",
+      symbols: [
+        [31, "parseOrder"],
+        [32, "fetchOrders"],
+      ],
+      logs: [],
+    },
+  ],
+);
+
+type Diagnostics = ReturnType<typeof diagnostics>;
+function ReleaseComparison({ data }: { data: Diagnostics }) {
+  return (
+    <details className="panel ah-compare">
+      <summary>Compare releases · {data.releases.length}</summary>
+      <p>
+        All releases in this period. Failure percentages use recorded checks
+        only.
+      </p>
+      <div>
+        {data.releases.map((r) => (
+          <article key={r.release}>
+            <strong>
+              v{r.release} · {r.errors} error events
+            </strong>
+            <p>
+              {r.deployments.length
+                ? "Deployed " + stamp(r.deployments.at(-1)!)
+                : "No deployment marker"}
+            </p>
+            {r.checks.map((c) => (
+              <p key={[c.runtime, c.kind, c.operation].join("/")}>
+                {operations[c.operation]} · {c.failed}/{c.total} failed (
+                {(100 * c.failureRatio).toFixed(1)}%)
+              </p>
+            ))}
+          </article>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function ProfileView({
+  profile,
+}: {
+  profile: Diagnostics["profiles"][number];
+}) {
+  const { frames, samples, totalUs, intervalsUs, runtime, release } = profile;
+  const [selected, pick] = useState(0);
+  const frame = frames[selected] ?? frames[0];
+  const percent = (us: number) => ((100 * us) / totalUs).toFixed(1) + "%";
+  const name = (entry: typeof frame) => entry.label ?? "Symbol " + entry.symbol;
+  const depth = Math.max(...frames.map((f) => f.depth)) + 1;
+  return (
+    <details className="ah-profiler">
+      <summary>
+        CPU profile · {runtime} · {samples} samples
+      </summary>
+      <p>
+        v{release} · {intervalsUs.join(", ")} µs sampling interval · Estimated
+        weight {(totalUs / 1000).toFixed(1)} ms
+      </p>
+      <div
+        aria-label="Flame graph, wider frames indicate greater sample weight"
+        role="group"
+        className="ah-flame"
+        style={{ height: depth * 34 }}
+      >
+        {frames.map((entry, i) => (
+          <button
+            type="button"
+            key={i}
+            title={name(entry) + " · " + percent(entry.inclusiveUs)}
+            aria-pressed={i === selected}
+            aria-label={name(entry) + " · " + percent(entry.inclusiveUs)}
+            onClick={() => pick(i)}
+            style={{
+              bottom: entry.depth * 34,
+              left: (100 * entry.offsetUs) / totalUs + "%",
+              width: (100 * entry.inclusiveUs) / totalUs + "%",
+            }}
+          >
+            {name(entry)}
+          </button>
+        ))}
+      </div>
+      <div role="status">
+        <b>{name(frame)}</b> · {percent(frame.inclusiveUs)} inclusive ·{" "}
+        {percent(frame.selfUs)} self
+      </div>
+      <details>
+        <summary>Call tree</summary>
+        {frames.map((entry, i) => (
+          <div className="ah-call" key={i}>
+            <code style={{ paddingInlineStart: entry.depth * 10 }}>
+              {name(entry)}
+            </code>
+            <span>{(entry.inclusiveUs / 1000).toFixed(1)} ms</span>
+          </div>
+        ))}
+      </details>
+    </details>
+  );
+}
+
+// Sample-only action history. The preview never records its own visitors.
+function SampleReplay({ duration }: { duration: number }) {
+  const actions: ReplayStep[] = [
+    { action: "view", code: 1, offsetMs: 0 },
+    { action: "select", code: 2, offsetMs: 1120 },
+    { action: "submit", code: 3, offsetMs: 2400 },
+    {
+      action: "request",
+      code: 1,
+      offsetMs: 2400 + duration,
+      durationMs: duration,
+    },
+    { action: "warning", code: 17, offsetMs: 2432 + duration },
+    { action: "fault", code: 11, offsetMs: 2444 + duration },
+  ];
+  const labels = {
+    view: "Checkout opened",
+    select: "Shipping selected",
+    submit: "Order submitted",
+    request: "Checkout request",
+    warning: "Warning",
+    fault: "TypeError",
+  };
+  const end = actions.length - 1;
+  const [index, seek] = useState(end);
+  const [playing, play] = useState(false);
+  const current = actions[index];
+  const next = actions[index + 1];
+  const delay = next ? Math.max(500, next.offsetMs - current.offsetMs) : 0;
+  useEffect(() => {
+    if (!playing || !delay) return;
+    const timer = window.setTimeout(() => {
+      if (index + 1 === end) play(false);
+      seek(index + 1);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [index, delay, playing, end]);
+  return (
+    <details
+      className="ah-profiler"
+      onToggle={(e) => {
+        if (!e.currentTarget.open) play(false);
+      }}
+    >
+      <summary>Session replay · {actions.length} sample actions</summary>
+      <div className="ah-replay">
+        <div aria-live="polite">
+          <b>{labels[current.action]}</b> · +{current.offsetMs} ms
+          {current.action === "request" && " · " + current.durationMs + " ms"}
+          {current.action === "warning" && " · Code " + current.code}
+        </div>
+        <input
+          aria-label="Replay position"
+          type="range"
+          min={0}
+          max={end}
+          value={index}
+          aria-valuetext={labels[current.action]}
+          onChange={(e) => {
+            play(false);
+            seek(Number(e.target.value));
+          }}
+        />
+        <div>
+          <button
+            type="button"
+            onClick={() => {
+              if (index === end) seek(0);
+              play(!playing);
+            }}
+          >
+            {playing ? "Pause" : index === end ? "Play from start" : "Play"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              play(false);
+              seek(end);
+            }}
+          >
+            Jump to error
+          </button>
+        </div>
+        <small>Example actions only. Short gaps slowed for readability.</small>
+      </div>
+    </details>
+  );
+}
+
+function Occurrences({
+  group,
+  data,
+  traces,
+}: {
+  group: Diagnostics["groups"][number];
+  data: Diagnostics;
+  traces: Record<string, Event[]>;
+}) {
+  const [index, select] = useState(0);
+  const event = group.occurrences[index];
+  const trace = event.trace ? (traces[event.trace] ?? []) : [];
+  const activity = trace.filter(
+    (row) => row.kind === "span" || row.kind === "log",
+  );
+  const timeline = data.timelines.find((t) => t.trace === event.trace);
+  const request = timeline?.entries.find((e) => e.category === "http");
+  const profiles = data.profiles.filter(
+    (p) => p.trace && p.trace === event.trace,
+  );
+  const peak = Math.max(...group.trend);
+  const bin = (data.to - data.from) / group.trend.length;
+  return (
+    <>
+      <p>
+        First {stamp(group.first)} · Latest {stamp(group.last)}
+      </p>
+      <div
+        className="ah-frequency"
+        role="img"
+        aria-label={
+          "Reported errors by interval, oldest first. " + group.trend.join(", ")
+        }
+      >
+        {group.trend.map((n, i) => (
+          <i
+            key={i}
+            title={stamp(data.from + bin * i) + " · " + n + " reported"}
+            data-empty={n === 0}
+            style={{ height: n ? (100 * n) / peak + "%" : "2px" }}
+          />
+        ))}
+      </div>
+      <small>
+        {group.occurrences.length} reported · {Math.round(bin / 3600000)}h
+        intervals
+      </small>
+      {group.releases.length > 1 && (
+        <p>
+          Seen in{" "}
+          {group.releases
+            .map((r) => "v" + r.release + " (" + r.count + ")")
+            .join(" · ")}
+        </p>
+      )}
+      <div className="ah-occurrence">
+        <label htmlFor="ah-event">Occurrence</label>
+        <select
+          id="ah-event"
+          value={index}
+          onChange={(e) => select(Number(e.target.value))}
+        >
+          {group.occurrences.map((o, i) => (
+            <option key={i} value={i}>
+              {stamp(o.at)} · v{o.release}
+            </option>
+          ))}
+        </select>
+      </div>
+      <h3>Stack trace</h3>
+      {event.frames.length ? (
+        <ol className="ah-stack">
+          {event.frames.map(({ symbol, line, label }, i) => (
+            <li key={i}>
+              <code>{label ?? "Symbol " + symbol}</code>
+              <span>Line {line}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p>No frames supplied.</p>
+      )}
+      {request && request.operation === 1 && (
+        <SampleReplay key={event.trace} duration={request.ms} />
+      )}
+      {profiles.map((p) => (
+        <ProfileView
+          key={[p.trace, p.runtime, p.operation, p.release].join("/")}
+          profile={p}
+        />
+      ))}
+      <h3>Related activity</h3>
+      {timeline && (
+        <>
+          <small>Request timeline · {timeline.end - timeline.start} ms</small>
+          {timeline.entries.map((row, i) => {
+            const scale = 100 / Math.max(1, timeline.end - timeline.start);
+            return (
+              <div className="ah-span" key={i}>
+                <span>
+                  {row.depth ? "↳ " : ""}
+                  {row.category.toUpperCase()}
+                </span>
+                <div>
+                  <i
+                    style={{
+                      marginLeft: row.offsetMs * scale + "%",
+                      width: row.ms * scale + "%",
+                    }}
+                  />
+                </div>
+                <b>{row.ms} ms</b>
+                <small>
+                  {row.runtime} · +{row.offsetMs} ms
+                  {row.missingParent && " · Parent unavailable"}
+                </small>
+              </div>
+            );
+          })}
+        </>
+      )}
+      {activity.length ? (
+        activity.map((row, i) => {
+          if (row.kind !== "log") return null;
+          const log = data.logs.find(
+            (e) =>
+              e.trace === event.trace &&
+              e.at === row.at &&
+              e.release === row.release &&
+              e.runtime === row.runtime &&
+              e.code === row.code,
+          );
+          return (
+            <p key={i}>
+              {row.level} {row.code}
+              {log?.label && " · " + log.label}
+            </p>
+          );
+        })
+      ) : (
+        <p>
+          {event.trace
+            ? "No spans or logs supplied for this trace."
+            : "No trace linked to this occurrence."}
+        </p>
+      )}
+    </>
+  );
+}
 
 function samples(now: number) {
   const rows: Event[] = [];
@@ -75,6 +446,8 @@ function samples(now: number) {
         at: error.at - 120,
         kind: "span",
         category: "db",
+        span: "0000000000000002",
+        parent: "0000000000000001",
         ms: 120 + i * 7,
         trace,
       },
@@ -83,6 +456,7 @@ function samples(now: number) {
         at: error.at - 44,
         kind: "span",
         category: "http",
+        span: "0000000000000001",
         ms: 420 + i * 17,
         trace,
       },
@@ -106,6 +480,21 @@ function samples(now: number) {
         trace,
       },
     );
+    for (const [stack, count] of [
+      [[23, 24], 26],
+      [[23, 25], 66 + i],
+      [[23, 26], 19],
+      [[23], 6],
+    ] as const)
+      rows.push({
+        ...base(minutes, 1),
+        kind: "profile",
+        mode: "transaction",
+        trace,
+        stack: [...stack],
+        samples: count,
+        intervalUs: 1000,
+      });
   }
   for (const minutes of [18, 45, 86, 152, 180, 250, 3100, 14500]) {
     const trace = (100 + minutes).toString(16).padStart(32, "0");
@@ -144,7 +533,8 @@ function samples(now: number) {
     });
     if (i % 4 === 0)
       rows.push({
-        ...base(minutes, 5),
+        // One late check-in, followed by a normal run on the original schedule.
+        ...base(i === 12 ? 127 : minutes, 5),
         kind: "job",
         ok: i !== 0,
         ms: 880 + ((i * 7) % 130),
@@ -152,6 +542,110 @@ function samples(now: number) {
   }
   return rows;
 }
+const minute = 60000;
+const routes: Record<number, string> = {
+  1: "Operations",
+  2: "On call",
+  3: "Billing",
+};
+const causes = {
+  missed: "Missed check-in",
+  failure: "Failed check",
+  timeout: "Timed out",
+};
+const actions = { open: "Notify", escalate: "Escalate", recover: "Recovery" };
+
+function CheckSchedule({
+  kind,
+  events,
+  now,
+}: {
+  kind: "uptime" | "job";
+  events: Event[];
+  now: number;
+}) {
+  const policy: MonitorPolicy =
+    kind === "job"
+      ? {
+          kind,
+          operation: 5,
+          intervalMs: 60 * minute,
+          graceMs: 5 * minute,
+          timeoutMs: 10000,
+          route: 3,
+          escalateMs: 30 * minute,
+          escalateRoute: 2,
+          maintenance: [],
+        }
+      : {
+          kind,
+          operation: 4,
+          intervalMs: 15 * minute,
+          graceMs: 2 * minute,
+          timeoutMs: 2500,
+          route: 1,
+          escalateMs: 15 * minute,
+          escalateRoute: 2,
+          maintenance: [[now - 50 * minute, now - 35 * minute]],
+        };
+  const monitor = reliability(events, {
+    project: 1,
+    environment: "production",
+    asOf: now,
+    monitors: [policy],
+  }).monitors[0];
+  return (
+    <section className="ah-schedule" aria-label="Schedule and outage history">
+      <h3>Schedule · {monitor.status}</h3>
+      <p>
+        Every {policy.intervalMs / minute} min · {policy.graceMs / minute} min
+        grace · {policy.timeoutMs / 1000}s timeout
+      </p>
+      {policy.maintenance.map(([start, end]) => (
+        <p key={start}>
+          Maintenance {stamp(start)} – {stamp(end)}
+        </p>
+      ))}
+      {monitor.outages.length === 0 ? (
+        <p>No outages recorded</p>
+      ) : (
+        <>
+          <p>Routing preview · No messages sent</p>
+          {monitor.outages
+            .slice(-3)
+            .reverse()
+            .map((o) => (
+              <article key={o.start}>
+                <strong>
+                  {causes[o.cause]} · {o.recovered ? "Recovered" : "Open"}
+                </strong>
+                <p>
+                  {stamp(o.start)}
+                  {o.recovered && " – " + stamp(o.recovered)} · {o.missed}{" "}
+                  missed · {o.failures} failed
+                </p>
+                {o.decisions.length ? (
+                  <ul>
+                    {o.decisions.map((d) => (
+                      <li key={d.id}>
+                        <span>
+                          {actions[d.action]} · {routes[d.route]}
+                        </span>
+                        <span>{stamp(d.at)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>No notice due</p>
+                )}
+              </article>
+            ))}
+        </>
+      )}
+    </section>
+  );
+}
+
 type Decision = { assigned?: boolean; resolved?: boolean };
 export default function Health({ period }: { period: number }) {
   const evidence = useRef<HTMLDivElement>(null);
@@ -163,15 +657,37 @@ export default function Health({ period }: { period: number }) {
   const [resolved, showResolved] = useState(false);
   const [decisions, update] = useState<Record<string, Decision>>({});
   const [notice, announce] = useState("");
-  const events = useMemo(
+  const scopeWindow = useMemo<DiagnosticWindow>(
+    () => ({
+      project: 1,
+      environment: environment === "staging" ? "staging" : "production",
+      from: now + 1 - [1, 7, 30][period] * 86400000,
+      to: now + 1,
+      books,
+    }),
+    [period, environment, now],
+  );
+  const history = useMemo(
     () =>
       samples(now).filter(
         (e) =>
-          e.environment === environment &&
-          (!release || e.release === release) &&
-          now - e.at <= [1, 7, 30][period] * 86400000,
+          e.environment === scopeWindow.environment &&
+          e.at >= scopeWindow.from &&
+          e.at < scopeWindow.to,
       ),
-    [period, release, environment, now],
+    [scopeWindow, now],
+  );
+  const events = useMemo(
+    () => (release ? history.filter((e) => e.release === release) : history),
+    [history, release],
+  );
+  const compare = useMemo(
+    () => diagnostics(history, scopeWindow),
+    [history, scopeWindow],
+  );
+  const detail = useMemo(
+    () => (release ? diagnostics(events, scopeWindow) : compare),
+    [events, scopeWindow, release, compare],
   );
   const data = useMemo(() => report(events), [events]);
   const checks = events
@@ -181,11 +697,7 @@ export default function Health({ period }: { period: number }) {
     (i) => !!decisions[i.id]?.resolved === resolved,
   );
   const issue = visible.find((i) => i.id === selected) ?? visible[0];
-  const trace = issue?.trace ? data.traces[issue.trace] : [];
-  const longest = Math.max(
-    1,
-    ...trace.map((t) => (t.kind === "span" ? t.ms : 0)),
-  );
+  const group = detail.groups.find((g) => g.id === issue?.id);
   const assigned = issue && decisions[issue.id]?.assigned;
   const age = (at: number) => ago(Math.round((now - at) / 60000));
   const deploy = data.deployments.at(-1);
@@ -243,6 +755,7 @@ export default function Health({ period }: { period: number }) {
           <option>2.8.0</option>
           <option>2.7.3</option>
         </select>
+        <ProjectSetup />
         {deploy && (
           <span>
             <GitBranch size={15} />v{deploy.release} deployed {age(deploy.at)}
@@ -342,6 +855,12 @@ export default function Health({ period }: { period: number }) {
                 }{" "}
                 failed of {checks.length} checks · Latest five shown
               </p>
+              {release ? (
+                <p>Choose All releases to review schedule gaps.</p>
+              ) : (
+                <CheckSchedule kind={details} events={events} now={now} />
+              )}
+              <h3>Recent observations</h3>
               {checks.slice(0, 5).map(
                 (e) =>
                   (e.kind === "uptime" || e.kind === "job") && (
@@ -354,6 +873,7 @@ export default function Health({ period }: { period: number }) {
               )}
             </section>
           )}
+          <ReleaseComparison data={compare} />
           <div className="panel ah-work">
             <div className="ah-list">
               <div className="ah-tabs">
@@ -430,42 +950,13 @@ export default function Health({ period }: { period: number }) {
                     </button>
                   </div>
                 </div>
-                <p>
-                  First {stamp(issue.first)} · Latest {stamp(issue.last)} · v
-                  {issue.release}
-                </p>
-                <h3>Stack trace</h3>
-                <ol className="ah-stack">
-                  {issue.frames.map(([symbol, line], index) => (
-                    <li key={index}>
-                      <code>{symbols[symbol]}</code>
-                      <span>Line {line}</span>
-                    </li>
-                  ))}
-                </ol>
-                <h3>Related activity</h3>
-                {trace.length ? (
-                  trace.map((event, i) =>
-                    event.kind === "span" ? (
-                      <div className="ah-span" key={i}>
-                        <span>{event.category.toUpperCase()}</span>
-                        <div>
-                          <i
-                            style={{
-                              width: (100 * event.ms) / longest + "%",
-                            }}
-                          />
-                        </div>
-                        <b>{event.ms} ms</b>
-                      </div>
-                    ) : event.kind === "log" ? (
-                      <p key={i}>
-                        Warning {event.code} · Missing currency value
-                      </p>
-                    ) : null,
-                  )
-                ) : (
-                  <p>No trace linked to this occurrence.</p>
+                {group && (
+                  <Occurrences
+                    key={[group.id, release, period].join("/")}
+                    group={group}
+                    data={detail}
+                    traces={data.traces}
+                  />
                 )}
               </div>
             ) : (

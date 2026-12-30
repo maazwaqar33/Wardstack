@@ -13,7 +13,14 @@ export default defineConfig({
     port: Number(process.env.WARDSTACK_PREVIEW_PORT || 5173),
     strictPort: true,
     headers,
-    fs: { strict: true, allow: [".", "../../packages/observability/index.ts"] },
+    fs: {
+      strict: true,
+      allow: [
+        ".",
+        "../../packages/observability/index.ts",
+        "../../packages/observability/diagnostics.ts",
+      ],
+    },
   },
   preview: {
     host: "127.0.0.1",
