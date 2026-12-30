@@ -20,7 +20,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with correlation between related events in the same workspace and location. Show the evidence, matching criteria and confidence for each proposed relationship. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with a persistent blocked state, reasons and history in the owner incident workflow. Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -37,7 +37,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | --- | --- | --- | --- |
 | 1 | 1A · Owner and operator access | Guided setup, source permissions, operator invitations, device registration, inventory roles and scheduled account review | Verify scope and role limits, recovery, expiry, source permissions, revocation, account export approvals, evidence gaps and re-enrollment after restore |
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
-| 3 | 1C · Incidents | Normalized event timeline, evidence references, indexed change hints, optional faster polling, case filters, history and owner decisions | Measure latency and query plans under skew. Verify pagination, version conflicts and permissions |
+| 3 | 1C · Incidents | Normalized event timeline, related evidence and confidence, indexed change hints, optional faster polling, case filters, history and owner decisions | Measure latency and query plans under skew. Verify matching accuracy, pagination, version conflicts and permissions |
 | 4 | 1D · Delivery and response | Recipient history, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation and private webhooks | Use isolated receivers. Verify scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Existing archive, package and Compose paths | Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
@@ -106,7 +106,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 - [x] Detect reporting gaps, repeated access denials and growing queues using versioned rules.
 - [x] Verify priority, evidence, case history, ownership, dismissal, resolution and automatic reopening.
 - [x] Exercise concurrent detection and stale decisions against MySQL.
-- [ ] Verify normalized activity and evidence lookups, then correlate related sources with explicit evidence and confidence.
+- [ ] Verify normalized activity, evidence lookups and related events against labeled cases. Measure missed and incorrect links at each confidence level.
 - [ ] Add structured filters for event kind, risk, outcome and bounded text summaries where authorized. Case filters are implemented. Event search and acceptance remain open.
 - [ ] Measure incident and inventory query plans under skew, deep pagination and concurrent updates.
 - [x] Record per-rule precision, recall, unknown rate and alert latency with labeled synthetic fixtures.
@@ -304,11 +304,17 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
 
+## Related events · 30 December 2026
+
+Owners can inspect [related records](integrations.md#related-events) inside the timeline and incident evidence. Eight local rules explain links among retained observations, reporting gaps, audits, account snapshots and delivery attempts. The preview uses fixed examples. No additional storage or permissions are required beyond the event timeline.
+
+Acceptance remains open. Evaluate labeled matches and unrelated records, source and location boundaries, rule cutoffs, retention, duplicate arrivals, truncation, query cost and keyboard and mobile use. Keep timing-only links advisory.
+
 ## Event normalization · 30 December 2026
 
 The [owner timeline](integrations.md#event-timeline) reads six event types from retained evidence. Entries carry stable, scoped IDs, UTC times, actions and outcomes. Incident evidence links to the corresponding event. The dashboard uses isolated sample records.
 
-Migrations 032–035, deployment and acceptance remain pending. Verify source and owner boundaries, ties at page boundaries, delayed observations, missing evidence, session changes, retention, index plans and the mobile timeline. Cross-source correlation is the next implementation step.
+Migrations 032–035, deployment and acceptance remain pending. Verify source and owner boundaries, ties at page boundaries, delayed observations, missing evidence, session changes, retention, index plans and the mobile timeline.
 
 ## Private webhook delivery · 30 December 2026
 

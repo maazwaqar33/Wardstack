@@ -52,7 +52,62 @@ export type TimelineEvent = {
     attempt?: number;
   };
 };
-type Page = { events: TimelineEvent[]; next?: string };
+const reasons = {
+  same_gap: "The opening and closure share a gap ID and source.",
+  same_incident: "Both delivery attempts refer to the same incident.",
+  gap_case:
+    "The source and opening time match the reporting gap for this incident.",
+  backlog_case:
+    "A fresh heartbeat with at least 60 queued items falls within this source’s incident window.",
+  denial_case:
+    "This denial occurred inside the incident’s five-minute grouping window.",
+  nearby_gaps:
+    "Gaps on different sources were detected within 60 seconds under the same rule version. A shared cause is unconfirmed.",
+  reporting_resumed:
+    "A fresh heartbeat from this source arrived within 10 seconds before reporting resumed.",
+  account_capture:
+    "The same source logged a capture within 30 seconds of the snapshot.",
+};
+export type Related = {
+  version: 1;
+  limited: boolean;
+  matches: {
+    rule: keyof typeof reasons;
+    confidence: "high" | "medium" | "low";
+    incident?: string;
+    event: TimelineEvent;
+  }[];
+};
+type Page = { events: TimelineEvent[]; next?: string; related?: Related };
+function isEvent(e: TimelineEvent) {
+  return (
+    e.version === 1 &&
+    Object.hasOwn(kinds, e.type) &&
+    Object.hasOwn(outcomes, e.outcome) &&
+    e.id &&
+    e.action &&
+    e.evidence?.key &&
+    e.recorded_at
+  );
+}
+function validLinks(data: Page) {
+  const anchor = data.events[0];
+  const links = data.related;
+  return (
+    anchor &&
+    links?.version === 1 &&
+    Array.isArray(links.matches) &&
+    links.matches.every(
+      ({ event, confidence, rule }) =>
+        isEvent(event) &&
+        event.workspace === anchor.workspace &&
+        event.location === anchor.location &&
+        event.id !== anchor.id &&
+        Object.hasOwn(reasons, rule) &&
+        ["high", "medium", "low"].includes(confidence),
+    )
+  );
+}
 const stamp = (value: string) => value.replace("T", " ").replace("Z", " UTC");
 const caption = (value: string) =>
   value[0].toUpperCase() + value.slice(1).replace(/[._]/g, " ");
@@ -93,16 +148,8 @@ function useEvents(query: string | null, expired?: () => void, refresh = 0) {
         const data: Page = await res.json();
         if (
           !Array.isArray(data.events) ||
-          !data.events.every(
-            (e) =>
-              e.version === 1 &&
-              Object.hasOwn(kinds, e.type) &&
-              Object.hasOwn(outcomes, e.outcome) &&
-              e.id &&
-              e.action &&
-              e.evidence?.key &&
-              e.recorded_at,
-          )
+          !data.events.every(isEvent) ||
+          (data.related !== undefined && !validLinks(data))
         )
           throw Error();
         if (!signal.aborted) setPage(data);
@@ -122,6 +169,8 @@ function Evidence({ event: e }: { event: TimelineEvent }) {
   return (
     <div className="event-evidence">
       <dl>
+        <dt>Event</dt>
+        <dd>{kinds[e.type][0]}</dd>
         <dt>Workspace</dt>
         <dd>
           {e.workspace} · Location {e.location}
@@ -197,16 +246,92 @@ function Evidence({ event: e }: { event: TimelineEvent }) {
   );
 }
 
-function LinkedEvent({ id, expired }: { id: string; expired: () => void }) {
-  const { page, error } = useEvents(
-    new URLSearchParams({ id }).toString(),
-    expired,
+function Connections({ links }: { links: Related }) {
+  if (!links.matches.length)
+    return (
+      <div className="event-none">
+        No related events found in retained evidence.
+      </div>
+    );
+  return (
+    <section className="event-connections" aria-label="Related events">
+      <strong>
+        Related events · {links.matches.length}
+        {links.limited && "+"}
+      </strong>
+      <small>
+        Confidence describes the link. Related records may fall outside your
+        filters.
+      </small>
+      {links.matches.map(({ rule, event, confidence, incident }) => (
+        <details className="event-match" key={event.id}>
+          <summary>
+            <span className="match-heading">
+              <strong>
+                {kinds[event.type][0]} · {caption(event.action)}
+              </strong>
+              <span className="match-confidence" data-level={confidence}>
+                {caption(confidence)} confidence
+              </span>
+              <ChevronDown size={15} aria-hidden="true" />
+            </span>
+            <small>
+              {event.source ? "Source " + event.source : "Location"}
+              {incident && " · Incident #" + incident} ·{" "}
+              {stamp(event.recorded_at)}
+            </small>
+            <span>{reasons[rule]}</span>
+          </summary>
+          <Evidence event={event} />
+        </details>
+      ))}
+      {links.limited && (
+        <small>Showing up to four recent matches per rule.</small>
+      )}
+    </section>
   );
-  if (error) return <small role="alert">{error}</small>;
-  if (!page) return <small role="status">Loading event…</small>;
-  const event = page.events[0];
-  if (event?.id !== id) return <small>Evidence unavailable</small>;
-  return <Evidence event={event} />;
+}
+
+function LinkedEvent({
+  id,
+  expired,
+  fallback,
+}: {
+  id: string;
+  expired: () => void;
+  fallback?: TimelineEvent;
+}) {
+  const [refresh, retry] = useState(0);
+  const { page, error } = useEvents(
+    new URLSearchParams({ id, related: "1" }).toString(),
+    expired,
+    refresh,
+  );
+  const event = page?.events[0];
+  if (page && event?.id !== id) return <small>Evidence unavailable</small>;
+  return (
+    <>
+      {event ? (
+        <Evidence event={event} />
+      ) : (
+        fallback && !error && <Evidence event={fallback} />
+      )}
+      {error ? (
+        <div role="alert">
+          {error}{" "}
+          <button type="button" onClick={() => retry(refresh + 1)}>
+            Retry
+          </button>
+        </div>
+      ) : !page ? (
+        <small role="status">Loading related events…</small>
+      ) : page.related ? (
+        <Connections links={page.related} />
+      ) : (
+        <small>Related events unavailable.</small>
+      )}
+    </>
+  );
 }
 
 export function EventReference({
@@ -228,11 +353,23 @@ export function EventReference({
   );
 }
 
-function Entry({ event: e }: { event: TimelineEvent }) {
+function Entry({
+  event: e,
+  expired,
+  links,
+}: {
+  event: TimelineEvent;
+  expired?: () => void;
+  links?: Related;
+}) {
+  const [open, expand] = useState(false);
   const [name, Icon] = kinds[e.type];
   const time = stamp(e.recorded_at).slice(5, 19);
   return (
-    <details className="event-entry">
+    <details
+      className="event-entry"
+      onToggle={(event) => expand(event.currentTarget.open)}
+    >
       <summary>
         <Icon size={17} aria-hidden="true" />
         <span>
@@ -247,13 +384,24 @@ function Entry({ event: e }: { event: TimelineEvent }) {
         </span>
         <ChevronDown size={16} aria-hidden="true" />
       </summary>
-      <Evidence event={e} />
+      {open &&
+        (expired ? (
+          <LinkedEvent id={e.id} expired={expired} fallback={e} />
+        ) : (
+          <>
+            <Evidence event={e} />
+            {links && <Connections links={links} />}
+          </>
+        ))}
     </details>
   );
 }
 
 type Options =
-  | { sample: TimelineEvent[]; expired?: never }
+  | {
+      sample: { events: TimelineEvent[]; links: Record<string, Related> };
+      expired?: never;
+    }
   | { sample?: never; expired: () => void };
 export function EventTimeline({ sample, expired }: Options) {
   const [kind, choose] = useState("");
@@ -284,7 +432,7 @@ export function EventTimeline({ sample, expired }: Options) {
     end,
   );
   const entries = sample
-    ? sample.filter((e) =>
+    ? sample.events.filter((e) =>
         exact
           ? e.id === search
           : (!kind || kind === e.type) && (!search || e.source === search),
@@ -396,7 +544,14 @@ export function EventTimeline({ sample, expired }: Options) {
       ) : entries.length === 0 ? (
         <div role="status">No events match these filters.</div>
       ) : (
-        entries.map((e) => <Entry key={e.id} event={e} />)
+        entries.map((e) => (
+          <Entry
+            key={e.id}
+            event={e}
+            expired={expired}
+            links={sample?.links[e.id]}
+          />
+        ))
       )}
       {!sample && (pages.length > 0 || page?.next) && (
         <div className="event-pages">

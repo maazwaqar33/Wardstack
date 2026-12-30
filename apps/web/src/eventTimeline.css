@@ -2,6 +2,7 @@ main.timeline-owner {
   width: min(780px, calc(100vw - 28px));
 }
 .event-feed,
+.linked-event,
 .event-evidence,
 .event-layout {
   --event-link: var(--link, var(--accent));
@@ -13,12 +14,13 @@ main.timeline-owner {
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-[data-theme="dark"] .event-feed {
+[data-theme="dark"] :is(.event-feed, .linked-event) {
   --event-warn: #ffd68b;
   --event-bad: #ffa9b7;
 }
 @media (prefers-color-scheme: dark) {
-  .timeline-owner .event-feed {
+  .timeline-owner .event-feed,
+  .linked-event {
     --event-warn: #ffd68b;
   }
 }
@@ -246,5 +248,74 @@ main.timeline-owner {
   .linked-event .event-evidence dl {
     grid-template-columns: 1fr;
     gap: 2px;
+  }
+}
+.event-connections,
+.event-none {
+  padding: 12px 10px;
+  container-type: inline-size;
+}
+.event-none,
+.event-connections small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.event-connections > strong {
+  font-size: 14px;
+}
+.event-connections > small {
+  margin: 2px 0 9px;
+}
+.event-connections .event-match > summary {
+  display: grid;
+  gap: 3px;
+  cursor: pointer;
+  list-style: none;
+  padding: 12px 8px;
+  font-weight: 400;
+  color: inherit;
+  border-top: 1px solid var(--event-line);
+}
+.event-match > summary::-webkit-details-marker {
+  display: none;
+}
+.event-match > summary:hover,
+.event-match[open] > summary {
+  background: color-mix(in srgb, var(--event-link) 6%, var(--surface));
+}
+.match-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  color: var(--event-link);
+}
+.match-heading strong {
+  margin-right: auto;
+}
+.match-confidence {
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--muted);
+  background: color-mix(in srgb, currentColor 9%, var(--surface));
+  border-radius: 6px;
+  padding: 2px 7px;
+}
+.match-confidence[data-level="high"] {
+  color: var(--event-good);
+}
+.match-confidence[data-level="medium"] {
+  color: var(--event-link);
+}
+.event-match[open] .match-heading svg {
+  transform: rotate(180deg);
+}
+@container (max-width: 420px) {
+  .match-heading strong {
+    flex: 1 1 85%;
+  }
+  .match-confidence {
+    order: 1;
   }
 }

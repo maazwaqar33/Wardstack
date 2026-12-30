@@ -226,6 +226,25 @@ Before deployment, [back up](recovery.md) with the installed build and grant mig
 - Use `GET /v1/events/normalized?id=ws1:1:2:gap.opened:315` for a single retained event in workspace 1 and location 2. IDs combine version, scope, type and evidence key. The server validates the configured scope and owner session for every lookup. Invalid requests return 400 and missing or expired evidence returns 404. An event ID grants no access.
 - `evidence.collection` and `evidence.key` identify the retained row within the scope. The key is the receipt revision for heartbeats and the row ID for the other types. A gap opening and closure have distinct event IDs. An account capture and its audit operation are separate records. Count incidents separately from events. The timeline omits credentials, certificate digests, account aliases, operator names and notification destinations.
 
+#### Related events
+
+Expand an event to see its evidence and **Related events**. Expand a match to inspect its original record or copy its ID. Related records can fall outside the current search filters, including a different source in the same location. This view never changes a case, sends a notification or starts a response.
+
+Add `&related=1` to an exact ID lookup, for example `GET /v1/events/normalized?id=ws1:1:2:gap.opened:315&related=1`. Lists and cursors omit relationships. The optional `related` object contains `version` (1), `matches` and `limited`. Each match supplies a `rule`, `confidence`, normalized `event` and, for incident links, the decimal string `incident`. The owner service uses the same read transaction, workspace, location and heartbeat revision limit for the selected event and its matches.
+
+| Rule | Confidence | Matching evidence |
+| --- | --- | --- |
+| `same_gap` | High | Opening and closure share the gap ID and source. A closure can also reflect revocation or rotation. |
+| `same_incident` | High | Completed attempts share the incident ID. They can use different delivery routes. |
+| `gap_case` | High | An attempt belongs to the version 1 gap incident with that source and exact opening time. |
+| `backlog_case` | Medium | A heartbeat matches the delivery’s version 1 backlog incident in the same source and UTC hour, within its first and last hits. The queue has at least 60 items and the observation is newer than 120 seconds before receipt. |
+| `denial_case` | Medium | An access or enrollment denial falls within the recorded hits of the delivery’s version 1 five-minute UTC incident bucket. This groups activity across the location. |
+| `reporting_resumed` | Medium | The same source's heartbeat arrived up to 10 seconds before a reporting closure. Observation time is at or before receipt and less than 120 seconds before closure. |
+| `account_capture` | Medium | The same source logged an account capture within 30 seconds following a snapshot. |
+| `nearby_gaps` | Low | Two distinct sources have gap detections at most 60 seconds apart with the same rule version. Delayed processing can group unrelated gaps. |
+
+Confidence describes the strength of a relationship. It gives no probability of an attack or common cause. Incident windows can grow after a delivery. Each rule returns up to four newest matches, with `limited` set when more exist. Results exclude the selected ID and duplicates. Stronger matches appear first, followed by timeline order within each level. Matches are recomputed from retained evidence and can disappear after expiry. An empty array means no retained record met these rules.
+
 ### Compare Linux inventory
 
 Under **Inventory history**, enter the source ID and open **Assessment**. CPU-01 compares reported architecture and CPU count with a reference. MEM-01 and DISK-01 compare available space against the service threshold. Expand a result for its evidence, affected resource, owner, confidence and verification steps. Partial, missing and stale readings cannot establish recovery.

@@ -38,11 +38,15 @@ func (s *Server) normalizedQuery(raw string, binding []byte, high uint64) (event
 		return q, nil
 	}
 	if params.Has("id") {
+		related := params.Get("related") == "1"
+		if related {
+			params.Del("related")
+		}
 		kind, key, ok := events.ParseReference(params.Get("id"), s.workspace, s.location)
 		if !ok || len(params) != 1 {
 			return q, badCase
 		}
-		return events.Query{Type: kind, Key: key, High: high, Limit: 1}, nil
+		return events.Query{Type: kind, Key: key, High: high, Limit: 1, Related: related}, nil
 	}
 	q.Type = params.Get("type")
 	if q.Type != "" && !events.Known(q.Type) {
@@ -94,18 +98,26 @@ func (s *Server) normalizedEvents(w http.ResponseWriter, r *http.Request) {
 		reply(w, nil, err)
 		return
 	}
-	if err = tx.Commit(); err != nil {
-		reply(w, nil, err)
-		return
-	}
 	if q.Key != 0 && len(items) == 0 {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
 	result := struct {
-		Events []events.Record `json:"events"`
-		Next   string          `json:"next,omitempty"`
+		Events  []events.Record       `json:"events"`
+		Next    string                `json:"next,omitempty"`
+		Related *events.Relationships `json:"related,omitempty"`
 	}{Events: items}
+	if q.Related {
+		result.Related, err = events.Correlate(ctx, tx, items[0], q.High)
+		if err != nil {
+			reply(w, nil, err)
+			return
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		reply(w, nil, err)
+		return
+	}
 	if more {
 		last := items[len(items)-1]
 		q.Before, q.TieType, q.TieKey = last.Recorded, last.Type, last.Evidence.Key

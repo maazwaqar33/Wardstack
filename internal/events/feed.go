@@ -41,6 +41,7 @@ type Query struct {
 	Limit        int
 	// Exact evidence lookup bypasses the listing window.
 	Key     uint64
+	Related bool `json:"-"`
 	Before  time.Time
 	TieType string
 	TieKey  uint64
@@ -80,13 +81,13 @@ func Read(ctx context.Context, tx *sql.Tx, workspace, location uint64, q Query) 
 }
 
 func (p projection) fetch(ctx context.Context, tx *sql.Tx, workspace, location uint64, q Query) ([]Record, error) {
-	sqlText := "SELECT " + p.key + "," + p.stamp + "," + p.fields + " FROM " + p.table + " WHERE workspace_id=? AND location_id=?"
-	args := []any{workspace, location}
+	var sqlText string
+	var args []any
 	if q.Key != 0 {
-		sqlText += " AND " + p.key + "=? AND " + p.stamp + " IS NOT NULL"
+		sqlText = p.key + "=? AND " + p.stamp + " IS NOT NULL"
 		args = append(args, q.Key)
 	} else {
-		sqlText += " AND " + p.stamp + ">=? AND " + p.stamp + "<?"
+		sqlText = p.stamp + ">=? AND " + p.stamp + "<?"
 		args = append(args, q.From, q.To)
 		if q.Source != 0 {
 			sqlText += " AND source_id=?"
@@ -106,12 +107,20 @@ func (p projection) fetch(ctx context.Context, tx *sql.Tx, workspace, location u
 			}
 		}
 	}
+	return p.selectRecords(ctx, tx, workspace, location, q.High, q.Limit+1, sqlText, args...)
+}
+
+// List and relationship reads use the same scope, watermark and field allowlist.
+// The predicate is fixed by the calling rule. Only values are bound at runtime.
+func (p projection) selectRecords(ctx context.Context, tx *sql.Tx, workspace, location, high uint64, limit int, predicate string, values ...any) ([]Record, error) {
+	sqlText := "SELECT " + p.key + "," + p.stamp + "," + p.fields + " FROM " + p.table + " WHERE workspace_id=? AND location_id=? AND (" + predicate + ")"
+	args := append([]any{workspace, location}, values...)
 	if p.kind == Heartbeat {
 		sqlText += " AND revision<=?"
-		args = append(args, q.High)
+		args = append(args, high)
 	}
 	sqlText += " ORDER BY " + p.stamp + " DESC," + p.key + " DESC LIMIT ?"
-	args = append(args, q.Limit+1)
+	args = append(args, limit)
 	rows, err := tx.QueryContext(ctx, sqlText, args...)
 	if err != nil {
 		return nil, err
