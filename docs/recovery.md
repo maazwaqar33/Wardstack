@@ -25,7 +25,7 @@ Backups and restores have installation-wide audit entries at workspace and locat
 
 ## Preview retention
 
-In **Manage access**, open **Retention preview**. The owner can see the location hold, policy version, retention periods, cutoff times and eligible counts in a single request. Refresh after any change. The read-only `GET /v1/retention` endpoint takes no parameters. It uses the signed-in owner and configured workspace and location. It returns `policy`, `as_of`, `cutoffs` and `counts`. The console displays local times. The archive command and API use UTC.
+In **Manage access**, open **Retention preview & storage**. The owner can see the location hold, policy version, retention periods, cutoff times and eligible counts in a single request. Refresh after any change. The read-only `GET /v1/retention` endpoint takes no parameters. It uses the signed-in owner and configured workspace and location. It returns `policy`, `as_of`, `cutoffs`, `counts`, `more`, `database`, `archive` and `agents`. The panel refreshes every minute while open and visible. The console displays local times. The archive command and API use UTC.
 
 | Category | Default days | Eligibility clock |
 | --- | ---: | --- |
@@ -43,7 +43,34 @@ Use the offline retention account to inspect one location. The following example
 bin/archive -workspace 1 -location 1 retention
 ```
 
-Only records strictly older than the cutoff qualify. Counts cover the next 500 eligible parent rows per category, including rows currently protected by a hold. A count of 500 can indicate a larger backlog. Active cases, open gaps, source registrations and installation-wide audit entries are excluded. A hold blocks physical removal. A preview is a snapshot of eligibility, so time and incoming data can change counts before a batch runs.
+Only records strictly older than the cutoff qualify. Counts cover the next 500 eligible parent rows per category, including rows currently protected by a hold. The preview checks one extra row. Exactly 500 displays as `500`. The console shows `500+` when at least 501 qualify. In both the API and the offline preview, including a proposed policy, `more` flags these categories and `counts` stays capped at 500. Active cases, open gaps, source registrations and installation-wide audit entries are excluded. A hold blocks physical removal. A preview is a snapshot of eligibility, so time and incoming data can change counts before a batch runs.
+
+### Storage pressure
+
+Deploy matching access, web and archive builds with the [1.34a schema and grants](#upgrade-to-policy-aware-retention). There is no additional migration. Warnings appear in the owner preview. They never change a hold, remove records or initiate a backup.
+
+| Reading | Warning | Critical | Freshness |
+| --- | --- | --- | --- |
+| Database or approved queue filesystem | Below 10% free | Below 5% free | Five minutes for the database, two for queue disks |
+| Archive destination | Below 10% free or at most 512 MiB available | Below 5% free | Five minutes |
+| Pending samples per agent | At least 60 | At least 8,064 | Two minutes |
+
+The agent summary is a separate read with a two-second limit. It uses the latest observation for each active source in the configured location up to the preview time. If it fails, `agents` is null and the retention preview remains available. Queue disk readings require explicit collection approval. The panel lists up to three source IDs per problem and flags partial coverage above 10,000 sources, ordered by ID. Check agent delivery and the controller if pending counts grow. Check collection approval and the latest heartbeat for unknown readings. Zero available space is critical. Stale measurements lose their numeric values.
+
+#### Enable host readings
+
+1. Create a dedicated local directory outside the repository and web root for one workspace and location. Set mode 0700 and protect its parents. Set `WARDSTACK_STORAGE_DIR` to its absolute path for access, for example `/etc/wardstack/access/storage` under the read-only Compose mount. Restart access after configuring or replacing the directory. Leave it unset to keep both host readings off.
+2. Choose an existing directory on each intended Linux filesystem. Confirm the correct mount is present before each reading. A missing mount can expose the underlying filesystem. The command measures available space on the whole filesystem, including shared usage. It requires no database login, archive key or file contents.
+3. For local publication, set the same directory for the trusted publisher with write access. Use your scheduler to run the appropriate command every minute with the correct IDs and directories. The example uses workspace 1 and location 1.
+
+```sh
+bin/archive -workspace 1 -location 1 -kind database -volume /srv/mysql -publish storage
+bin/archive -workspace 1 -location 1 -kind archive -volume /srv/backups -publish storage
+```
+
+For separate hosts, omit `-publish` on each host and transfer only the resulting line through an authenticated private channel. The fields are `WSS1 workspace location kind unix_seconds total_mib available_mib` with single spaces and a final LF. The line contains no host name or path. It carries no signature. Restrict write access to the trusted publisher. Atomically replace `database.wss` or `archive.wss` with a regular mode 0600 file readable by access. Keep database files and backups off the access host.
+
+**Missing** means the expected file is absent. For **Unknown**, check scope, permissions, format and clock synchronization. For **Stale**, check scheduling and delivery. Confirm available space before the next write, especially when the archive destination has less than a full backup plus overhead. Provision space while a hold is active. Review retention separately and follow the manual approval process for any removal.
 
 ### Change retention periods
 

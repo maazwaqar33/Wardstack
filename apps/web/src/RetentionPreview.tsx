@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { CalendarClock, ChevronDown, RefreshCw } from "lucide-react";
 import "./retention.css";
+import {
+  StoragePressure,
+  validStorage,
+  type StorageReport,
+} from "./StoragePressure";
 
 const categories = {
   heartbeats: ["Heartbeats", "Received"],
@@ -19,7 +24,8 @@ export type RetentionPolicy = {
   held: boolean;
   days: Record<Category, number>;
 };
-type Report = {
+type Report = StorageReport & {
+  more: Record<Category, boolean>;
   as_of: string;
   policy: RetentionPolicy;
   counts: Record<Category, number>;
@@ -47,18 +53,40 @@ const timestamp = (value: string) =>
     timeStyle: "short",
   });
 
-function Periods({ data }: { data: Report }) {
+function Periods({ data, reload }: { data: Report; reload: () => void }) {
+  const backlog = keys.filter((k) => data.more[k]);
   const { policy, counts } = data;
   return (
     <>
       <div className="retention-state">
-        <strong>
-          {policy.held ? "On hold · Deletion blocked" : "Manual expiry"}
-        </strong>
-        <small>
-          Policy v{policy.version} · {timestamp(data.as_of)}
-        </small>
+        <div>
+          <strong>
+            {policy.held ? "On hold · Deletion blocked" : "Manual expiry"}
+          </strong>
+          <small>
+            Policy v{policy.version} · {timestamp(data.as_of)}
+          </small>
+        </div>
+        <button
+          type="button"
+          title="Refresh retention and storage"
+          aria-label="Refresh retention and storage"
+          onClick={reload}
+        >
+          <RefreshCw size={16} />
+        </button>
       </div>
+      {backlog.length > 0 && (
+        <div className="retention-backlog" role="status">
+          More than one batch ·{" "}
+          {backlog.map((k) => categories[k][0]).join(", ")}.{" "}
+          {policy.held
+            ? "Hold active. Plan additional space."
+            : "Review capacity and retention periods."}
+        </div>
+      )}
+      <StoragePressure data={data} />
+      <strong>Next retention batch</strong>
       {!keys.some((k) => counts[k] > 0) && (
         <small role="status">No records are due for removal.</small>
       )}
@@ -83,7 +111,17 @@ function Periods({ data }: { data: Report }) {
                 {policy.days[k]}
                 {k === "inventory_decisions" ? "*" : ""}
               </td>
-              <td>{counts[k]}</td>
+              <td
+                data-more={data.more[k]}
+                title={
+                  data.more[k]
+                    ? "More eligible rows remain after this batch"
+                    : undefined
+                }
+              >
+                {counts[k]}
+                {data.more[k] ? "+" : ""}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -110,12 +148,17 @@ export function RetentionPreview({ expired }: { expired: () => void }) {
   }, [expired]);
   useEffect(() => {
     if (!open) return;
-    const controller = new AbortController();
-    const { signal } = controller;
+    let active = true;
+    let request: AbortController | undefined;
     async function load() {
+      if (request || document.hidden || !active) return;
+      const controller = new AbortController();
+      request = controller;
+      const { signal } = controller;
+      const timeout = window.setTimeout(() => controller.abort(), 12000);
       try {
         const res = await fetch("/v1/retention", { cache: "no-store", signal });
-        if (signal.aborted) return;
+        if (!active) return;
         if (res.status === 403) {
           onExpiry.current();
           return;
@@ -128,9 +171,12 @@ export function RetentionPreview({ expired }: { expired: () => void }) {
         const report: Report = await res.json();
         if (
           !validPolicy(report.policy) ||
+          !validStorage(report) ||
           !Number.isFinite(Date.parse(report.as_of)) ||
           !keys.every(
             (k) =>
+              typeof report.more[k] === "boolean" &&
+              (!report.more[k] || report.counts[k] === 500) &&
               Number.isInteger(report.counts[k]) &&
               report.counts[k] >= 0 &&
               report.counts[k] <= 500 &&
@@ -138,29 +184,48 @@ export function RetentionPreview({ expired }: { expired: () => void }) {
           )
         )
           throw Error();
-        if (!signal.aborted) show(report);
+        if (active) {
+          show(report);
+          fail("");
+        }
       } catch {
-        if (!signal.aborted) fail("Couldn’t load retention. Refresh to retry.");
+        if (active)
+          fail("Retention and storage unavailable. Refresh to retry.");
+      } finally {
+        window.clearTimeout(timeout);
+        request = undefined;
       }
     }
     void load();
-    return () => controller.abort();
+    const timer = window.setInterval(() => void load(), 60000);
+    document.addEventListener("visibilitychange", load);
+    return () => {
+      active = false;
+      request?.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", load);
+    };
   }, [open, revision]);
   function reset() {
     show(undefined);
     fail("");
   }
+  function reload() {
+    if (error) reset();
+    refresh((n) => n + 1);
+  }
   return (
     <details
       className="retention-preview"
       onToggle={(e) => {
+        if (e.target !== e.currentTarget) return;
         reset();
         toggle(e.currentTarget.open);
       }}
     >
       <summary>
         <CalendarClock size={17} aria-hidden="true" />
-        Retention preview
+        Retention preview &amp; storage
         <ChevronDown size={16} aria-hidden="true" />
       </summary>
       {open && (
@@ -168,7 +233,7 @@ export function RetentionPreview({ expired }: { expired: () => void }) {
           {error ? (
             <div role="alert">{error}</div>
           ) : data ? (
-            <Periods data={data} />
+            <Periods data={data} reload={reload} />
           ) : (
             <div
               className="skeleton"
@@ -176,14 +241,11 @@ export function RetentionPreview({ expired }: { expired: () => void }) {
               aria-label="Loading retention preview"
             />
           )}
-          {(error || data) && (
+          {error && (
             <button
               type="button"
-              title="Refresh the next batch counts"
-              onClick={() => {
-                reset();
-                refresh((n) => n + 1);
-              }}
+              title="Retry retention and storage"
+              onClick={reload}
             >
               <RefreshCw size={15} />
               Refresh

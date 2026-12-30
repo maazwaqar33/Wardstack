@@ -1,0 +1,106 @@
+.storage-pressure {
+  margin: 10px 0;
+  font-variant-numeric: tabular-nums;
+}
+.pressure-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.storage-pressure > .pressure-line {
+  padding-top: 14px;
+}
+.pressure-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pressure-line strong {
+  flex: 1;
+}
+.pressure-line svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.pressure-row,
+.pressure-examples {
+  --pressure: var(--muted);
+}
+.pressure-row[data-level="ok"] {
+  --pressure: var(--ok);
+}
+.pressure-row[data-level="warning"],
+.pressure-examples[data-level="warning"],
+.retention-backlog {
+  --pressure: #88470a;
+}
+.pressure-row[data-level="critical"],
+.pressure-examples[data-level="critical"] {
+  --pressure: var(--error);
+}
+.pressure-line span,
+.retention-backlog {
+  font-weight: 600;
+  font-size: 12px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--pressure) 9%, var(--surface));
+  color: var(--pressure);
+  padding: 3px 7px;
+}
+.pressure-examples {
+  padding-left: 9px;
+  border-left: 2px solid var(--pressure);
+  margin: 7px 0;
+}
+.pressure-examples b {
+  color: var(--pressure);
+  font-weight: 600;
+}
+.space-track {
+  height: 6px;
+  margin: 9px 0 6px;
+  background: var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.space-track span {
+  display: block;
+  height: 100%;
+  background: var(--pressure);
+  border-radius: inherit;
+}
+.retention-preview .pressure-key summary {
+  font-size: 12px;
+  margin: 0;
+}
+.retention-preview .pressure-key summary::after {
+  content: "+";
+  margin-left: auto;
+}
+.retention-preview .pressure-key[open] summary::after {
+  content: "−";
+}
+.retention-backlog {
+  padding: 8px 10px;
+  margin: 8px 0;
+}
+.retention-preview .retention-state {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+}
+.retention-preview .retention-state button {
+  padding: 5px;
+  min-width: 44px;
+}
+.retention-preview td[data-more="true"] {
+  color: var(--accent);
+  font-weight: 650;
+}
+@media (prefers-color-scheme: dark) {
+  .pressure-row[data-level="warning"],
+  .pressure-examples[data-level="warning"],
+  .retention-backlog {
+    --pressure: #ffcd87;
+  }
+}

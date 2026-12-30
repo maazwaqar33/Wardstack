@@ -93,6 +93,7 @@ type RetentionReport struct {
 	AsOf    time.Time            `json:"as_of"`
 	Cutoffs map[string]time.Time `json:"cutoffs"`
 	Counts  map[string]int64     `json:"counts"`
+	More    map[string]bool      `json:"more,omitempty"`
 }
 
 func NewRetentionReport(policy RetentionPolicy, now time.Time) RetentionReport {
@@ -110,18 +111,24 @@ func NewRetentionReport(policy RetentionPolicy, now time.Time) RetentionReport {
 
 // Preview and removal use the same ordered, bounded candidate set.
 // NULL closing timestamps keep open cases and gaps out of both.
-func (r RetentionRule) Batch() string {
-	return " FROM " + r.Table + " WHERE workspace_id=? AND location_id=? AND " + r.Clock + "<? ORDER BY " + r.Order + " LIMIT 500"
+func (r RetentionRule) candidates() string {
+	return " FROM " + r.Table + " WHERE workspace_id=? AND location_id=? AND " + r.Clock + "<? ORDER BY " + r.Order
 }
 
-func (p RetentionReport) Preview(ctx context.Context, tx *sql.Tx, workspace, location uint64) error {
+func (r RetentionRule) Batch() string { return r.candidates() + " LIMIT 500" }
+
+// Look one row beyond the removal limit. A full batch alone does not
+// establish that another batch will be needed.
+func (p *RetentionReport) Preview(ctx context.Context, tx *sql.Tx, workspace, location uint64) error {
+	p.More = make(map[string]bool, len(retentionRules))
 	for _, r := range retentionRules {
 		var n int64
-		err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM (SELECT 1"+r.Batch()+") batch", workspace, location, p.Cutoffs[r.Table]).Scan(&n)
+		err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM (SELECT 1"+r.candidates()+" LIMIT 501) batch", workspace, location, p.Cutoffs[r.Table]).Scan(&n)
 		if err != nil {
 			return err
 		}
-		p.Counts[r.Table] = n
+		p.Counts[r.Table] = min(n, 500)
+		p.More[r.Table] = n > 500
 	}
 	return nil
 }

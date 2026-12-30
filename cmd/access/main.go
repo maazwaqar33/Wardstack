@@ -138,6 +138,13 @@ func run() error {
 		}
 		defer c.AccountFiles.Close()
 	}
+	if dir := get("WARDSTACK_STORAGE_DIR"); dir != "" {
+		c.StorageFiles, err = store.OpenStorageDir(dir)
+		if err != nil {
+			return err
+		}
+		defer c.StorageFiles.Close()
+	}
 	cert, err := secure.Certificate(get("WARDSTACK_CERT"), get("WARDSTACK_KEY"))
 	if err != nil {
 		return err

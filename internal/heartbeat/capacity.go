@@ -33,6 +33,10 @@ func (c Capacity) Valid() bool {
 	return validPair(c.MemoryTotal, c.MemoryAvailable) && validPair(c.SpoolTotal, c.SpoolAvailable)
 }
 
+// VolumeMiB measures the filesystem containing an explicitly selected directory.
+// Unsupported platforms and incomplete readings return nil for both values.
+func VolumeMiB(dir string) (*uint64, *uint64) { return volume(dir) }
+
 func (o Collection) capacity() Capacity {
 	var c Capacity
 	if o.Memory {

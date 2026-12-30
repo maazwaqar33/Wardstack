@@ -24,6 +24,7 @@ import (
 
 type Config struct {
 	AccountFiles        *os.Root
+	StorageFiles        *os.Root
 	DB                  *sql.DB
 	Origin              string
 	Workspace, Location uint64
@@ -36,6 +37,7 @@ type Config struct {
 
 type Server struct {
 	accountFiles          *os.Root
+	storageFiles          *os.Root
 	db                    *sql.DB
 	vault                 cipher.AEAD
 	web                   *webauthn.WebAuthn
@@ -79,6 +81,7 @@ func New(c Config) (*Server, error) {
 		vault: vault, page: c.Page, requests: rate.NewLimiter(10, 30), enrollments: rate.NewLimiter(5, 10), streams: make(chan struct{}, 8), capacity: make(chan struct{}, 2), flows: make(map[string]*flow)}
 	s.seed = maphash.MakeSeed()
 	s.accountFiles = c.AccountFiles
+	s.storageFiles = c.StorageFiles
 	for i := range s.buckets {
 		s.buckets[i] = rate.NewLimiter(10, 45)
 	}

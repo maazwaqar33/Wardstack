@@ -39,5 +39,23 @@ func (s *Server) retentionPreview(w http.ResponseWriter, r *http.Request) {
 		reply(w, nil, err)
 		return
 	}
-	reply(w, report, tx.Commit())
+	if err = tx.Commit(); err != nil {
+		reply(w, nil, err)
+		return
+	}
+	// Keep the retention snapshot available if the optional source summary
+	// times out. A null summary is distinct from an empty location.
+	agentCtx, stop := context.WithTimeout(ctx, 2*time.Second)
+	defer stop()
+	agents, err := s.agentPressure(agentCtx, now)
+	if err != nil {
+		agents = nil
+	}
+	result := struct {
+		store.RetentionReport
+		Database volumeStatus   `json:"database"`
+		Archive  volumeStatus   `json:"archive"`
+		Agents   *agentPressure `json:"agents"`
+	}{report, s.volumeStatus("database", now), s.volumeStatus("archive", now), agents}
+	reply(w, result, nil)
 }

@@ -4,7 +4,7 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 
 ## Contributor handoff
 
-**Current module · Retention and recovery.** The latest implementation is 1.34a. **Module acceptance remains deferred.** Storage pressure reporting is next. The table tracks implementation separately from release checks. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Retention and recovery.** The latest implementation is 1.34b. **Module acceptance remains deferred.** Backup receipt reconciliation is next. The table tracks implementation separately from release checks. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -18,13 +18,14 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 | 1.33a · [Duplicate incidents](incidents.md#duplicate-incidents) | Implemented, rollout pending | Compare evidence and link or unlink cases. Apply 041–042 and update the access and archive grants. |
 | 1.33b · [Event search](integrations.md#event-timeline) | Implemented, acceptance pending | Filter by outcome, review risk and approved summaries before pagination. Deploy matching access and web builds on the current schema. |
 | 1.34a · [Retention policy](recovery.md#preview-retention) | Implemented, rollout pending | Apply 043, update the access grants, deploy the matching archive and console, and replace old deletion commands. |
-| 1.34b · Storage pressure | Next | Show capacity and backlog warnings, identify missing measurements and retain hold protections. |
+| 1.34b · [Storage pressure](recovery.md#storage-pressure) | Implemented, acceptance pending | Database and archive capacity, agent backlog and disk warnings, missing and stale readings, and retention batch overflow. Host measurements require a publisher. |
+| 1.34c · Backup receipt reconciliation | Next | Compare a separately retained backup receipt with verified archive counts and record recovery differences. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-For 1.34b, extend [retention preview](recovery.md#preview-retention) with storage pressure and backlog indicators. Distinguish database storage, archive destination and agent queue capacity. Surface unknown or stale readings and suggest a safe next step. Keep deletion manual and preserve holds.
+For 1.34c, automate the manual receipt comparison in the [recovery guide](recovery.md). Keep receipt custody separate from the archive. Report missing sections, count differences and expected changes from expiry or recovery audit entries. Preserve existing restore safeguards.
 
 | Area | Entry point |
 | --- | --- |
@@ -33,6 +34,7 @@ For 1.34b, extend [retention preview](recovery.md#preview-retention) with storag
 | Duplicate groups | [Link transactions](../internal/access/duplicates.go) and [comparison panel](../apps/web/src/DuplicateIncidents.tsx) |
 | Event search | [Filter rules](../internal/events/search.go), [feed](../internal/events/feed.go) and [timeline](../apps/web/src/EventTimeline.tsx) |
 | Retention | [Policy and counts](../internal/store/retention.go), [archive workflow](../cmd/archive/retention.go), [owner preview](../apps/web/src/RetentionPreview.tsx) and [restore reconciliation](../cmd/archive/snapshot.go) |
+| Storage pressure | [Host readings](../cmd/archive/storage.go), [owner summary](../internal/access/storage.go) and [warning panel](../apps/web/src/StoragePressure.tsx) |
 | Delivery and recovery | [Worker](../cmd/notify/queue.go), [delivery report](../internal/access/notifications.go) and [archive tables](../cmd/archive/snapshot.go) |
 
 With each milestone push, update this handoff and the relevant module guide in the same commit. Record the next task, migration and permission changes, remaining checks and any rollout limits. Add verification evidence to the phase checklist only after the checks run. Keep local working notes and private fixtures out of Git.
@@ -55,7 +57,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [storage pressure reporting](#where-to-continue). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [backup receipt reconciliation](#where-to-continue). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -159,7 +161,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 - [x] Exercise scoped retention preview, holds, bounded expiry and encrypted event and audit exports.
 - [x] Restore an encrypted backup into an empty database and compare ownership, holds, cases, review and delivery state.
 - [x] Refuse corrupted archives and occupied targets and roll back interrupted imports.
-- [ ] Verify [per-signal retention](recovery.md#preview-retention), disk-pressure handling, key rotation, deletion and reapplication of holds after restore. Policy implementation is in 1.34a.
+- [ ] Verify [per-signal retention](recovery.md#preview-retention), disk-pressure handling, key rotation, deletion and reapplication of holds after restore. Policy implementation is in 1.34a. Include the [1.34b storage checks](#storage-pressure--31-december-2026).
 - [ ] Verify independent audit continuity and separate receipt custody through a recovery drill.
 - [x] Time the encrypted restore command separately and verify the restored synthetic records.
 - [ ] Measure recovery point and recovery time, including replay, re-enrollment and pending notification reconciliation.
@@ -338,6 +340,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Storage pressure · 31 December 2026
+
+Milestone 1.34b adds [storage pressure](recovery.md#storage-pressure) to the owner retention preview. It distinguishes exactly 500 eligible rows from a backlog, groups agent queue and disk readings, and shows optional filesystem readings from the database and archive hosts. Deploy matching builds with the 1.34a migration and grants. Host reporting stays off until configured. No automated removal or change to holds.
+
+Acceptance remains deferred. Check 499, 500 and 501 eligible records under active and proposed periods with and without holds. Include missing, stale, future, wrong-scope and malformed readings, zero available space, threshold boundaries, concurrent file replacement, revoked and rotated sources, delayed replay and partial coverage. Measure query plans and latency at the 10,000-source limit. Check owner isolation, refresh, keyboard access and small screens. No rollout or live changes. Verified totals are unchanged.
 
 ## Retention policy · 31 December 2026
 

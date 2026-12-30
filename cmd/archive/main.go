@@ -28,7 +28,7 @@ func main() {
 	if err := run(); err != nil {
 		// Never forward database errors containing row values or key material.
 		switch err {
-		case invalid, failed, invalidArchive, unavailable, notEmpty, held, tooLarge, stalePolicy, needVersion:
+		case invalid, failed, storageUnavailable, invalidArchive, unavailable, notEmpty, held, tooLarge, stalePolicy, needVersion:
 			fmt.Fprintln(os.Stderr, err)
 		default:
 			fmt.Fprintln(os.Stderr, failed)
@@ -39,15 +39,17 @@ func main() {
 
 func run() error {
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage: archive [options] keygen|recipient|backup|verify|restore|export|retention")
+		fmt.Fprintln(os.Stderr, "Usage: archive [options] keygen|recipient|backup|verify|restore|export|retention|storage")
 		flag.PrintDefaults()
 	}
 	var s scope
-	flag.Uint64Var(&s.Workspace, "workspace", 0, "positive workspace ID for export or retention")
-	flag.Uint64Var(&s.Location, "location", 0, "positive location ID for export or retention")
+	flag.Uint64Var(&s.Workspace, "workspace", 0, "positive workspace ID for export, retention or storage")
+	flag.Uint64Var(&s.Location, "location", 0, "positive location ID for export, retention or storage")
 	file := flag.String("file", "", "absolute .age file path in a private directory")
 	hash := flag.String("sha256", "", "trusted backup receipt digest for verify or restore")
-	kind := flag.String("kind", "", "events or audit for export")
+	kind := flag.String("kind", "", "events or audit for export, database or archive for storage")
+	volume := flag.String("volume", "", "absolute local directory on the target filesystem for storage")
+	publishReading := flag.Bool("publish", false, "atomically publish a storage reading in WARDSTACK_STORAGE_DIR")
 	from := flag.String("from", "", "inclusive RFC3339 export start")
 	to := flag.String("to", "", "exclusive RFC3339 export end")
 	hold := flag.String("hold", "", "on or off to change a retention hold without deleting")
@@ -64,7 +66,10 @@ func run() error {
 	if action != "retention" && (retention.version != 0 || retention.remove || len(retention.changes) > 0) {
 		return invalid
 	}
-	if action == "export" || action == "retention" {
+	if action != "storage" && (*volume != "" || *publishReading) {
+		return invalid
+	}
+	if action == "export" || action == "retention" || action == "storage" {
 		if s.Workspace == 0 || s.Location == 0 {
 			return invalid
 		}
@@ -73,7 +78,7 @@ func run() error {
 	}
 	if (*apply && action != "restore" && action != "retention") || (*hold != "" && action != "retention") ||
 		(*hash != "" && action != "verify" && action != "restore") ||
-		(action != "export" && (*from != "" || *to != "" || *kind != "")) {
+		(action != "export" && (*from != "" || *to != "")) || (action != "export" && action != "storage" && *kind != "") {
 		return invalid
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -84,6 +89,15 @@ func run() error {
 	var result any
 	var err error
 	switch action {
+	case "storage":
+		if *file != "" {
+			return invalid
+		}
+		err = measureStorage(s, *kind, *volume, *publishReading)
+		if err != nil && err != invalid {
+			return storageUnavailable
+		}
+		return err
 	case "keygen", "recipient":
 		if *file != "" {
 			return invalid

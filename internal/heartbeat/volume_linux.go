@@ -2,7 +2,7 @@ package heartbeat
 
 import "syscall"
 
-// Measure only the configured queue filesystem, without enumerating mounts.
+// Measure only the configured filesystem, without enumerating mounts.
 func volume(dir string) (*uint64, *uint64) {
 	var fs syscall.Statfs_t
 	if syscall.Statfs(dir, &fs) != nil || fs.Bsize <= 0 {
