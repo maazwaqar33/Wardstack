@@ -4,6 +4,8 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 
 ## Contributor handoff
 
+See the [integration history](#integration-history) for incoming branch changes and follow-up work on `main`.
+
 **Current module · Notification delivery.** The latest implementation is [1.42b](#delivery-failures-in-the-incident-list--31-december-2026). **Next proposed implementation · [1.43a, filter incidents by delivery failure](#pick-up-143a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
@@ -72,6 +74,15 @@ When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-
 | Reporting history | [Gap reconciliation](../internal/store/gaps.go), [heartbeat recovery](../internal/store/heartbeat.go), [owner query](../internal/access/reporting.go), [gap list](../apps/web/src/ReportingHistory.tsx) and [event lookup](../internal/access/normalized.go) |
 
 With each milestone push, update this handoff and the relevant module guide in the same commit. Record the next task, migration and permission changes, remaining checks and any rollout limits. Add verification evidence to the phase checklist only after the checks run. Keep local working notes and private fixtures out of Git.
+
+## Integration history
+
+| Date | Source | Base → tip | Changes on main | Outstanding work |
+| --- | --- | --- | --- | --- |
+| 31 December 2026 | `ui/accessible-incident-review` | [`23764c1`](https://github.com/maazwaqar33/Wardstack/commit/23764c1a9f16e272f00954645fc09ab4fa506eee) → [`076b1fd`](https://github.com/maazwaqar33/Wardstack/commit/076b1fd4fe4905036d7b1f0b8b1b452e54a4f350) | Fast-forwarded [12 commits](https://github.com/maazwaqar33/Wardstack/compare/23764c1a9f16e272f00954645fc09ab4fa506eee...076b1fd4fe4905036d7b1f0b8b1b452e54a4f350). Owner rehearsal rechecks (1.35b), collector health and permissions (1.36a–b), reporting gaps and evidence (1.37a–b), delivery failures and route history (1.38a–b), attempt and incident evidence (1.39a–b), pagination and lookup (1.41a–b), incident delivery details (1.42a). | Module acceptance deferred. Keep the original commits for review. |
+| 31 December 2026 | `main` | [`076b1fd`](https://github.com/maazwaqar33/Wardstack/commit/076b1fd4fe4905036d7b1f0b8b1b452e54a4f350) → [`c28670e`](https://github.com/maazwaqar33/Wardstack/commit/c28670e96cda310137631eace7b8774744b7533e) | [1.42b](#delivery-failures-in-the-incident-list--31-december-2026) adds the owner list indicator and aligns report ordering with current route outcomes. | Deploy access and web together. Acceptance deferred under 1.42c. Next proposal is [1.43a](#pick-up-143a). |
+
+Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
 ## How to read this tracker
 
