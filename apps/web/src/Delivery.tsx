@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import type { CaseLink, OwnerResponses } from "./OwnerResponses";
 import { DeliveryHistory, RouteHistoryLink } from "./DeliveryHistory";
+import { DeliveryLookup } from "./DeliveryLookup";
 import { sampleAttempts } from "./sampleAttempts";
 import {
   DeliveryList,
@@ -268,8 +269,10 @@ export function DeliveryReport({
   const restore = useRef("");
   const [report, setReport] = useState<Report | null>(null);
   const [pages, setPages] = useState<string[]>([]);
+  const [incident, setIncident] = useState("");
   const page = pages.length + 1;
-  const cursor = pages.at(-1);
+  // A lookup temporarily replaces the list, leaving its position and filter intact.
+  const cursor = incident ? undefined : pages.at(-1);
   const heading = useRef<HTMLDivElement>(null);
   const focusPage = useRef(false);
   const [failuresOnly, setFailuresOnly] = useState(false);
@@ -279,13 +282,14 @@ export function DeliveryReport({
   const [notice, announce] = useState("");
   const saving = useRef<AbortController | null>(null);
   useEffect(() => () => saving.current?.abort(), []);
-  function navigate(to: string[]) {
+  function navigate(to: string[], lookup?: string) {
     if (saving.current) return;
-    focusPage.current = true;
+    focusPage.current = lookup === undefined;
     restore.current = "";
     announce("");
     setError("");
     setReport(null);
+    setIncident(lookup ?? "");
     setPages(to);
     reload((n) => n + 1);
   }
@@ -345,7 +349,7 @@ export function DeliveryReport({
       heading.current?.focus();
       focusPage.current = false;
     }
-    if (!report || !restore.current) return;
+    if (!restore.current) return;
     const row = document.getElementById("delivery-" + restore.current);
     (row ?? document.getElementById("delivery-refresh"))?.focus();
     restore.current = "";
@@ -359,7 +363,11 @@ export function DeliveryReport({
     const request = new AbortController();
     async function load() {
       try {
-        const query = cursor ? "?" + new URLSearchParams({ cursor }) : "";
+        const query = incident
+          ? "?" + new URLSearchParams({ incident })
+          : cursor
+            ? "?" + new URLSearchParams({ cursor })
+            : "";
         const res = await fetch("/v1/notifications" + query, {
           cache: "no-store",
           signal: request.signal,
@@ -375,10 +383,25 @@ export function DeliveryReport({
           );
           return;
         }
+        if (incident && res.status === 400) {
+          setError(
+            "Incident lookup is unavailable. Clear the search to return to the report.",
+          );
+          return;
+        }
         if (!res.ok) throw Error();
         const data: Report = await res.json();
         if (
           !Array.isArray(data.items) ||
+          (incident &&
+            (data.more ||
+              data.items.length > 1 ||
+              data.items.some(
+                (item) =>
+                  item.incident !== incident ||
+                  !item.state ||
+                  !["open", "investigating", "blocked"].includes(item.state),
+              ))) ||
           data.items.length > 50 ||
           typeof data.more !== "boolean" ||
           (data.more && data.items.length !== 50) ||
@@ -392,12 +415,16 @@ export function DeliveryReport({
         if (!request.signal.aborted) setReport(data);
       } catch {
         if (!request.signal.aborted)
-          setError("Couldn’t load delivery status. Refresh to try again.");
+          setError(
+            incident
+              ? "Couldn’t load this incident. Select Find to try again."
+              : "Couldn’t load delivery status. Refresh to try again.",
+          );
       }
     }
     void load();
     return () => request.abort();
-  }, [refresh, cursor, linked]);
+  }, [refresh, cursor, incident, linked]);
   if (linked)
     return (
       <Review
@@ -422,19 +449,32 @@ export function DeliveryReport({
         ref={heading}
         tabIndex={-1}
         role="group"
-        aria-label={"Active incidents, page " + page}
+        aria-label={
+          incident ? "Incident delivery" : "Active incidents, page " + page
+        }
       >
-        Active incidents
+        {incident ? "Incident delivery" : "Active incidents"}
         <button
           id="delivery-refresh"
           disabled={(loading && !cursor) || busy}
-          onClick={() => navigate([])}
+          onClick={() => (incident ? navigate(pages, incident) : navigate([]))}
         >
           <RefreshCw size={16} />
           Refresh
         </button>
       </div>
-      {loading && <p role="status">Loading delivery status for page {page}…</p>}
+      <DeliveryLookup
+        incident={incident}
+        busy={busy}
+        lookup={(id) => navigate(pages, id)}
+      />
+      {loading && (
+        <p role="status">
+          {incident
+            ? "Finding INC-" + incident + "…"
+            : "Loading delivery status for page " + page + "…"}
+        </p>
+      )}
       {notice && (
         <p role="status" className="success">
           {notice}
@@ -455,6 +495,7 @@ export function DeliveryReport({
         <>
           <DeliveryList
             report={report}
+            incident={incident}
             page={page}
             previous={previous}
             next={next ? () => navigate([...pages, next]) : undefined}
@@ -597,7 +638,15 @@ const samplePages: Report[] = [
 export function DeliveryExamples({ preview = false }: { preview?: boolean }) {
   const [failuresOnly, setFailuresOnly] = useState(false);
   const [index, setIndex] = useState(0);
-  const report = samplePages[index];
+  const [incident, lookup] = useState("");
+  const report = incident
+    ? {
+        more: false,
+        items: samplePages
+          .flatMap((page) => page.items)
+          .filter((item) => item.incident === incident),
+      }
+    : samplePages[index];
   const heading = useRef<HTMLElement>(null);
   function navigate(to: number) {
     setIndex(to);
@@ -606,8 +655,10 @@ export function DeliveryExamples({ preview = false }: { preview?: boolean }) {
   return (
     <details className="delivery-report delivery-examples" open={preview}>
       <summary ref={heading}>Delivery failure examples</summary>
+      <DeliveryLookup incident={incident} lookup={lookup} />
       <DeliveryList
         report={report}
+        incident={incident}
         page={index + 1}
         previous={() => navigate(index - 1)}
         next={report.more ? () => navigate(index + 1) : undefined}
@@ -617,7 +668,7 @@ export function DeliveryExamples({ preview = false }: { preview?: boolean }) {
         {(item, failures) => (
           <details
             className="delivery-example"
-            open={preview && item.incident === "2042"}
+            open={!!incident || (preview && item.incident === "2042")}
           >
             <summary>
               <span>INC-{item.incident}</span>

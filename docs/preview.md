@@ -58,6 +58,8 @@ Under **Incident evidence**, expand the reporting gap for source 42. **Other del
 
 To try [report pagination](notifications.md#delivery-report-pagination), leave **With failures** selected and choose **Next**. Page two has four incidents and no failures. Choose **Next** again, then **All incidents** to see INC-2049 on the final page. **Previous** returns to page two, where INC-2046 shows a successful fallback after a retry. The demo uses four incidents per full page so you can see the boundaries quickly. The owner report allows 50.
 
+To try [direct lookup](notifications.md#delivery-lookup-by-incident-id), start on page one with **With failures** selected. Enter `INC-2047` and press Enter. Its email and webhook were both accepted. **Clear** returns to the three affected incidents on page one. Find `2049` to jump to the final page’s example, or try `9999` for an empty result.
+
 These examples are independent of the INC-1048 retry timer. They make no delivery or owner API requests. Sample event IDs are local to this example.
 
 ## Interface conventions

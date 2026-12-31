@@ -72,6 +72,7 @@ function DeliveryPager({ page, previous, next, busy }: Paging) {
 
 export function DeliveryList({
   report,
+  incident,
   failuresOnly,
   setFailuresOnly,
   busy = false,
@@ -81,6 +82,7 @@ export function DeliveryList({
   children,
 }: Paging & {
   report: Report;
+  incident: string;
   failuresOnly: boolean;
   setFailuresOnly: (active: boolean) => void;
   children: (
@@ -92,6 +94,23 @@ export function DeliveryList({
     item,
     failures: failedRoutes(item),
   }));
+  if (incident) {
+    const result = rows[0];
+    return (
+      <>
+        <div className="delivery-counts" role="status">
+          {result
+            ? "All routes for INC-" + incident
+            : "No active incident found for INC-" + incident + "."}
+        </div>
+        {result && (
+          <ul aria-label="Incident delivery">
+            <li key={incident}>{children(result.item, result.failures)}</li>
+          </ul>
+        )}
+      </>
+    );
+  }
   const affected = rows.filter((row) => row.failures.total > 0);
   const visible = failuresOnly ? affected : rows;
   const counts = affected.reduce(

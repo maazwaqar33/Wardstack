@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 )
 
@@ -48,28 +49,45 @@ type deliveryCursor struct {
 	ID      uint64
 }
 
-func (s *Server) deliveryAfter(raw string, binding []byte) (deliveryCursor, error) {
-	var after deliveryCursor
+type deliveryQuery struct {
+	incident uint64
+	after    deliveryCursor
+}
+
+func (s *Server) deliveryParams(raw string, binding []byte) (deliveryQuery, error) {
+	var q deliveryQuery
 	if raw == "" {
-		return after, nil
+		return q, nil
 	}
 	if len(raw) > 1024 {
-		return after, badCase
+		return q, badCase
 	}
 	params, err := url.ParseQuery(raw)
-	if err != nil || len(params) != 1 || len(params["cursor"]) != 1 {
-		return after, badCase
+	if err != nil || len(params) != 1 {
+		return q, badCase
+	}
+	if len(params["incident"]) == 1 {
+		value := params.Get("incident")
+		id, err := strconv.ParseUint(value, 10, 64)
+		if err != nil || id == 0 || strconv.FormatUint(id, 10) != value {
+			return q, badCase
+		}
+		q.incident = id
+		return q, nil
+	}
+	if len(params["cursor"]) != 1 {
+		return q, badCase
 	}
 	value := params.Get("cursor")
 	token, err := base64.RawURLEncoding.Strict().DecodeString(value)
 	if err != nil || len(token) < s.vault.Overhead() || base64.RawURLEncoding.EncodeToString(token) != value {
-		return after, badCase
+		return q, badCase
 	}
 	plain, err := s.vault.Open(nil, nil, token, binding)
-	if err != nil || json.Unmarshal(plain, &after) != nil || after.ID == 0 || after.State < 1 || after.State > 5 {
-		return after, badCase
+	if err != nil || json.Unmarshal(plain, &q.after) != nil || q.after.ID == 0 || q.after.State < 1 || q.after.State > 5 {
+		return q, badCase
 	}
-	return after, nil
+	return q, nil
 }
 
 // Keep failures first. Only expose status codes, never relay replies or mailboxes.
@@ -82,14 +100,21 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	binding := append(append(s.binding(), "/delivery-report/v1/"...), session...)
-	after, err := s.deliveryAfter(r.URL.RawQuery, binding)
+	q, err := s.deliveryParams(r.URL.RawQuery, binding)
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 	args := []any{s.workspace, s.location}
+	// Narrow the same active, scoped report before joining any recipients.
+	// Absence, closure and records in another scope all yield an empty list.
+	filter := ""
+	if q.incident != 0 {
+		filter = " AND i.id=?"
+		args = append(args, q.incident)
+	}
 	seek := ""
-	if after.ID != 0 {
+	if after := q.after; after.ID != 0 {
 		// ENUM ordering uses the declaration index. Descending timestamps
 		// put NULL last, with the descending ID breaking ties including NULL.
 		seek = ` WHERE has_failure < ? OR (has_failure = ? AND
@@ -109,7 +134,7 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
  WHERE e.workspace_id=i.workspace_id AND e.location_id=i.location_id AND e.incident_id=i.id AND e.stopped_at IS NULL AND e.delivery_state='failed')
  OR EXISTS (SELECT 1 FROM notification_recipients f
  WHERE f.workspace_id=i.workspace_id AND f.location_id=i.location_id AND f.incident_id=i.id AND f.delivery_state='failed')) AS has_failure
- FROM incidents i WHERE workspace_id=? AND location_id=? AND state IN ('open','investigating','blocked')
+ FROM incidents i WHERE workspace_id=? AND location_id=? AND state IN ('open','investigating','blocked')`+filter+`
  ), page AS (
  SELECT * FROM scoped_incidents`+seek+`
  ORDER BY has_failure DESC,state_order,notify_updated_at DESC,id DESC LIMIT 51)

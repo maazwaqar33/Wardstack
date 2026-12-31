@@ -152,6 +152,16 @@ The service orders incidents by failure, delivery state, most recent update and 
 
 Deploy the updated access service and web bundle. An older service can report more incidents without providing a cursor, in which case only the first page is available. The [dashboard examples](preview.md#review-delivery-failures) use local data. No new grants, migrations or worker changes are required.
 
+### Delivery lookup by incident ID
+
+In **Notification delivery**, enter an active incident number such as `2047` or `INC-2047` and press Enter or select **Find**. The result shows all configured routes for that incident, including accepted routes when **With failures** was selected. Expand **Delivery history** to inspect individual attempts.
+
+**Refresh** repeats the current lookup. Select the incident number to review evidence and decisions. **Back to delivery** checks the incident again. If it closed during review, the active report returns no match. **Clear** reloads the page you left with its previous filter. Delivery changes can affect which incidents appear there.
+
+The owner endpoint accepts `GET /v1/notifications?incident=2047`. Supply one positive decimal ID without a prefix or leading zeroes. Invalid IDs, repeated parameters and combinations with a cursor return HTTP 400. The response contains zero or one incident, `more: false` and no cursor. Closed, unknown and out-of-scope incidents all return the same empty list.
+
+Deploy the matching access service and web bundle. No new grants, migrations or notification worker changes are needed.
+
 ### Delivery history by route
 
 In **Notification delivery**, select **With failures**. Choose **Delivery failed** beside an individual email recipient, the private webhook or an active escalation. The history opens on that incident with the selected route already applied. For a single email route, use the failed status beside the incident number. A **Partial failure** label summarizes the incident. Use the failed status on the individual route below it.
