@@ -74,8 +74,9 @@ type deliveryCursor struct {
 }
 
 type deliveryQuery struct {
-	incident uint64
-	after    deliveryCursor
+	incident    uint64
+	after       deliveryCursor
+	summaryOnly bool
 }
 
 func (s *Server) deliveryParams(raw string, binding []byte) (deliveryQuery, error) {
@@ -89,6 +90,10 @@ func (s *Server) deliveryParams(raw string, binding []byte) (deliveryQuery, erro
 	params, err := url.ParseQuery(raw)
 	if err != nil || len(params) != 1 {
 		return q, badCase
+	}
+	if len(params["summary"]) == 1 && params.Get("summary") == "persistence" {
+		q.summaryOnly = true
+		return q, nil
 	}
 	if len(params["delivery"]) == 1 && params.Get("delivery") == "failed" {
 		q.after.FailuresOnly = true
@@ -151,6 +156,11 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 	q, err := s.deliveryParams(r.URL.RawQuery, binding)
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	if q.summaryOnly {
+		counts, err := s.homeDeliveryCounts(ctx)
+		reply(w, counts, err)
 		return
 	}
 	args := []any{s.workspace, s.location}

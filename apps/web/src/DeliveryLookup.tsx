@@ -2,6 +2,13 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Search } from "lucide-react";
 import type { Delivery, Report } from "./Delivery";
 import { escalationOutcome, webhookOutcome } from "./DeliveryList";
+import {
+  formatFailureMinutes,
+  persistentLabel,
+  unknownAgeLabel,
+  validDeliveryCounts,
+  type DeliveryCounts,
+} from "./deliveryCounts";
 
 type PersistentRoute = {
   incident: string;
@@ -10,40 +17,13 @@ type PersistentRoute = {
   minutes: number;
 };
 export type Lookup = string | PersistentRoute;
-export type Persistence = {
-  observed_at: string;
-  threshold_minutes: number;
-  incidents: number;
-  unknown_incidents: number;
+export type Persistence = DeliveryCounts & {
   oldest?: PersistentRoute;
 };
 
-export function formatFailureMinutes(minutes: number) {
-  if (!minutes) return "<1m";
-  const days = Math.floor(minutes / 1440);
-  const hours = Math.floor((minutes % 1440) / 60);
-  return [
-    days && days + "d",
-    hours && hours + "h",
-    minutes % 60 && (minutes % 60) + "m",
-  ]
-    .filter(Boolean)
-    .join(" ");
-}
-
 function validSummary(value: Persistence) {
-  const { incidents, unknown_incidents, threshold_minutes, oldest } = value;
-  if (
-    !Number.isFinite(Date.parse(value.observed_at)) ||
-    !Number.isSafeInteger(incidents) ||
-    incidents < 0 ||
-    !Number.isSafeInteger(unknown_incidents) ||
-    unknown_incidents < 0 ||
-    !Number.isSafeInteger(threshold_minutes) ||
-    threshold_minutes < 1 ||
-    threshold_minutes > 10080
-  )
-    return false;
+  if (!validDeliveryCounts(value)) return false;
+  const { incidents, threshold_minutes, oldest } = value;
   if (!incidents) return oldest === undefined;
   return (
     !!oldest &&
@@ -160,23 +140,12 @@ export function DeliveryLookup({
             <div className="delivery-persistence">
               <div role="status">
                 <strong>
-                  All pages ·{" "}
-                  {summary.incidents === 0
-                    ? "No confirmed persistent failures"
-                    : summary.incidents === 1
-                      ? "1 incident with a persistent failure"
-                      : summary.incidents +
-                        " incidents with persistent failures"}
+                  All pages · {persistentLabel(summary.incidents)}
                 </strong>
                 <small>
                   Threshold {formatFailureMinutes(summary.threshold_minutes)}
                   {summary.unknown_incidents > 0 &&
-                    " · " +
-                      summary.unknown_incidents +
-                      (summary.unknown_incidents === 1
-                        ? " incident"
-                        : " incidents") +
-                      " with unknown age"}
+                    " · " + unknownAgeLabel(summary.unknown_incidents)}
                 </small>
               </div>
               {oldest && (

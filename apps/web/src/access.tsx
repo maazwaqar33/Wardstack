@@ -9,7 +9,6 @@ import {
   Cpu,
   ClipboardCheck,
   Eye,
-  Bell,
   Fingerprint,
   KeyRound,
   LockKeyhole,
@@ -34,6 +33,7 @@ import {
 import { approvedReadings } from "./readingPermissions";
 import { RetentionPreview } from "./RetentionPreview";
 import { DeliveryReport } from "./Delivery";
+import { DeliveryHome } from "./DeliveryHome";
 import { EventTimeline } from "./EventTimeline";
 import { AccessReviews } from "./AccessReviews";
 import { OwnerResponses } from "./OwnerResponses";
@@ -103,12 +103,6 @@ const actions = [
     Cpu,
     "Inventory history",
     "Check CPU, memory and queue disk space.",
-  ],
-  [
-    "delivery",
-    Bell,
-    "Notification delivery",
-    "Check failures, retries and relay acceptance.",
   ],
   [
     "operators",
@@ -233,6 +227,9 @@ function App() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const deliveryButton = useRef<HTMLButtonElement>(null);
+  const lastMode = useRef<Mode>("loading");
+  const [deliveryFailuresOnly, setDeliveryFailuresOnly] = useState(false);
   const auth =
     mode === "login" ||
     mode === "setup" ||
@@ -330,7 +327,14 @@ function App() {
     };
   }, [scope, mode]);
   useEffect(() => {
-    heading.current?.focus();
+    if (
+      mode === "manage" &&
+      lastMode.current === "delivery" &&
+      deliveryButton.current
+    )
+      deliveryButton.current.focus();
+    else heading.current?.focus();
+    lastMode.current = mode;
   }, [mode, step, token, editing]);
   useEffect(() => {
     if (token) {
@@ -719,6 +723,7 @@ function App() {
             ) : mode === "delivery" ? (
               <DeliveryReport
                 Review={OwnerResponses}
+                initialFailuresOnly={deliveryFailuresOnly}
                 expired={() => void refresh("Sign in to view delivery status.")}
               />
             ) : (
@@ -755,6 +760,18 @@ function App() {
                 </>
               )}
             </div>
+            {scope.active && !scope.operator && (
+              <DeliveryHome
+                key={scope.workspace + "/" + scope.location}
+                buttonRef={deliveryButton}
+                busy={busy}
+                open={(withFailures) => {
+                  setDeliveryFailuresOnly(withFailures);
+                  change("delivery");
+                }}
+                expired={() => void refresh("Sign in to view delivery status.")}
+              />
+            )}
             <RetentionPreview
               expired={() => void refresh("Sign in to review retention.")}
             />

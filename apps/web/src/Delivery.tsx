@@ -11,10 +11,10 @@ import type { CaseLink, OwnerResponses } from "./OwnerResponses";
 import { DeliveryHistory, RouteHistoryLink } from "./DeliveryHistory";
 import {
   DeliveryLookup,
-  formatFailureMinutes,
   type Lookup,
   type Persistence,
 } from "./DeliveryLookup";
+import { formatFailureMinutes } from "./deliveryCounts";
 import { sampleAttempts } from "./sampleAttempts";
 import {
   DeliveryFilters,
@@ -403,9 +403,11 @@ export function Acknowledgement({
 export function DeliveryReport({
   expired,
   Review,
+  initialFailuresOnly = false,
 }: {
   expired: () => void;
   Review: typeof OwnerResponses;
+  initialFailuresOnly?: boolean;
 }) {
   const [linked, openCase] = useState<CaseLink | null>(null);
   const restore = useRef("");
@@ -418,7 +420,7 @@ export function DeliveryReport({
   const cursor = incident ? undefined : pages.at(-1);
   const heading = useRef<HTMLDivElement>(null);
   const focusPage = useRef(false);
-  const [failuresOnly, setFailuresOnly] = useState(false);
+  const [failuresOnly, setFailuresOnly] = useState(initialFailuresOnly);
   const [refresh, reload] = useState(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

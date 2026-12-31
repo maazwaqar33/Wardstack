@@ -172,6 +172,62 @@ select:focus {
   color: var(--accent);
   flex-shrink: 0;
 }
+.delivery-home {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-block: 14px;
+  padding-right: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.delivery-home[data-alert="true"] {
+  background: color-mix(in srgb, var(--error) 5%, var(--surface));
+  border-color: color-mix(in srgb, var(--error) 36%, var(--line));
+}
+.delivery-home button {
+  min-height: 44px;
+  border-radius: 10px;
+}
+.delivery-home button:enabled:hover {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.delivery-home-open {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 6px 12px 12px;
+  text-align: left;
+}
+.delivery-home-open > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.delivery-home svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.delivery-home small > span {
+  display: block;
+  font-size: 12px;
+}
+.delivery-home[data-alert="true"] .delivery-home-open > svg:first-child,
+.delivery-home[data-alert="true"] small > span:first-child {
+  color: var(--error);
+  font-weight: 650;
+}
+.delivery-home-refresh {
+  width: 44px;
+  flex-shrink: 0;
+}
+.delivery-home-refresh[aria-disabled="true"] {
+  cursor: wait;
+  opacity: 0.6;
+}
+.delivery-home .skeleton {
+  height: 38px;
+  border-radius: 6px;
+}
 small {
   display: block;
   font-weight: 400;

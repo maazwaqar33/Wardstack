@@ -101,7 +101,7 @@ At or after the deadline the worker can claim a separate escalation message whil
 
 `bin/notify -workspace 1 -location 1` attempts up to ten due deliveries and exits. It can send real email and webhook requests. A nonzero exit may include partial success. Add `-watch` to wait 15 seconds between batches. Use a supervised worker and review its local logs. A queued status alone does not show that the worker is running.
 
-Open **Notification delivery** in the owner console and select **Refresh**. The authenticated `GET /v1/notifications` endpoint returns up to 50 active incidents per page in the configured scope, failures first. The `more` flag indicates additional rows. Select an incident number to review its evidence and decisions, then return to a fresh read of the same page. The console displays local times. The API uses UTC.
+Open [Notification delivery](#owner-home-alert) in the owner console and select **Refresh**. The authenticated `GET /v1/notifications` endpoint returns up to 50 active incidents per page in the configured scope, failures first. The `more` flag indicates additional rows. Select an incident number to review its evidence and decisions, then return to a fresh read of the same page. The console displays local times. The API uses UTC.
 
 Look for **Private webhook** to check receiver status. The API includes the `webhook` outcome for incidents with a webhook route. For webhook-only incidents, `webhook_only` is true and the top-level status represents that route. With both channels, the top-level outcome describes email. The response omits addresses, route digests and receiver responses.
 
@@ -125,6 +125,16 @@ The worker checks for unresolved final failures after the first batch and every 
 A permanent SMTP rejection stops that recipient’s retries. A transient failure allows up to five attempts per recipient. Check for earlier acceptance before retrying. For example, `bin/notify -workspace 1 -location 1 -retry 42 -recipient 2` resets only failed recipient 2. Omit `-recipient` to requeue all failed regular email recipients of that active incident. The command resets their attempt counters without sending. A running worker may claim them immediately. The delivery report supports incident acknowledgement. Requeuing is a worker command.
 
 Ordinary delivery claims cover open, investigating and blocked incidents. Escalations require an open incident with an unstopped deadline. Closing an incident stops further claims. An in-flight delivery may finish. Reopening retains the previous delivery state. New evidence on an accepted incident does not send another notification.
+
+### Owner home alert
+
+On **Manage access**, the **Notification delivery** button shows the number of active incidents with a [persistent failure](#persistent-delivery-failures), the threshold and the local time of the check. An incident with missing timing on another route can also appear in the unknown count. The counts can overlap. Zero confirmed persistent failures still allows recent failures or routes with unknown timing.
+
+Select the button to open **With failures** when either count is positive. That filter includes recent failures too. Use **Oldest** in the [report summary](#persistent-failures-across-pages) for the longest confirmed failure. The report reads current outcomes, so recovery can clear a match between screens. **Back to access** returns keyboard focus to the delivery button and reloads the counts.
+
+The home screen checks once per visit when visible. Use **Refresh delivery summary** to check again. A missing or interrupted reading shows as unavailable. After a rate limit, wait one minute before retrying. The full report remains available through the same button even while the summary is loading or unavailable. This view sends no alerts and changes no delivery state.
+
+The owner-only request `GET /v1/notifications?summary=persistence` returns only `observed_at`, `threshold_minutes`, `incidents` and `unknown_incidents`. It uses the session's workspace and location and omits route details, incident IDs, the oldest match and pagination. Send this parameter alone. Deploy access before web. An older service can reject the summary query while still supporting the report. No migration, grant or worker change is required.
 
 ### Review delivery failures
 
@@ -180,7 +190,7 @@ Each page is a fresh read. Retries, acknowledgements and incident closures can m
 
 Use `GET /v1/notifications` for all active incidents or `GET /v1/notifications?delivery=failed` for incidents with a current failure. Filtered responses include `failures_only: true` even if `items` is empty. The service checks for a 51st matching incident to set `more` and issue `next`. A route's status never removes its siblings from a matching incident.
 
-Continue with `GET /v1/notifications?cursor=<next>` alone. The cursor carries the filter and sort position for the current owner session, workspace and location. Supply only one of `delivery`, `cursor` or [`incident`](#delivery-lookup-by-incident-id). Repeated, empty, combined or invalid parameters return HTTP 400. Restart an unavailable page from page one. Sign in again if the session has expired.
+Continue with `GET /v1/notifications?cursor=<next>` alone. The cursor carries the filter and sort position for the current owner session, workspace and location. Supply only one of `delivery`, `cursor`, [`summary`](#owner-home-alert) or [`incident`](#delivery-lookup-by-incident-id). Repeated, empty, combined or invalid parameters return HTTP 400. Restart an unavailable page from page one. Sign in again if the session has expired.
 
 The service orders incidents by failure, delivery state, most recent update and descending incident ID. Missing update times come last within a state. All recipients for an incident stay together. The [attempt history](#delivery-history-by-route) has separate page controls.
 
