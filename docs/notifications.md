@@ -162,6 +162,14 @@ The owner endpoint accepts `GET /v1/notifications?incident=2047`. Supply one pos
 
 Deploy the matching access service and web bundle. No new grants, migrations or notification worker changes are needed.
 
+### Current delivery in incident details
+
+The [owner incident view](incidents.md#delivery-status-in-incident-details) reads the same active delivery report by incident ID. It checks the ID, incident version and review state before showing outcomes. A missing result or changed version offers **Reload incident**. An unavailable report can be retried with **Refresh**. Neither action sends a notification.
+
+Worker updates can change delivery status between reads. **Refresh** reads the current outcomes again and leaves the retained history panel in place. Reopen history to fetch newer attempts. Select **Delivery failed** on an email recipient, private webhook or active escalation to inspect only that route. Acceptance confirms handoff to the configured destination.
+
+Deploy the updated web bundle with the access service from 1.41b or later. Closed incidents use history only. The operator view and sample dashboard do not receive owner delivery data. No new database grants, migrations or worker changes are required.
+
 ### Delivery history by route
 
 In **Notification delivery**, select **With failures**. Choose **Delivery failed** beside an individual email recipient, the private webhook or an active escalation. The history opens on that incident with the selected route already applied. For a single email route, use the failed status beside the incident number. A **Partial failure** label summarizes the incident. Use the failed status on the individual route below it.

@@ -554,7 +554,8 @@ export function DeliveryHistory({
       summary.current?.focus({ preventScroll: true });
       summary.current?.scrollIntoView({ block: "center" });
     } else if (!request && origin.current) {
-      origin.current.focus();
+      // A status refresh can remove the failed route while history is open.
+      (origin.current.isConnected ? origin.current : summary.current)?.focus();
       origin.current = null;
     }
   }, [request]);

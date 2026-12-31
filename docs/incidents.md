@@ -23,6 +23,12 @@ Search by title, ID, source or asset directly in the list header. Use **Filters*
 
 Reloading resets sample decisions. **Blocked** describes the review only and has no effect on an asset or network traffic. The preview runs separately from the owner API below.
 
+## Delivery status in incident details
+
+Open an incident in the owner console. For an **Open**, **In review** or **Blocked** incident, **Current delivery** shows the latest email, webhook and escalation outcomes below the decision and assignment controls. Select **Delivery failed** beside a destination to open **Delivery history** for that route. Expand the recipients to compare individual email outcomes. The existing decision menu remains the place to start or change review.
+
+Use **Refresh** in Current delivery to recheck the routes without closing history. If the incident changed or left the active list, select **Reload incident** to read its latest state. Resolved and dismissed incidents retain access to [attempt history](notifications.md#delivery-history-by-route). A failed status lookup leaves history and review controls available. See [how current status is matched](notifications.md#current-delivery-in-incident-details).
+
 ## Blocked review
 
 In **Incident review**, use the decision menu on a row or in its detail. Select **Open** and then **Start review**. In the **In review** list, choose **Blocked**. The popup requires one reason before **Block review** becomes available. Choose **Waiting for evidence**, **Waiting for approval** or **Waiting on another team**. Cancel or press Escape to leave the review unchanged.

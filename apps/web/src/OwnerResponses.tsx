@@ -9,6 +9,7 @@ import {
 } from "./responseSafeguards";
 import { BulkDecisions, ResultSummary, type BulkResult } from "./BulkDecisions";
 import { DeliveryHistory } from "./DeliveryHistory";
+import { IncidentDelivery } from "./IncidentDelivery";
 import {
   DecisionMenu,
   decisionReasons,
@@ -881,6 +882,20 @@ export function OwnerResponses({
               save={save}
             />
           )}
+          <DeliveryHistory key={"delivery:" + c.id} id={c.id} expired={expired}>
+            {!error &&
+              (c.state === "open" ||
+                c.state === "investigating" ||
+                c.state === "blocked") && (
+                <IncidentDelivery
+                  key={c.id + ":" + c.version + ":" + c.state}
+                  record={c}
+                  expired={expired}
+                  busy={saving}
+                  reload={() => openCase({ id: c.id })}
+                />
+              )}
+          </DeliveryHistory>
           {!error &&
             !saving &&
             (p ? (
@@ -975,7 +990,6 @@ export function OwnerResponses({
               )}
             />
           )}
-          <DeliveryHistory key={c.id} id={c.id} expired={expired} />
         </>
       )}
     </div>

@@ -59,6 +59,81 @@ const webhookReasons = {
   unavailable: "Receiver unavailable",
   rejected: "Receiver rejected the webhook",
 };
+
+function validOutcome(row: Outcome) {
+  return (
+    Object.hasOwn(labels, row.status) &&
+    Number.isInteger(row.attempts) &&
+    row.attempts >= 0 &&
+    (row.reason === undefined || Object.hasOwn(reasons, row.reason))
+  );
+}
+
+function validRoutes(item: Delivery) {
+  const recipients = item.recipients ?? [];
+  return (
+    validOutcome(item) &&
+    Array.isArray(recipients) &&
+    recipients.length <= 8 &&
+    recipients.every(
+      (row) =>
+        Number.isInteger(row.number) &&
+        row.number >= 1 &&
+        row.number <= 8 &&
+        validOutcome(row),
+    ) &&
+    new Set(recipients.map((row) => row.number)).size === recipients.length &&
+    (!item.webhook || validOutcome(item.webhook)) &&
+    (!item.escalation ||
+      (validOutcome(item.escalation) && !!item.escalation.due_at))
+  );
+}
+
+// Both owner views use the same scoped read. A lookup can only return the
+// requested active incident. The detail view also checks its case version.
+export async function readDeliveryReport(
+  signal: AbortSignal,
+  incident: string,
+  cursor?: string,
+): Promise<Report | 400 | 403 | 429> {
+  const query = incident
+    ? "?" + new URLSearchParams({ incident })
+    : cursor
+      ? "?" + new URLSearchParams({ cursor })
+      : "";
+  const res = await fetch("/v1/notifications" + query, {
+    cache: "no-store",
+    signal,
+  });
+  if (res.status === 400 || res.status === 403 || res.status === 429)
+    return res.status;
+  if (!res.ok) throw Error();
+  const data: Report = await res.json();
+  if (
+    !Array.isArray(data.items) ||
+    (incident &&
+      (data.more ||
+        data.items.length > 1 ||
+        data.items.some(
+          (item) =>
+            item.incident !== incident ||
+            !item.state ||
+            !["open", "investigating", "blocked"].includes(item.state) ||
+            !validRoutes(item),
+        ))) ||
+    data.items.length > 50 ||
+    typeof data.more !== "boolean" ||
+    (data.more && data.items.length !== 50) ||
+    (data.next !== undefined &&
+      (!data.more ||
+        typeof data.next !== "string" ||
+        !/^[A-Za-z0-9_-]{1,1017}$/.test(data.next) ||
+        data.next === cursor))
+  )
+    throw Error();
+  return data;
+}
+
 function StatusLabel({
   status,
   webhook = false,
@@ -144,13 +219,19 @@ function ChannelStatus({
   );
 }
 
-function DeliveryOutcomes({ item }: { item: Delivery }) {
+export function DeliveryOutcomes({
+  item,
+  showEmail = false,
+}: {
+  item: Delivery;
+  showEmail?: boolean;
+}) {
   const webhook = webhookOutcome(item);
   return (
     <>
       {!item.webhook_only && (
         <>
-          {(webhook || escalationOutcome(item)) && (
+          {(showEmail || webhook || escalationOutcome(item)) && (
             <ChannelStatus
               status={item.status}
               recipient={item.recipients?.length ? undefined : 1}
@@ -197,7 +278,7 @@ function Recipients({ rows }: { rows: Recipient[] }) {
   );
 }
 
-function Acknowledgement({
+export function Acknowledgement({
   item,
   start,
   busy,
@@ -363,56 +444,25 @@ export function DeliveryReport({
     const request = new AbortController();
     async function load() {
       try {
-        const query = incident
-          ? "?" + new URLSearchParams({ incident })
-          : cursor
-            ? "?" + new URLSearchParams({ cursor })
-            : "";
-        const res = await fetch("/v1/notifications" + query, {
-          cache: "no-store",
-          signal: request.signal,
-        });
+        const data = await readDeliveryReport(request.signal, incident, cursor);
         if (request.signal.aborted) return;
-        if (res.status === 403) {
+        if (data === 403) {
           onExpiry.current();
           return;
         }
-        if (cursor && res.status === 400) {
+        if (data === 429) {
+          setError("Too many requests. Wait a minute and refresh.");
+          return;
+        }
+        if (data === 400) {
           setError(
-            "This page is unavailable. Refresh to start from the first page.",
+            incident
+              ? "Incident lookup is unavailable. Clear the search to return to the report."
+              : "This page is unavailable. Refresh to start from the first page.",
           );
           return;
         }
-        if (incident && res.status === 400) {
-          setError(
-            "Incident lookup is unavailable. Clear the search to return to the report.",
-          );
-          return;
-        }
-        if (!res.ok) throw Error();
-        const data: Report = await res.json();
-        if (
-          !Array.isArray(data.items) ||
-          (incident &&
-            (data.more ||
-              data.items.length > 1 ||
-              data.items.some(
-                (item) =>
-                  item.incident !== incident ||
-                  !item.state ||
-                  !["open", "investigating", "blocked"].includes(item.state),
-              ))) ||
-          data.items.length > 50 ||
-          typeof data.more !== "boolean" ||
-          (data.more && data.items.length !== 50) ||
-          (data.next !== undefined &&
-            (!data.more ||
-              typeof data.next !== "string" ||
-              !/^[A-Za-z0-9_-]{1,1017}$/.test(data.next) ||
-              data.next === cursor))
-        )
-          throw Error();
-        if (!request.signal.aborted) setReport(data);
+        setReport(data);
       } catch {
         if (!request.signal.aborted)
           setError(

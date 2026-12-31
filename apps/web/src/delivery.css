@@ -66,6 +66,37 @@
 .delivery-tools button:hover {
   border-color: currentColor;
 }
+.incident-delivery {
+  border-top: 1px solid var(--delivery-rule);
+  padding-top: 5px;
+}
+.incident-delivery .delivery-tools {
+  margin-bottom: 0;
+  color: inherit;
+}
+.incident-delivery .delivery-tools button {
+  min-height: 44px;
+  padding: 0 5px;
+  border: none;
+  background: transparent;
+}
+.incident-delivery .delivery-tools button:enabled:hover {
+  background: var(--soft);
+}
+.incident-delivery .delivery-tools button[aria-disabled="true"] {
+  cursor: wait;
+  color: var(--muted);
+}
+.incident-delivery > small {
+  display: block;
+  color: var(--muted);
+}
+.incident-delivery .delivery-channel {
+  padding: 2px 0;
+}
+.incident-delivery small + .delivery-channel {
+  margin-top: 8px;
+}
 .delivery-lookup {
   margin-bottom: 10px;
 }
