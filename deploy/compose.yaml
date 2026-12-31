@@ -79,6 +79,19 @@ services:
       - <<: *private
         source: ${WARDSTACK_CONFIG:-/etc/wardstack}/notify
         target: /etc/wardstack/notify
+  notify-check:
+    <<: *runtime
+    profiles: [monitoring]
+    user: "65007:65007"
+    entrypoint: ["/usr/lib/wardstack/bin/notify", "-check"]
+    command: ["-workspace", "${WARDSTACK_WORKSPACE:-0}", "-location", "${WARDSTACK_LOCATION:-0}"]
+    restart: "no"
+    env_file:
+      - { path: "${WARDSTACK_CONFIG:-/etc/wardstack}/notify-check/service.env", required: false, format: raw }
+    volumes:
+      - <<: *private
+        source: ${WARDSTACK_CONFIG:-/etc/wardstack}/notify-check
+        target: /etc/wardstack/notify-check
   agent:
     <<: *runtime
     profiles: [agent]

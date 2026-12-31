@@ -14,7 +14,7 @@ type FailureCounts struct {
 	Unknown    uint64 `json:"unknown_age_incidents"`
 }
 
-const reminderTotalsSQL = classifiedSQL + `, totals AS (
+const reminderTotalsSQL = `, totals AS (
  SELECT ` + countFields + `,
  COUNT(DISTINCT id) AS unresolved,
  COUNT(DISTINCT IF(is_persistent=0,id,NULL)) AS recent FROM classified
@@ -29,7 +29,7 @@ type FailureReading struct {
 // Do not fetch incident IDs or run the reminder's ordering queries here.
 func (s Scope) ReadFailures(ctx context.Context, tx *sql.Tx) (FailureReading, error) {
 	var r FailureReading
-	err := tx.QueryRowContext(ctx, reminderTotalsSQL+`
+	err := tx.QueryRowContext(ctx, classifiedSQL+reminderTotalsSQL+`
  SELECT UTC_TIMESTAMP(6),unresolved,affected,recent,unknown_age FROM totals`, s.args()...).
 		Scan(&r.Observed, &r.Unresolved, &r.Persistent, &r.Recent, &r.Unknown)
 	return r, err
@@ -43,7 +43,7 @@ type Reminder struct {
 
 // Only the latest-incident reference uses the mirrored incident timestamp.
 // No matching incident leaves latest empty and returns sql.ErrNoRows.
-const reminderSQL = reminderTotalsSQL + oldestSQL + `, latest AS (
+const reminderSQL = reminderClassifiedSQL + reminderTotalsSQL + oldestSQL + `, latest AS (
  SELECT i.id FROM active_cases i
  WHERE EXISTS (SELECT 1 FROM classified c WHERE c.id=i.id)
  ORDER BY i.notify_updated_at DESC,i.id DESC LIMIT 1

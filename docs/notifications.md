@@ -63,7 +63,31 @@ Before a manual retry, reconcile uncertain results with the receiver and restore
 | `wardstack_notify` | SELECT on the ID, workspace, location, state, priority and delivery columns of `incidents`. Limit UPDATE to `notify_state`, `notify_attempts`, `notify_error`, `notify_next_at` and `notify_updated_at`. |
 | `wardstack_notify` | SELECT and INSERT on `notification_recipients`, `notification_escalations` and `notification_webhooks`. Limit UPDATE to `delivery_state`, `attempts`, `failure`, `next_at`, `updated_at` and `lease_version`. |
 | `wardstack_notify` | SELECT and INSERT on `notification_attempts`. Limit UPDATE to `outcome`, `failure` and `finished_at`. |
+| `wardstack_notify_reader` | Optional for [monitoring](#provision-the-monitoring-reader). Column-level SELECT on four tables. No queue writes or attempt history. |
 | `wardstack_access` | Keep the [incident grants](incidents.md). Grant SELECT on `notification_attempts` and on `workspace_id`, `location_id`, `incident_id`, `recipient`, `delivery_state`, `attempts`, `failure`, `next_at` and `updated_at` in `notification_recipients`, `notification_escalations` and `notification_webhooks`. Grant SELECT on `webhook_only` in `notification_webhooks`. Keep `route_digest` outside the owner service grants. Grant SELECT on `due_at` and `stopped_at` and UPDATE on `stopped_at` in `notification_escalations`. These permissions are needed for incident decisions even when delivery is disabled. |
+
+### Provision the monitoring reader
+
+Only `notify -check` needs this account. Skip this section for delivery-only installations. On upgrade from 1.46a, pause scheduled checks before replacing the binary. Keep normal worker grants and configuration unchanged. No schema migration is needed.
+
+1. After installing the notification tables, have the database administrator [create a MySQL 8.4 account](https://dev.mysql.com/doc/refman/8.4/en/create-user.html) named `wardstack_notify_reader` with a unique password, the specific supervisor host and `REQUIRE SSL`. Replace the example host in every statement below. Apply only these [column grants](https://dev.mysql.com/doc/refman/8.4/en/grant.html). Review effective access including inherited roles. The account can read the listed columns across locations. Scope flags limit each query, so restrict this account to a trusted supervisor.
+
+```sql
+GRANT SELECT (workspace_id, location_id, id, state, notify_state)
+  ON wardstack.incidents TO 'wardstack_notify_reader'@'10.0.0.25';
+GRANT SELECT (workspace_id, location_id, incident_id, recipient, delivery_state, updated_at)
+  ON wardstack.notification_recipients TO 'wardstack_notify_reader'@'10.0.0.25';
+GRANT SELECT (workspace_id, location_id, incident_id, stopped_at, delivery_state, updated_at)
+  ON wardstack.notification_escalations TO 'wardstack_notify_reader'@'10.0.0.25';
+GRANT SELECT (workspace_id, location_id, incident_id, webhook_only, delivery_state, updated_at)
+  ON wardstack.notification_webhooks TO 'wardstack_notify_reader'@'10.0.0.25';
+SHOW GRANTS FOR 'wardstack_notify_reader'@'10.0.0.25';
+```
+
+2. Install the updated binary. Create the [isolated supervisor environment](integrations.md#native-services) under `/etc/wardstack/notify-check`. Use the packaged `wardstack-notify-check` user or the dedicated Compose identity. Remove the old supervisor's access to worker files. Keep relay settings, webhook keys and the worker password outside the supervisor directory.
+3. Set `WARDSTACK_DB_ADDR` and `WARDSTACK_DB_CA` for the private MySQL endpoint. Set `WARDSTACK_NOTIFY_READER_PASSWORD_FILE` to the absolute path of the reader's single-line password file. Use a regular file owned by the check identity with mode 0600. Pin `WARDSTACK_WORKSPACE` and `WARDSTACK_LOCATION` in this environment to match the approved command arguments. Match `WARDSTACK_DELIVERY_FAILURE_MINUTES` to the worker and owner console (1–10080 minutes, default 60 when unset).
+4. Unset `WARDSTACK_DB_PASSWORD_FILE` for checks. Keep `WARDSTACK_NOTIFY_READER_PASSWORD_FILE` unset for delivery and retries. Setting both names, even with one empty, blocks both modes. Missing or rejected reader credentials produce `unavailable` with exit 4. There is no worker fallback.
+5. Before resuming the schedule, compare a [check](#read-only-delivery-check) with the owner report for the same scope and threshold. If the upgrade fails, keep checks paused and repair the reader configuration. Leave worker credentials with the worker.
 
 ## Route to multiple recipients
 
@@ -122,7 +146,7 @@ The owner-only `GET /v1/notifications/history?incident=42` endpoint lists 20 att
 
 ### Read-only delivery check
 
-For a local supervisor, keep **`-check`** in the command. Omitting it can send real notifications.
+First [provision the monitoring reader](#provision-the-monitoring-reader). Run the following under its dedicated identity and environment. Keep **`-check`** in the command. Omitting it in a worker environment can send real notifications.
 
 ```sh
 bin/notify -check -workspace 1 -location 1
@@ -130,7 +154,7 @@ bin/notify -check -workspace 1 -location 1
 
 Supply each scope ID once as a positive decimal integer without leading zeros. If set, `WARDSTACK_WORKSPACE` and `WARDSTACK_LOCATION` must each match the corresponding ID. All modes reject repeated scope flags. The check rejects `-check=false`, extra arguments and any use of `-watch`, `-retry` or `-recipient`.
 
-Use the worker's `WARDSTACK_DB_ADDR`, `WARDSTACK_DB_CA` and `WARDSTACK_DB_PASSWORD_FILE`. The existing `wardstack_notify` account has write privileges. Run this command only within the worker's trust boundary. It uses a read-only transaction with a five-second context deadline covering connection and query. It skips relay and webhook configuration, claims no work and sends or requeues nothing. Match `WARDSTACK_DELIVERY_FAILURE_MINUTES` to the worker and owner console (1–10080 minutes, default 60 when unset).
+The check uses `wardstack_notify_reader` inside a read-only transaction with a five-second context deadline covering connection and query. It skips relay and webhook configuration, claims no work and sends or requeues nothing. For containers, use the [monitoring profile](integrations.md#compose-services).
 
 Read one JSON line from standard output and check the exit code. A successful read includes `workspace` and `location` as strings, the UTC database time in `observed_at`, `threshold_minutes` and four distinct incident counts. The [reminder fields](#local-failure-reminders) define the counts. One incident can contribute to multiple categories, so use `unresolved_incidents` for the total.
 

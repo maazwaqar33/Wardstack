@@ -32,11 +32,17 @@ type Summary struct {
 	Oldest *PersistentRoute `json:"oldest,omitempty"`
 }
 
+// Only the worker reminder needs the incident's mirrored update time.
+const activeCaseColumns = `WITH active_cases AS (
+ SELECT workspace_id,location_id,id,state,notify_state`
+
+const classifiedSQL = activeCaseColumns + classifyRoutesSQL
+const reminderClassifiedSQL = activeCaseColumns + ",notify_updated_at" + classifyRoutesSQL
+
 // Project only the failed destinations used by deliveryFailureSQL. A legacy
 // primary has no route timestamp. Webhook-only incidents have no email route.
 // The two distinct counts may overlap when siblings have different evidence.
-const classifiedSQL = `WITH active_cases AS (
- SELECT workspace_id,location_id,id,state,notify_state,notify_updated_at FROM incidents
+const classifyRoutesSQL = ` FROM incidents
  WHERE workspace_id=? AND location_id=? AND state IN ('open','investigating','blocked')
 ), failed_routes AS (
  SELECT i.id,COALESCE(r.recipient,1) AS recipient,r.updated_at

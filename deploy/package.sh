@@ -97,5 +97,7 @@ service agent 128M 25% ' -watch'
 for worker in detect notify; do
   service "$worker" 128M 50% ' -watch -workspace ${WARDSTACK_WORKSPACE} -location ${WARDSTACK_LOCATION}'
 done
+# A local supervisor runs the check on demand and collects its JSON and exit code.
+echo 'u wardstack-notify-check - "Wardstack delivery monitor"' >> "$users"
 chmod 0755 "$root"
 dpkg-deb --root-owner-group -Zgzip -z6 --build "$root" "$deb"

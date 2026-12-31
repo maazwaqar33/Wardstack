@@ -91,7 +91,7 @@ func checkDelivery(parent context.Context, out io.Writer, workspace, location st
 }
 
 func readDeliveryFailures(ctx context.Context, scope notification.Scope) (notification.FailureReading, error) {
-	db, err := store.Open(ctx, "wardstack_notify")
+	db, err := store.Open(ctx, "wardstack_notify_reader")
 	if err != nil {
 		return notification.FailureReading{}, err
 	}

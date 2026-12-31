@@ -20,7 +20,7 @@ This is an experimental single-owner installation for an isolated Linux environm
 
 For packaged installations follow [Package and install on Linux](#package-and-install-on-linux). For a source build, prepare the web bundle as described in the README. From the repository root, use Go 1.27 to build the commands with `go build -o bin/ ./cmd/...`. Set up an empty MySQL Community 8.4 database named `wardstack` on a private address with verified TLS. Configure private DNS and a trusted certificate covering the owner hostname and enrollment IP. Use a separate trusted issuer for agent certificates.
 
-Each command that uses MySQL takes `WARDSTACK_DB_ADDR` (private IP and port), `WARDSTACK_DB_CA` and its own `WARDSTACK_DB_PASSWORD_FILE`. The database certificate must cover the IP. Keep secrets in restricted files outside the checkout. Use dedicated database accounts restricted to the appropriate host and encrypted transport.
+Each command that uses MySQL takes `WARDSTACK_DB_ADDR` (private IP and port) and `WARDSTACK_DB_CA`. Use `WARDSTACK_DB_PASSWORD_FILE` for each role except `notify -check`, which requires `WARDSTACK_NOTIFY_READER_PASSWORD_FILE` in a separate environment. The database certificate must cover the IP. Keep secrets in restricted files outside the checkout. Use dedicated database accounts restricted to the appropriate host and encrypted transport.
 
 | Command and database account | Required access |
 | --- | --- |
@@ -28,6 +28,8 @@ Each command that uses MySQL takes `WARDSTACK_DB_ADDR` (private IP and port), `W
 | access · wardstack_access | SELECT, INSERT, UPDATE on installation_owner and management_operators. SELECT, INSERT, DELETE on enrollment_grants. SELECT and INSERT on access_audit. SELECT and INSERT on sources with UPDATE limited to cert_sha256, revoked_at, last_seen, review_days, review_version, review_due_at, review_captured_at, review_signal_at, review_outcome, account_version, account_days, account_due_at, account_feed and collection_mask. SELECT and INSERT on account_snapshots with UPDATE limited to decision and decided_at. SELECT and INSERT on review_history and inventory_decisions. SELECT on signal_clock and heartbeats. For [retention preview](recovery.md#preview-retention), grant SELECT on workspace_id, location_id, held, policy_version, heartbeats_days, signal_gaps_days, incidents_days, review_history_days, account_snapshots_days, inventory_decisions_days and access_audit_days in retention_state. Keep retention changes with the offline role. Grant SELECT, INSERT and DELETE on incident_links for [duplicate grouping](incidents.md#duplicate-incidents). Apply [incident and assignment grants](incidents.md#scoped-assignment) and [delivery and acknowledgement grants](notifications.md#database-grants) even with notification delivery disabled. |
 | control-plane · wardstack_ingest | SELECT on sources and UPDATE on last_seen. SELECT and INSERT on heartbeats, signal_clock and signal_gaps. UPDATE on signal_clock.revision and the id, closed_at and resolution columns of signal_gaps. |
 | coverage · wardstack_reader | SELECT on workspace_id, location_id, source_id, last_seen and revoked_at in sources. SELECT on id, workspace_id, location_id, source_id, last_seen, opened_at, closed_at, resolution and rule_version in signal_gaps. This account can read all lab locations. |
+| notify · wardstack_notify | [Delivery worker grants](notifications.md#database-grants) for batches, watch and retries. |
+| notify -check · wardstack_notify_reader | Optional [monitoring reader grants and upgrade order](notifications.md#provision-the-monitoring-reader). |
 
 Run `bin/migrate` before granting application access. Follow the [retention upgrade](recovery.md#upgrade-to-policy-aware-retention) when deploying 043. Back up before schema changes. Sign in again after upgrading from an earlier session format. A changed or incomplete journal requires inspection and recovery before retrying.
 
@@ -42,7 +44,7 @@ Set the following environment variables for the access command. Address values u
 | WARDSTACK_ENROLL_ADDR, WARDSTACK_AGENT_NETWORK | Separate enrollment listener and permitted agent network |
 | WARDSTACK_WORKSPACE, WARDSTACK_LOCATION | Fixed positive numeric scope IDs |
 | WARDSTACK_WEB_DIR | Absolute path to the built apps/web/dist directory |
-| WARDSTACK_DELIVERY_FAILURE_MINUTES | Optional [persistent failure threshold](notifications.md#persistent-delivery-failures) for the owner console and [local worker reminders](notifications.md#local-failure-reminders). Use the same value for access and notify. Default 60 minutes. Accepts 1 through 10080 whole minutes. |
+| WARDSTACK_DELIVERY_FAILURE_MINUTES | Optional [persistent failure threshold](notifications.md#persistent-delivery-failures) for the owner console and [local worker reminders](notifications.md#local-failure-reminders). Use the same value for access, notify and notify-check. Default 60 minutes. Accepts 1 through 10080 whole minutes. |
 | WARDSTACK_ACCOUNT_DIR | Optional absolute directory for prepared WSA1 exports, private to the access service. Leave unset to disable scheduled reads. |
 | WARDSTACK_STORAGE_DIR | Optional private local directory containing [database and archive capacity readings](recovery.md#storage-pressure) for this workspace and location. Give access a read-only mount. Leave unset to disable host readings. |
 | WARDSTACK_CERT, WARDSTACK_KEY, WARDSTACK_AGENT_CA | Server certificate, private key and trusted agent CA |
@@ -418,6 +420,9 @@ Commands are in `/usr/lib/wardstack/bin`. Each daemon runs as `wardstack-<role>`
 | notify | mail | 65004 | 128 MiB, half a CPU | [Notification settings and grants](notifications.md), scope IDs and an approved SMTP relay, private webhook receiver or both |
 | agent | agent | 65005 | 128 MiB, quarter CPU | [Enrolled agent](#enroll-an-agent), controller address and [queue settings](#buffer-samples-on-linux) |
 | migrate | maintenance | 65006 | 128 MiB, half a CPU in Compose | Dedicated migration role. Run explicitly, never as a daemon. |
+| notify-check | monitoring | 65007 | 128 MiB, half a CPU in Compose | [Reader settings](notifications.md#provision-the-monitoring-reader), scope IDs and threshold. Runs once. |
+
+The native package provides the `wardstack-notify-check` system user through the sysusers step above. Configure your supervisor to run [the delivery check](notifications.md#read-only-delivery-check) as that user with only `/etc/wardstack/notify-check/service.env` and its files. Use the installed binary at `/usr/lib/wardstack/bin/notify`. The package installs no schedule for the check. Capture its JSON and exit status together.
 
 Native service units and Compose profiles set a 64-task limit, 1,024 file descriptors and no core dumps per service. These are initial limits for rehearsal. Measure CPU, queue growth, memory pressure, latencies and restart counts before selecting production values. Budget for MySQL separately.
 
@@ -444,6 +449,12 @@ docker compose --profile maintenance run --rm --no-deps migrate
 docker compose --profile core up -d --pull never
 # After enrollment and queue initialization on the agent host
 docker compose --profile agent up -d --pull never
+```
+
+For an optional [delivery check](notifications.md#read-only-delivery-check), prepare `notify-check/service.env` and the reader files under the configuration root. Set the approved scope IDs in both that file and the invoking environment. Run the following from the extracted application directory. The profile mounts only the reader directory, fixes `-check` in the entrypoint and disables restarts. Preserve the exit status and treat missing JSON as unavailable, including when Compose fails to start.
+
+```sh
+docker compose --profile monitoring run --rm --no-deps -T notify-check
 ```
 
 Start the core services first. Verify the owner HTTPS endpoint and check the controller logs before starting the agent. If the controller is unavailable at startup, the agent can keep the first sample pending until its next minute tick. Confirm delivery with the coverage reader or owner inventory. A running container alone does not confirm that the sample arrived.
