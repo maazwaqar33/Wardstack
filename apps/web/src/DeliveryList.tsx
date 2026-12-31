@@ -20,7 +20,7 @@ export function escalationOutcome(item: Delivery) {
 
 // Count each destination once. The top-level status mirrors the webhook for
 // webhook-only incidents and rolls up recipients for multi-recipient email.
-function failedRoutes(item: Delivery) {
+export function failedRoutes(item: Delivery) {
   const recipients = item.webhook_only
     ? []
     : item.recipients?.length
@@ -70,11 +70,47 @@ function DeliveryPager({ page, previous, next, busy }: Paging) {
   );
 }
 
+// Keep the controls mounted while a new page loads or the query fails.
+export function DeliveryFilters({
+  failuresOnly,
+  change,
+  busy = false,
+}: {
+  failuresOnly: boolean;
+  change: (active: boolean) => void;
+  busy?: boolean;
+}) {
+  return (
+    <div
+      className="delivery-filters"
+      role="group"
+      aria-label="Filter active incidents across all pages"
+    >
+      <button
+        type="button"
+        disabled={busy}
+        aria-pressed={!failuresOnly}
+        onClick={() => failuresOnly && change(false)}
+      >
+        All incidents
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        aria-pressed={failuresOnly}
+        title="Show incidents with failed routes across all pages"
+        onClick={() => !failuresOnly && change(true)}
+      >
+        With failures
+      </button>
+    </div>
+  );
+}
+
 export function DeliveryList({
   report,
   incident,
   failuresOnly,
-  setFailuresOnly,
   busy = false,
   page,
   previous,
@@ -84,7 +120,6 @@ export function DeliveryList({
   report: Report;
   incident: string;
   failuresOnly: boolean;
-  setFailuresOnly: (active: boolean) => void;
   children: (
     item: Delivery,
     failures: ReturnType<typeof failedRoutes>,
@@ -112,7 +147,6 @@ export function DeliveryList({
     );
   }
   const affected = rows.filter((row) => row.failures.total > 0);
-  const visible = failuresOnly ? affected : rows;
   const counts = affected.reduce(
     (counts, { failures }) => ({
       email: counts.email + failures.email,
@@ -122,7 +156,13 @@ export function DeliveryList({
     { email: 0, webhook: 0, escalations: 0 },
   );
   if (!rows.length && page === 1)
-    return <p role="status">No active incidents.</p>;
+    return (
+      <p role="status">
+        {failuresOnly
+          ? "No active incidents have delivery failures."
+          : "No active incidents."}
+      </p>
+    );
   const paged = page > 1 || report.more;
   const pager = paged && (
     <DeliveryPager page={page} previous={previous} next={next} busy={busy} />
@@ -130,34 +170,6 @@ export function DeliveryList({
   return (
     <>
       {pager}
-      {paged && (
-        <small className="delivery-limit">
-          Counts and filters apply to this page. Failures appear first.
-        </small>
-      )}
-      <div
-        className="delivery-filters"
-        role="group"
-        aria-label="Filter incidents by delivery status"
-      >
-        <button
-          type="button"
-          disabled={busy}
-          aria-pressed={!failuresOnly}
-          onClick={() => setFailuresOnly(false)}
-        >
-          All incidents <b>{rows.length}</b>
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          aria-pressed={failuresOnly}
-          onClick={() => setFailuresOnly(true)}
-        >
-          With failures{" "}
-          <b data-failed={affected.length > 0}>{affected.length}</b>
-        </button>
-      </div>
       {report.more && !next && (
         <small className="delivery-limit">
           More incidents exist. Update the access service to view later pages.
@@ -165,26 +177,34 @@ export function DeliveryList({
       )}
       <div className="delivery-counts" role="status">
         {!rows.length ? (
-          "This page is now empty. Go back or refresh to see current incidents."
-        ) : affected.length ? (
-          <>
-            <strong>Failed routes</strong>
-            <span>
-              {counts.email} email{" "}
-              {counts.email === 1 ? "recipient" : "recipients"}
-            </span>
-            <span>
-              {counts.webhook} {counts.webhook === 1 ? "webhook" : "webhooks"}
-            </span>
-            <span>
-              {counts.escalations}{" "}
-              {counts.escalations === 1 ? "escalation" : "escalations"}
-            </span>
-          </>
-        ) : paged ? (
-          "No failed deliveries on this page."
+          "This page is now empty. Choose Previous or Refresh."
         ) : (
-          "No failed deliveries in this list."
+          <>
+            <strong>
+              This page · {rows.length}{" "}
+              {rows.length === 1 ? "incident" : "incidents"}
+              {failuresOnly
+                ? " with failures"
+                : " · " + affected.length + " with failures"}
+            </strong>
+            {affected.length > 0 && (
+              <>
+                <span>Failed routes</span>
+                <span>
+                  {counts.email} email{" "}
+                  {counts.email === 1 ? "recipient" : "recipients"}
+                </span>
+                <span>
+                  {counts.webhook}{" "}
+                  {counts.webhook === 1 ? "webhook" : "webhooks"}
+                </span>
+                <span>
+                  {counts.escalations}{" "}
+                  {counts.escalations === 1 ? "escalation" : "escalations"}
+                </span>
+              </>
+            )}
+          </>
         )}
       </div>
       {failuresOnly && affected.length > 0 && (
@@ -192,7 +212,7 @@ export function DeliveryList({
           Check worker settings and destination logs before retrying.
         </small>
       )}
-      {visible.length > 0 && (
+      {rows.length > 0 && (
         <ul
           aria-label={
             failuresOnly
@@ -200,12 +220,12 @@ export function DeliveryList({
               : "Active incidents"
           }
         >
-          {visible.map(({ item, failures }) => (
+          {rows.map(({ item, failures }) => (
             <li key={item.incident}>{children(item, failures)}</li>
           ))}
         </ul>
       )}
-      {visible.length > 6 && pager}
+      {rows.length > 6 && pager}
     </>
   );
 }

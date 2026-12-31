@@ -12,8 +12,10 @@ import { DeliveryHistory, RouteHistoryLink } from "./DeliveryHistory";
 import { DeliveryLookup } from "./DeliveryLookup";
 import { sampleAttempts } from "./sampleAttempts";
 import {
+  DeliveryFilters,
   DeliveryList,
   FailureLabel,
+  failedRoutes,
   webhookOutcome,
   escalationOutcome,
 } from "./DeliveryList";
@@ -45,7 +47,12 @@ export type Delivery = Outcome & {
   webhook?: Outcome;
   webhook_only?: boolean;
 };
-export type Report = { items: Delivery[]; more: boolean; next?: string };
+export type Report = {
+  items: Delivery[];
+  more: boolean;
+  next?: string;
+  failures_only?: boolean;
+};
 
 const reasons = {
   unavailable: "Relay unavailable",
@@ -95,12 +102,15 @@ export async function readDeliveryReport(
   signal: AbortSignal,
   incident: string,
   cursor?: string,
+  failuresOnly = false,
 ): Promise<Report | 400 | 403 | 429> {
   const query = incident
     ? "?" + new URLSearchParams({ incident })
     : cursor
       ? "?" + new URLSearchParams({ cursor })
-      : "";
+      : failuresOnly
+        ? "?delivery=failed"
+        : "";
   const res = await fetch("/v1/notifications" + query, {
     cache: "no-store",
     signal,
@@ -111,19 +121,21 @@ export async function readDeliveryReport(
   const data: Report = await res.json();
   if (
     !Array.isArray(data.items) ||
-    (incident &&
-      (data.more ||
-        data.items.length > 1 ||
-        data.items.some(
-          (item) =>
-            item.incident !== incident ||
-            !item.state ||
-            !["open", "investigating", "blocked"].includes(item.state) ||
-            !validRoutes(item),
-        ))) ||
+    (data.failures_only ?? false) !== failuresOnly ||
+    (incident && (data.more || data.items.length > 1)) ||
     data.items.length > 50 ||
+    ((incident || failuresOnly) &&
+      data.items.some(
+        (item) =>
+          (incident && item.incident !== incident) ||
+          !item.state ||
+          !["open", "investigating", "blocked"].includes(item.state) ||
+          !validRoutes(item) ||
+          (failuresOnly && !failedRoutes(item).total),
+      )) ||
     typeof data.more !== "boolean" ||
     (data.more && data.items.length !== 50) ||
+    (failuresOnly && data.more && !data.next) ||
     (data.next !== undefined &&
       (!data.more ||
         typeof data.next !== "string" ||
@@ -377,6 +389,12 @@ export function DeliveryReport({
   function previous() {
     navigate(pages.slice(0, -1));
   }
+  function filterReport(active: boolean) {
+    if (saving.current) return;
+    setFailuresOnly(active);
+    // Reset the cursor stack without moving focus off the filter button.
+    navigate([], "");
+  }
   async function acknowledge(item: Delivery) {
     if (saving.current || !item.version || item.state !== "open") return;
     const controller = new AbortController();
@@ -444,7 +462,12 @@ export function DeliveryReport({
     const request = new AbortController();
     async function load() {
       try {
-        const data = await readDeliveryReport(request.signal, incident, cursor);
+        const data = await readDeliveryReport(
+          request.signal,
+          incident,
+          cursor,
+          !incident && failuresOnly,
+        );
         if (request.signal.aborted) return;
         if (data === 403) {
           onExpiry.current();
@@ -458,7 +481,9 @@ export function DeliveryReport({
           setError(
             incident
               ? "Incident lookup is unavailable. Clear the search to return to the report."
-              : "This page is unavailable. Refresh to start from the first page.",
+              : failuresOnly && !cursor
+                ? "Failure filtering is unavailable. Choose All incidents or update the access service."
+                : "This page is unavailable. Refresh to start from the first page.",
           );
           return;
         }
@@ -474,7 +499,7 @@ export function DeliveryReport({
     }
     void load();
     return () => request.abort();
-  }, [refresh, cursor, incident, linked]);
+  }, [refresh, cursor, incident, linked, failuresOnly]);
   if (linked)
     return (
       <Review
@@ -518,12 +543,23 @@ export function DeliveryReport({
         busy={busy}
         lookup={(id) => navigate(pages, id)}
       />
+      {!incident && (
+        <DeliveryFilters
+          failuresOnly={failuresOnly}
+          change={filterReport}
+          busy={busy}
+        />
+      )}
       {loading && (
-        <p role="status">
-          {incident
-            ? "Finding INC-" + incident + "…"
-            : "Loading delivery status for page " + page + "…"}
-        </p>
+        <div
+          className="skeleton"
+          role="status"
+          aria-label={
+            incident
+              ? "Finding INC-" + incident
+              : "Loading delivery status for page " + page
+          }
+        />
       )}
       {notice && (
         <p role="status" className="success">
@@ -550,7 +586,6 @@ export function DeliveryReport({
             previous={previous}
             next={next ? () => navigate([...pages, next]) : undefined}
             failuresOnly={failuresOnly}
-            setFailuresOnly={setFailuresOnly}
             busy={busy}
           >
             {(item, failures) => (
@@ -616,87 +651,76 @@ export function DeliveryReport({
 }
 
 // Fixed examples stay independent of the interactive retry timer below.
-const sampleFailures: Report = {
-  more: true,
-  items: [
-    {
-      incident: "2041",
-      status: "failed",
-      attempts: 1,
-      recipients: [
-        { number: 1, status: "accepted", attempts: 1 },
-        { number: 2, status: "failed", attempts: 1, reason: "rejected" },
-        { number: 3, status: "retrying", attempts: 2, reason: "unavailable" },
-      ],
-    },
-    {
-      incident: "2042",
-      state: "open",
-      status: "accepted",
-      attempts: 1,
-      webhook: { status: "failed", attempts: 5, reason: "unavailable" },
-      escalation: {
-        status: "failed",
-        attempts: 1,
-        reason: "rejected",
-        due_at: "2026-12-31T09:00:00Z",
-      },
-    },
-    {
-      incident: "2043",
-      webhook_only: true,
-      status: "failed",
-      attempts: 1,
-      reason: "rejected",
-    },
-    {
-      incident: "2044",
-      state: "investigating",
-      status: "accepted",
-      attempts: 1,
-      escalation: {
-        status: "failed",
-        attempts: 1,
-        due_at: "2026-12-31T08:00:00Z",
-        stopped_at: "2026-12-31T08:12:00Z",
-      },
-    },
-  ],
-};
-const samplePages: Report[] = [
-  sampleFailures,
+const sampleDeliveries: Delivery[] = [
   {
-    more: true,
-    items: [
-      { incident: "2045", status: "accepted", attempts: 1, webhook_only: true },
-      { incident: "2046", status: "accepted", attempts: 2 },
-      {
-        incident: "2047",
-        status: "accepted",
-        attempts: 1,
-        webhook: { status: "accepted", attempts: 1 },
-      },
-      { incident: "2048", status: "accepted", attempts: 1 },
+    incident: "2041",
+    status: "failed",
+    attempts: 1,
+    recipients: [
+      { number: 1, status: "accepted", attempts: 1 },
+      { number: 2, status: "failed", attempts: 1, reason: "rejected" },
+      { number: 3, status: "retrying", attempts: 2, reason: "unavailable" },
     ],
   },
   {
-    more: false,
-    items: [{ incident: "2049", status: "accepted", attempts: 1 }],
+    incident: "2042",
+    state: "open",
+    status: "accepted",
+    attempts: 1,
+    webhook: { status: "failed", attempts: 5, reason: "unavailable" },
+    escalation: {
+      status: "failed",
+      attempts: 1,
+      reason: "rejected",
+      due_at: "2026-12-31T09:00:00Z",
+    },
   },
+  {
+    incident: "2043",
+    webhook_only: true,
+    status: "failed",
+    attempts: 1,
+    reason: "rejected",
+  },
+  {
+    incident: "2044",
+    state: "investigating",
+    status: "accepted",
+    attempts: 1,
+    escalation: {
+      status: "failed",
+      attempts: 1,
+      due_at: "2026-12-31T08:00:00Z",
+      stopped_at: "2026-12-31T08:12:00Z",
+    },
+  },
+  { incident: "2045", status: "accepted", attempts: 1, webhook_only: true },
+  { incident: "2046", status: "accepted", attempts: 2 },
+  {
+    incident: "2047",
+    status: "accepted",
+    attempts: 1,
+    webhook: { status: "accepted", attempts: 1 },
+  },
+  { incident: "2048", status: "accepted", attempts: 1 },
+  { incident: "2049", status: "accepted", attempts: 1 },
 ];
+const samplePageSize = 4;
 
 export function DeliveryExamples({ preview = false }: { preview?: boolean }) {
   const [failuresOnly, setFailuresOnly] = useState(false);
   const [index, setIndex] = useState(0);
   const [incident, lookup] = useState("");
-  const report = incident
-    ? {
-        more: false,
-        items: samplePages
-          .flatMap((page) => page.items)
-          .filter((item) => item.incident === incident),
-      }
-    : samplePages[index];
+  const matches = incident
+    ? sampleDeliveries.filter((item) => item.incident === incident)
+    : failuresOnly
+      ? sampleDeliveries.filter((item) => failedRoutes(item).total > 0)
+      : sampleDeliveries;
+  const start = incident ? 0 : index * samplePageSize;
+  const report = {
+    items: matches.slice(start, start + samplePageSize),
+    more: matches.length > start + samplePageSize,
+  };
   const heading = useRef<HTMLElement>(null);
   function navigate(to: number) {
     setIndex(to);
@@ -706,6 +730,15 @@ export function DeliveryExamples({ preview = false }: { preview?: boolean }) {
     <details className="delivery-report delivery-examples" open={preview}>
       <summary ref={heading}>Delivery failure examples</summary>
       <DeliveryLookup incident={incident} lookup={lookup} />
+      {!incident && (
+        <DeliveryFilters
+          failuresOnly={failuresOnly}
+          change={(active) => {
+            setFailuresOnly(active);
+            setIndex(0);
+          }}
+        />
+      )}
       <DeliveryList
         report={report}
         incident={incident}
@@ -713,7 +746,6 @@ export function DeliveryExamples({ preview = false }: { preview?: boolean }) {
         previous={() => navigate(index - 1)}
         next={report.more ? () => navigate(index + 1) : undefined}
         failuresOnly={failuresOnly}
-        setFailuresOnly={setFailuresOnly}
       >
         {(item, failures) => (
           <details

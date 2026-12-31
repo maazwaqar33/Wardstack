@@ -43,10 +43,12 @@ type deliveryOutcome struct {
 // Use the incident's sort keys, never the displayed recipient or webhook
 // outcome. Those can differ even when the incident has not changed.
 type deliveryCursor struct {
-	Failed  bool
-	State   int
-	Updated *time.Time
-	ID      uint64
+	// The last incident may have failed even on an unfiltered page.
+	FailuresOnly bool `json:",omitempty"`
+	Failed       bool
+	State        int
+	Updated      *time.Time
+	ID           uint64
 }
 
 type deliveryQuery struct {
@@ -66,6 +68,10 @@ func (s *Server) deliveryParams(raw string, binding []byte) (deliveryQuery, erro
 	if err != nil || len(params) != 1 {
 		return q, badCase
 	}
+	if len(params["delivery"]) == 1 && params.Get("delivery") == "failed" {
+		q.after.FailuresOnly = true
+		return q, nil
+	}
 	if len(params["incident"]) == 1 {
 		value := params.Get("incident")
 		id, err := strconv.ParseUint(value, 10, 64)
@@ -84,7 +90,8 @@ func (s *Server) deliveryParams(raw string, binding []byte) (deliveryQuery, erro
 		return q, badCase
 	}
 	plain, err := s.vault.Open(nil, nil, token, binding)
-	if err != nil || json.Unmarshal(plain, &q.after) != nil || q.after.ID == 0 || q.after.State < 1 || q.after.State > 5 {
+	if err != nil || json.Unmarshal(plain, &q.after) != nil || q.after.ID == 0 || q.after.State < 1 || q.after.State > 5 ||
+		(q.after.FailuresOnly && !q.after.Failed) {
 		return q, badCase
 	}
 	return q, nil
@@ -132,14 +139,19 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 		filter = " AND i.id=?"
 		args = append(args, q.incident)
 	}
-	seek := ""
+	// Apply the report filter to both the visible keys and the lookahead.
+	// The seek condition must stay grouped under it across all sort keys.
+	pageWhere := " WHERE TRUE"
+	if q.after.FailuresOnly {
+		pageWhere = " WHERE has_failure=1"
+	}
 	if after := q.after; after.ID != 0 {
 		// ENUM ordering uses the declaration index. Descending timestamps
 		// put NULL last, with the descending ID breaking ties including NULL.
-		seek = ` WHERE has_failure < ? OR (has_failure = ? AND
+		pageWhere += ` AND (has_failure < ? OR (has_failure = ? AND
  (state_order > ? OR (state_order = ? AND (
  (? IS NOT NULL AND (notify_updated_at IS NULL OR notify_updated_at < ?))
- OR (notify_updated_at <=> ? AND id < ?)))))`
+ OR (notify_updated_at <=> ? AND id < ?))))))`
 		args = append(args, after.Failed, after.Failed, after.State, after.State,
 			after.Updated, after.Updated, after.Updated, after.ID)
 	}
@@ -150,7 +162,7 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
  `+deliveryFailureSQL+` AS has_failure
  FROM incidents i WHERE workspace_id=? AND location_id=? AND state IN ('open','investigating','blocked')`+filter+`
  ), page AS (
- SELECT * FROM scoped_incidents`+seek+`
+ SELECT * FROM scoped_incidents`+pageWhere+`
  ORDER BY has_failure DESC,state_order,notify_updated_at DESC,id DESC LIMIT 51)
  SELECT p.id,p.version,p.state,p.has_failure,p.state_order,p.notify_updated_at,COALESCE(r.recipient,1),COALESCE(r.delivery_state,p.notify_state),
  COALESCE(r.attempts,p.notify_attempts),IF(r.recipient IS NULL,p.notify_error,r.failure),
@@ -170,10 +182,11 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 	result := struct {
-		Items []delivery `json:"items"`
-		More  bool       `json:"more"`
-		Next  string     `json:"next,omitempty"`
-	}{Items: []delivery{}}
+		Items        []delivery `json:"items"`
+		More         bool       `json:"more"`
+		Next         string     `json:"next,omitempty"`
+		FailuresOnly bool       `json:"failures_only,omitempty"`
+	}{Items: []delivery{}, FailuresOnly: q.after.FailuresOnly}
 	var last deliveryCursor
 	rank := map[string]int{"failed": 0, "retrying": 1, "sending": 2, "pending": 3, "accepted": 4}
 	for rows.Next() {
@@ -202,6 +215,7 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 			key.ID = d.ID
+			key.FailuresOnly = q.after.FailuresOnly
 			last = key
 			d.deliveryOutcome = route.deliveryOutcome
 			if e.Due != nil {

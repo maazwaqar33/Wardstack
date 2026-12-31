@@ -6,7 +6,7 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 
 See the [integration history](#integration-history) for incoming branch changes and follow-up work on `main`.
 
-**Current module · Notification delivery.** The latest implementation is [1.43a](#owner-incident-failure-filter--31-december-2026). **Next proposed implementation · [1.43b, filter the delivery report across pages](#pick-up-143b).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Notification delivery.** The latest implementation is [1.43b](#delivery-report-failure-filter--31-december-2026). **Next proposed implementation · [1.44a, surface persistent delivery failures](#pick-up-144a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -46,18 +46,20 @@ See the [integration history](#integration-history) for incoming branch changes 
 | 1.42b · [Delivery failures in the incident list](incidents.md#delivery-failures-in-the-incident-list) | Implemented, acceptance pending | The owner list flags current failures in the existing page read. Deploy matching access and web builds. |
 | 1.42c · Incident delivery acceptance | Deferred | Verify [current outcomes and history](#current-delivery-in-incident-details--31-december-2026), [list indicators](#delivery-failures-in-the-incident-list--31-december-2026), role isolation and keyboard focus. |
 | 1.43a · [Owner incident failure filter](incidents.md#filter-by-delivery-failure) | Implemented, acceptance pending | Filter the selected active state before pagination. Update access before web. |
-| 1.43b · Delivery report failure filter | Proposed next | Apply **With failures** to all active states before paging the delivery report. Keep direct lookup separate. |
+| 1.43b · [Delivery report failure filter](notifications.md#delivery-report-pagination) | Implemented, acceptance pending | Filter across active states before pagination. Counts describe the current page. Update access before web. |
+| 1.43c · Failure filter acceptance | Deferred | Verify both lists across page boundaries, recovery, lookup, cursor isolation and keyboard return. |
+| 1.44a · Persistent delivery failures | Proposed next | Show owners which current failures have persisted past a configured threshold. Keep the first view read-only. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 1.43b
+### Pick up 1.44a
 
-1. In [notifications.go](../internal/access/notifications.go), use the existing `has_failure` result to filter the report before its 51-row lookahead query. Keep all recipients together and preserve the existing sort order. Use [1.43a](#owner-incident-failure-filter--31-december-2026) as the incident list reference.
-2. Carry the option in the delivery cursor. Keep the cursor and direct incident lookup exclusive. Finding an incident by ID should still show all its active routes.
-3. Update the [owner delivery view](../apps/web/src/Delivery.tsx) and [report controls](../apps/web/src/DeliveryList.tsx). Start on page one when the filter changes. Label counts as page counts, preserve the filter on return and handle recovery on the last page. Keep sample data local.
-4. Update the [delivery guide](notifications.md#delivery-report-pagination), this handoff and the integration history. When testing resumes, check partial failures, page boundaries, cursor scope, lookup and return, keyboard focus and sparse query plans.
+1. Trace failure timestamps through the [notification worker](../cmd/notify/queue.go) and [owner report](../internal/access/notifications.go). Identify which timestamps establish when a route entered its current failed state. Treat missing or ambiguous times as unknown. Document the threshold setting and its units.
+2. Reuse the [current route rules](notifications.md#review-delivery-failures) and a consistent server clock. Exclude recovered routes, scheduled retries and stopped escalations. Keep the owner scope and avoid additional queries per incident.
+3. In the [delivery view](../apps/web/src/Delivery.tsx), show the age of a persistent failure beside its route and reuse the history link. Keep the sample local. Leave external alert delivery, automatic retries and new destinations for separate work.
+4. Update the guide and integration history. When testing resumes, include threshold equality, missing times, retry and recovery, partial failures, closure and reopening, clock changes and keyboard access.
 
 | Area | Entry point |
 | --- | --- |
@@ -82,7 +84,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 | --- | --- | --- | --- | --- |
 | 31 December 2026 | `ui/accessible-incident-review` | [`23764c1`](https://github.com/maazwaqar33/Wardstack/commit/23764c1a9f16e272f00954645fc09ab4fa506eee) → [`076b1fd`](https://github.com/maazwaqar33/Wardstack/commit/076b1fd4fe4905036d7b1f0b8b1b452e54a4f350) | Fast-forwarded [12 commits](https://github.com/maazwaqar33/Wardstack/compare/23764c1a9f16e272f00954645fc09ab4fa506eee...076b1fd4fe4905036d7b1f0b8b1b452e54a4f350). Owner rehearsal rechecks (1.35b), collector health and permissions (1.36a–b), reporting gaps and evidence (1.37a–b), delivery failures and route history (1.38a–b), attempt and incident evidence (1.39a–b), pagination and lookup (1.41a–b), incident delivery details (1.42a). | Module acceptance deferred. Keep the original commits for review. |
 | 31 December 2026 | `main` | [`076b1fd`](https://github.com/maazwaqar33/Wardstack/commit/076b1fd4fe4905036d7b1f0b8b1b452e54a4f350) → [`c28670e`](https://github.com/maazwaqar33/Wardstack/commit/c28670e96cda310137631eace7b8774744b7533e) | [1.42b](#delivery-failures-in-the-incident-list--31-december-2026) adds the owner list indicator and aligns report ordering with current route outcomes. | Deploy access and web together. Acceptance deferred under 1.42c. Follow-up in [1.43a](#owner-incident-failure-filter--31-december-2026). |
-| 31 December 2026 | `main` | [`0116da1`](https://github.com/maazwaqar33/Wardstack/commit/0116da12e19a4e443982c0bab3906d5156703e91) → [`2d54ab4`](https://github.com/maazwaqar33/Wardstack/commit/2d54ab425de17a39a6675eb239bb9ace5a7daa9f) | [1.43a](#owner-incident-failure-filter--31-december-2026) filters the owner incident list across pages. No additional incoming commits since the previous handoff. | Update access before web. Acceptance deferred. Next proposal is [1.43b](#pick-up-143b) for the delivery report. |
+| 31 December 2026 | `main` | [`0116da1`](https://github.com/maazwaqar33/Wardstack/commit/0116da12e19a4e443982c0bab3906d5156703e91) → [`2d54ab4`](https://github.com/maazwaqar33/Wardstack/commit/2d54ab425de17a39a6675eb239bb9ace5a7daa9f) | [1.43a](#owner-incident-failure-filter--31-december-2026) filters the owner incident list across pages. No additional incoming commits since the previous handoff. | Update access before web. Acceptance deferred. Follow-up in [1.43b](#delivery-report-failure-filter--31-december-2026). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -104,7 +106,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [the delivery report failure filter](#pick-up-143b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [persistent delivery failures](#pick-up-144a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -200,7 +202,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 
 - [x] Deliver scoped queued notifications through a local TLS receiver with competing workers and bounded retries.
 - [x] Verify outage recovery, accepted-message suppression and delivery status reporting.
-- [ ] Configure approved recipients, escalation schedules, quiet periods and persistent failure alerts. Verify the [incident list indicator](incidents.md#delivery-failures-in-the-incident-list) under 1.42c and the [cross-page filter](#owner-incident-failure-filter--31-december-2026) under 1.43a. The [delivery report](notifications.md#review-delivery-failures) still filters one page at a time. Persistent alert delivery remains open.
+- [ ] Configure approved recipients, escalation schedules, quiet periods and persistent failure alerts. Verify the [incident list indicator](incidents.md#delivery-failures-in-the-incident-list) under 1.42c and cross-page filtering in [Incident review](#owner-incident-failure-filter--31-december-2026) and [Notification delivery](#delivery-report-failure-filter--31-december-2026) under 1.43c. Persistent alert delivery remains open.
 - [ ] Verify the relay and private webhook and document ambiguous deliveries and post-restore reconciliation. Include the [1.34e delivery checks](#delivery-review-after-restore--31-december-2026).
 - [x] Preview case responses with protected-owner checks, impact, cancellation and rollback guidance.
 - [ ] Validate policy restrictions for the last administrator, service dependencies and emergency access. Include the [1.35a evidence checks](#response-preview-safeguards--31-december-2026).
@@ -388,11 +390,19 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
 
+## Delivery report failure filter · 31 December 2026
+
+Milestone 1.43b applies [With failures](notifications.md#delivery-report-pagination) across all active states before selecting up to 50 incidents and checking for one more match. Each matching incident keeps its full set of routes. The [report handler](../internal/access/notifications.go) records the filter separately from the last incident's failure status in the owner cursor. Lookup still shows all routes for one active incident.
+
+The [owner view](../apps/web/src/Delivery.tsx) starts on page one when the filter changes. It preserves the selection on refresh, lookup and review. The [controls](../apps/web/src/DeliveryList.tsx) remain available during loading and errors. Counts cover the displayed page. The [local examples](preview.md#review-delivery-failures) filter before slicing the sample list. Update access before web. No migration, grant or worker change is required.
+
+Acceptance remains deferred under 1.43c. Include 0, 1, 50 and 51 matches, an unfiltered page ending with a failure, equal and missing timestamps, mixed recipients, webhook-only routes, stopped escalations, scope and invalid parameter combinations. Check lookup and return, empty final pages after recovery, focus, narrow layouts, interrupted reads, older services and sparse query plans. No build, tests or deployment ran. Verified totals are unchanged.
+
 ## Owner incident failure filter · 31 December 2026
 
 Milestone 1.43a adds [With failures](incidents.md#filter-by-delivery-failure) to **Incident review**. The [owner API](incidents.md#owner-api) accepts `delivery=failed` for one active state. It evaluates the existing route rule before the page limit and carries the filter in the owner cursor. Unfiltered reads still evaluate routes only for the selected keys. The filter works with priority, type, source and summary search. A recovered incident can disappear when the owner returns from details. Focus then moves to the checkbox.
 
-Roll out access before web. No new grants, schema, worker settings or dashboard data are required. The separate delivery report still filters the loaded page. Operator assignments and direct incident lookups are unchanged.
+Roll out access before web. No new grants, schema, worker settings or dashboard data are required. The separate delivery report gained cross-page filtering in [1.43b](#delivery-report-failure-filter--31-december-2026). Operator assignments and direct incident lookups are unchanged.
 
 Acceptance is deferred. Check sparse matches beyond page one, equal priorities, combined filters, empty pages after recovery, partial failures, stopped escalations, closed states, invalid requests and cursor isolation. Check selection reset, keyboard return, narrow layouts and query plans with few or no failures. No build, tests or deployment ran. Verified totals are unchanged.
 
@@ -418,7 +428,7 @@ Acceptance remains deferred under 1.41c. Cover full-width unsigned IDs, invalid 
 
 ## Delivery report pagination · 31 December 2026
 
-Milestone 1.41a adds [page controls](notifications.md#delivery-report-pagination) to the owner delivery report. The service selects up to 50 incidents and checks for another before joining recipients. Each cursor is bound to the owner session and installation scope. Counts and filters describe the current page. Refresh starts at page one. Changes to live deliveries may move incidents between reads. The [local example](preview.md#review-delivery-failures) includes a page with no failures and a short final page. Deploy matching access and web builds. No migration, new grant or worker change is needed.
+Milestone 1.41a adds [page controls](notifications.md#delivery-report-pagination) to the owner delivery report. The service selects up to 50 incidents and checks for another before joining recipients. Each cursor is bound to the owner session and installation scope. At 1.41a both counts and filters applied to a single page. [1.43b](#delivery-report-failure-filter--31-december-2026) extended filtering across pages. Refresh starts at page one. Changes to live deliveries may move incidents between reads. The [local example](preview.md#review-delivery-failures) includes a page with no failures and a short final page. Deploy matching access and web builds. No migration, new grant or worker change is needed.
 
 Acceptance remains deferred under 1.41c. Cover 0, 50, 51 and 101 incidents, equal and absent update times, state transitions, multiple recipients, stopped escalations and webhook-only routes. Check invalid and cross-session cursors, session expiry, stale reads, a page emptied by closures, previous and next controls with filters, review and return, refresh, keyboard focus, narrow screens and sample isolation. Verified totals are unchanged.
 

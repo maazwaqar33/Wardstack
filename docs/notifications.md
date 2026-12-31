@@ -128,9 +128,9 @@ Ordinary delivery claims cover open, investigating and blocked incidents. Escala
 
 ### Review delivery failures
 
-In **Notification delivery**, select **With failures** to show only affected active incidents. Select **All incidents** to clear the filter. The selection survives page changes, **Refresh** and returning from an incident review. Changing the filter uses the loaded report and sends no request.
+In **Notification delivery**, select **With failures** to find affected incidents across all pages and active states. Choose **All incidents** to clear the filter. Changing the filter requests page one. The selection survives page changes, **Refresh**, direct lookup and returning from incident review.
 
-The buttons count incidents once each. **Failed routes** counts the failed destinations for those incidents. For example, one incident with two failed recipients and a failed webhook adds one incident and three failed routes.
+**This page** counts each incident once. **Failed routes** counts failed destinations on that page. For example, one incident with two failed recipients and a failed webhook adds one incident and three failed routes. Open the incident to see all its routes, including successful ones.
 
 | Count | Included |
 | --- | --- |
@@ -144,21 +144,21 @@ The [owner incident list](incidents.md#delivery-failures-in-the-incident-list) u
 
 The incident list preserves priority order. The delivery report puts affected incidents first. Compare fresh reads when reconciling the two views. Deploy the matching access service and web bundle for 1.42b. An older service omits the indicator. Existing notification grants suffice. No migration or worker change is required.
 
-For failures across pages in one incident state, use [Incident review → With failures](incidents.md#filter-by-delivery-failure). The owner service applies that filter before pagination. The **Notification delivery** control filters the current report page across active states. Both views use the same current route outcomes.
-
-For 1.43a, update the access service before enabling the new web bundle. An older service rejects the new `delivery=failed` query. Clear the checkbox to use the default list during rollout. No new grants, migration or worker settings are needed.
+To narrow failures to one incident state, source, type or priority, use [Incident review → With failures](incidents.md#filter-by-delivery-failure). Both views apply the same current route rule before pagination.
 
 ### Delivery report pagination
 
-Use **Next** and **Previous** to browse active incidents. Longer lists repeat the controls at the bottom. Counts and **With failures** apply only to the current page. When no deliveries on that page failed, you can still change pages or select **All incidents**. **Refresh** returns to page one and keeps your filter.
+Use **Next** and **Previous** to browse up to 50 matching incidents per page. Longer lists repeat the controls at the bottom. **Refresh** returns to page one and keeps your filter. If no active incident has a failed route, select **All incidents** to see other outcomes.
 
 Each page is a fresh read. Retries, acknowledgements and incident closures can move records between pages. If a page becomes empty, use **Previous** or **Refresh**. Refresh before reconciling changes across pages.
 
-The owner API keeps `items` and `more`. When another page exists, pass the returned `next` value as the only query parameter in `GET /v1/notifications?cursor=<next>`. The cursor belongs to the current owner session, workspace and location. An invalid cursor returns HTTP 400. Start again without a cursor. Sign in again if the session has expired.
+Use `GET /v1/notifications` for all active incidents or `GET /v1/notifications?delivery=failed` for incidents with a current failure. Filtered responses include `failures_only: true` even if `items` is empty. The service checks for a 51st matching incident to set `more` and issue `next`. A route's status never removes its siblings from a matching incident.
+
+Continue with `GET /v1/notifications?cursor=<next>` alone. The cursor carries the filter and sort position for the current owner session, workspace and location. Supply only one of `delivery`, `cursor` or [`incident`](#delivery-lookup-by-incident-id). Repeated, empty, combined or invalid parameters return HTTP 400. Restart an unavailable page from page one. Sign in again if the session has expired.
 
 The service orders incidents by failure, delivery state, most recent update and descending incident ID. Missing update times come last within a state. All recipients for an incident stay together. The [attempt history](#delivery-history-by-route) has separate page controls.
 
-Deploy the updated access service and web bundle. An older service can report more incidents without providing a cursor, in which case only the first page is available. The [dashboard examples](preview.md#review-delivery-failures) use local data. No new grants, migrations or worker changes are required.
+For 1.43b deploy access before web. An older service rejects the filter. Choose **All incidents** during rollout. A filtered page without confirmation of the filter is treated as a failed read. The [dashboard examples](preview.md#review-delivery-failures) use local data. No new grants, migrations or worker changes are required.
 
 ### Delivery lookup by incident ID
 

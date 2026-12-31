@@ -219,16 +219,13 @@
 .delivery-filters button:hover {
   color: var(--delivery-accent);
 }
-.delivery-filters b {
-  background: color-mix(in srgb, currentColor 9%, var(--surface));
-  border-radius: 6px;
-  min-width: 22px;
-  padding: 2px 5px;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+.delivery-report .skeleton {
+  margin-top: 12px;
 }
-.delivery-filters b[data-failed="true"] {
-  color: var(--error, var(--dismiss, #a62643));
+@media (prefers-reduced-motion: reduce) {
+  .delivery-report .skeleton {
+    animation: none;
+  }
 }
 .delivery-limit,
 .delivery-advice {
