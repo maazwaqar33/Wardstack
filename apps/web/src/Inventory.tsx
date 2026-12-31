@@ -1,6 +1,7 @@
 import { Cpu, ChevronDown, TriangleAlert } from "lucide-react";
 import "./inventory.css";
 import { CollectorHealth, type CollectorWindow } from "./CollectorHealth";
+import { ReportingHistory, type ReportingWindow } from "./ReportingHistory";
 import { optionalReadings, type Coverage } from "./readingPermissions";
 import type { ReactNode } from "react";
 import type { SavedAssessment } from "./InventoryDecisions";
@@ -28,6 +29,7 @@ export type Version = Capacity & {
 };
 type Reading = "ok" | "low" | "stale" | "unknown" | "incomplete";
 export type History = {
+  reporting?: ReportingWindow;
   collector?: CollectorWindow;
   readings?: number;
   coverage?: Coverage;
@@ -315,6 +317,12 @@ export function Inventory({
         <Cpu size={17} /> Linux inventory{" "}
         <span>{sample && "Sample · "}24 hours</span>
       </div>
+      {(owner || sample) && assessment && (
+        <ReportingHistory
+          history={history.reporting}
+          assessedAt={assessment.assessed_at}
+        />
+      )}
       <ReadingCoverage
         history={history}
         sample={sample}

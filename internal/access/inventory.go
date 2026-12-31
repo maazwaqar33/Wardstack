@@ -43,6 +43,7 @@ type capacityReading struct {
 }
 
 type inventoryHistory struct {
+	Reporting  *reportingHistory   `json:"reporting,omitempty"`
 	Collector  *collectorWindow    `json:"collector,omitempty"`
 	Coverage   *readingCoverage    `json:"coverage,omitempty"`
 	Readings   *uint8              `json:"readings,omitempty"`
@@ -280,6 +281,15 @@ func (s *Server) inventory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	history.Decisions, err = s.inventoryDecisions(ctx, source)
+	if err == nil && owner {
+		// A missing optional history is distinct from a successful empty lookup.
+		// Keep readings and decisions available if this query times out.
+		gapCtx, stop := context.WithTimeout(ctx, time.Second)
+		defer stop()
+		if reporting, gapErr := s.sourceReporting(gapCtx, source); gapErr == nil {
+			history.Reporting = reporting
+		}
+	}
 	reply(w, history, err)
 }
 

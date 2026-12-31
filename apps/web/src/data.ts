@@ -167,6 +167,54 @@ const previewTime = Date.now();
 function sampleHistory(index: number, gap: boolean, age: number): History {
   const at = (seconds: number) =>
     new Date(previewTime - seconds * 1000).toISOString();
+  function reporting(): History["reporting"] {
+    const opened = (seconds: number) => ({
+      last_seen: at(seconds + 120),
+      opened_at: at(seconds),
+    });
+    const closed = (
+      seconds: number,
+      resolution: "reporting" | "rotated" | "revoked",
+    ) => ({
+      ...opened(seconds + 480),
+      closed_at: at(seconds),
+      resolution,
+    });
+    switch (index) {
+      case 1:
+        return {
+          gaps: [closed(7200, "reporting"), closed(18000, "reporting")],
+          limited: false,
+        };
+      case 2:
+        return { gaps: [closed(10800, "rotated")], limited: false };
+      case 4:
+        return { gaps: [opened(90000)], limited: false };
+      case 5:
+        return {
+          gaps: [opened(age - 120), closed(14400, "reporting")],
+          limited: false,
+        };
+      case 7:
+        return {
+          gaps: Array.from({ length: 10 }, (_, i) =>
+            closed(7200 + i * 3600, "reporting"),
+          ),
+          limited: true,
+        };
+      case 125:
+        return {
+          gaps: [
+            { ...opened(90000), closed_at: at(7200), resolution: "revoked" },
+          ],
+          limited: false,
+        };
+      case 127:
+        return undefined;
+      default:
+        return { gaps: [], limited: false };
+    }
+  }
   function snapshot(
     offset: number,
     count: number,
@@ -232,6 +280,7 @@ function sampleHistory(index: number, gap: boolean, age: number): History {
   }
   return {
     versions,
+    reporting: reporting(),
     readings: gap ? undefined : index === 2 ? 0 : 7,
     coverage: latest?.latest_revision
       ? {

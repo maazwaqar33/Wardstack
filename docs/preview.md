@@ -21,6 +21,10 @@ Compare **Approved now** with **Latest report** in the same panel. **auth-srv-01
 
 Use the search field in a list header to narrow the current results. On phones, tap its magnifying glass to start typing. Workspace search, notifications, system health, settings and the tour open in a side panel. Close the panel to return to your work. Decisions in search, notifications and related incidents update the same sample case. Reloading resets the decisions.
 
+### Review reporting history
+
+In **Assets**, open **db-replica-02** for an open gap older than 24 hours. **queue-04** shows why a late receipt can leave a gap open. Expand **Earlier gaps** on **edge-gw-02** for previous recoveries. Compare **auth-srv-01** (certificate rotation) with **web-node-126** (access revoked). **cache-node-008** shows the ten-row limit. **prod-api-01** has no recorded gaps and **cache-node-128** has unavailable history. These examples make no requests to the [owner reporting history](integrations.md#source-reporting-history).
+
 ### Review agent access
 
 Open **Access reviews** in the sidebar or phone menu. The sample starts with two due agents. Source 12 has no captured heartbeat. Flag it for missing evidence and open **Flagged → History** to see the recorded decision. **Review again** captures a new example without waiting for the next interval. In **All agents**, choose a schedule for source 24 and select **Start review**.

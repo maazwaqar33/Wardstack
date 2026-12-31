@@ -60,14 +60,14 @@ export function validCollector(w: CollectorWindow, latest?: string) {
   );
 }
 
-function Timestamp({ iso }: { iso: string }) {
+export function Timestamp({ iso }: { iso: string }) {
   return (
     <time dateTime={iso}>
       {new Date(iso).toISOString().slice(0, 19).replace("T", " ")} UTC
     </time>
   );
 }
-function duration(ms: number) {
+export function duration(ms: number) {
   if (ms < 1000) return ms === 0 ? "0 sec" : "Under 1 sec";
   const seconds = Math.floor(ms / 1000);
   if (seconds < 60) return seconds + " sec";

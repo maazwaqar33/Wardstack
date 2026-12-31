@@ -264,6 +264,24 @@ Add `&related=1` to an exact ID lookup, for example `GET /v1/events/normalized?i
 
 Confidence describes the strength of a relationship. It gives no probability of an attack or common cause. Incident windows can grow after a delivery. Each rule returns up to four newest matches, with `limited` set when more exist. Results exclude the selected ID and duplicates. Stronger matches appear first, followed by timeline order within each level. Matches are recomputed from retained evidence and can disappear after expiry. An empty array means no retained record met these rules.
 
+### Source reporting history
+
+As an owner, open **Inventory history**, enter a source ID and select **View inventory**. The open reporting gap appears first, even if it began more than 24 hours ago. Otherwise you see the most recent closure from the past 24 hours. Expand **Earlier gaps** for the remaining records. **Refresh inventory** and the existing scheduled rechecks update this view.
+
+The last report is the source baseline captured before the gap. The [controller](#review-reporting-gaps-and-event-history) records the opening when it detects the gap. The displayed duration runs from detection to closure or lookup. It does not measure service downtime. A delayed heartbeat can arrive while a gap remains open.
+
+| Closure | Interpretation |
+| --- | --- |
+| Reporting resumed | The controller recorded a fresh signal. Check the latest report for current status. |
+| Certificate rotated | The old credential stopped identifying this enrollment. Check for a new report. |
+| Access revoked | Revocation ended monitoring under that credential. The closure gives no evidence of recovery. |
+
+The owner response to `GET /v1/inventory?source=3` can include `reporting.gaps` and `reporting.limited`. The controller's stored records are scoped by workspace, location and source. Up to ten rows include the open gap first, then closures by descending close time and ID. Each has `last_seen` and `opened_at`. A closed gap adds `closed_at` and its recorded `resolution` (`reporting`, `rotated` or `revoked`). A true `limited` means more closures matched. This limit is independent of receipt and configuration limits.
+
+An empty list cannot establish continuous coverage. A source may lack a baseline, brief interruptions may escape detection and older records can expire. A failed or timed-out gap lookup leaves the rest of inventory available and omits `reporting`. Older access builds also omit it. Operators never receive this field.
+
+Deploy the access service and web bundle together. The lookup uses the existing [incident grants](incidents.md#run-detection-in-an-isolated-installation) for `signal_gaps` and the source indexes from migration 032. No new migration, permission, agent change or retention change is required. Rolling back the view leaves stored gaps untouched.
+
 ### Collector health
 
 In **Inventory history**, choose a source and select **View inventory**. The owner sees **Collector health** alongside capacity readings. Use **Refresh inventory** or the existing minute recheck to update the snapshot. No new polling or agent settings are required. Inventory viewer and reviewer sessions omit the collector fields.

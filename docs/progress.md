@@ -4,7 +4,7 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 
 ## Contributor handoff
 
-**Current module · Source inventory.** The latest implementation is [1.36b](#reading-coverage--31-december-2026). **Next proposed implementation · 1.37a, source reporting history.** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Source inventory.** The latest implementation is [1.37a](#source-reporting-history--31-december-2026). **Next proposed implementation · 1.37b, reporting gap evidence.** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -28,20 +28,22 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 | 1.36a · [Collector health](integrations.md#collector-health) | Implemented, acceptance pending | Owner inventory shows observed and received times, delay, queue counters and possible resets. Deploy matching access and web builds. |
 | 1.36b · [Reading coverage](integrations.md#reading-coverage) | Implemented, acceptance pending | Compare current approval with CPU, memory and queue disk readings in the existing inventory view. Deploy matching access and web builds. |
 | 1.36c · Inventory acceptance | Deferred | Verify [counter and evidence boundaries](#collector-health--31-december-2026), role isolation, late receipts, [reading permission changes](#reading-coverage--31-december-2026) and mobile use. |
-| 1.37a · Source reporting history | Proposed next | Explain open and recently closed reporting gaps on the selected source, including closures due to rotation or revocation. |
+| 1.37a · [Source reporting history](integrations.md#source-reporting-history) | Implemented, acceptance pending | Owners can review an open gap and recent closures in inventory. Deploy matching access and web builds. |
+| 1.37b · Reporting gap evidence | Proposed next | Let owners inspect retained opening and closure events directly from each gap. |
+| 1.37c · Reporting history acceptance | Deferred | Exercise [window limits and access](#source-reporting-history--31-december-2026), expired events and keyboard navigation. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 1.37a
+### Pick up 1.37b
 
-1. Review [gap reconciliation](../internal/store/gaps.go) and [heartbeat recovery](../internal/store/heartbeat.go). Scope a bounded, read-only history to the owner's workspace, location and selected source.
-2. In the existing [source view](../apps/web/src/SourceInventory.tsx), show the last report, opening time and closure reason. Distinguish resumed reporting from credential rotation and revocation.
-3. Include open gaps that began before the display window. Explain when history is unavailable or truncated. An empty result cannot establish uninterrupted reporting.
-4. Use retained records only. Keep the dashboard sample-only. Document rollout, grants and deferred checks here and in the integration guide.
+1. Use the existing event references in [incident evidence](../internal/access/incidents.go) as a guide. Attach scoped opening and closure references to [owner reporting history](../internal/access/reporting.go) when available.
+2. Reuse [EventReference](../apps/web/src/EventTimeline.tsx) inside [Reporting history](../apps/web/src/ReportingHistory.tsx). Load evidence on demand and leave the owner on the selected source.
+3. Check owner authorization on each read. Handle expired evidence, session expiry, source changes and a gap closing during a recheck. Keep operators and the sample dashboard isolated from owner event data.
+4. Use existing records only. Document the data boundaries, sample examples, rollout and remaining checks in this handoff and the integration guide.
 
-For acceptance later, cover first reports, missing fields, counter resets, permission changes, late receipts, tied observations, clock drift, long gaps, scope and operator access.
+For acceptance later, cover open and closed events, expiry, incorrect source or location, clock changes, keyboard navigation and narrow screens.
 
 | Area | Entry point |
 | --- | --- |
@@ -56,6 +58,7 @@ For acceptance later, cover first reports, missing fields, counter resets, permi
 | Delivery and recovery | [Worker](../cmd/notify/queue.go), [delivery report](../internal/access/notifications.go), [restore summary](../cmd/archive/delivery.go) and [incident pages](../cmd/archive/delivery_page.go) |
 | Response preview | [Server policy](../internal/access/response.go), [client checks](../apps/web/src/responseSafeguards.ts), [shared preview](../apps/web/src/ResponsePreview.tsx) and [owner workflow](incidents.md#preview-a-response) |
 | Source inventory | [Inventory query](../internal/access/inventory.go), [reading permissions](../apps/web/src/readingPermissions.ts), [coverage table](../apps/web/src/Inventory.tsx) and [owner counters](../apps/web/src/CollectorHealth.tsx) |
+| Reporting history | [Gap reconciliation](../internal/store/gaps.go), [heartbeat recovery](../internal/store/heartbeat.go), [owner query](../internal/access/reporting.go) and [gap list](../apps/web/src/ReportingHistory.tsx) |
 
 With each milestone push, update this handoff and the relevant module guide in the same commit. Record the next task, migration and permission changes, remaining checks and any rollout limits. Add verification evidence to the phase checklist only after the checks run. Keep local working notes and private fixtures out of Git.
 
@@ -77,7 +80,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [source reporting history](#pick-up-137a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [reporting gap evidence](#pick-up-137b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -93,7 +96,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | Order | Module | Work in the tree | Next acceptance work |
 | --- | --- | --- | --- |
 | 1 | 1A · Owner and operator access | Guided setup, source permissions, operator invitations, device registration, inventory roles and scheduled account review | Verify scope and role limits, recovery, expiry, source permissions, revocation, account export approvals, evidence gaps and re-enrollment after restore |
-| 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, collector health, reading coverage, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
+| 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, collector health, reading coverage, reporting history, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
 | 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, blocking, resuming review, scoped assignments, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
 | 4 | 1D · Delivery and response | Recipient history, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, timing, delivery review, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
@@ -360,6 +363,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Source reporting history · 31 December 2026
+
+Milestone 1.37a adds [owner reporting history](integrations.md#source-reporting-history) to the existing inventory lookup. The view shows the open gap first, even outside the receipt window, followed by recent closures. Durations start at detection. Rotation and revocation are distinct from recovery. An unavailable lookup leaves other readings visible. The [sample assets](preview.md#review-reporting-history) remain isolated. Deploy matching access and web builds with the existing incident grants and source indexes. No new migration, grant, collection or retention change is needed.
+
+Acceptance is deferred under 1.37c. Check zero, ten and eleven matches, tied closures, an old opening closed within the window, ongoing gaps older than a day, the exact 24-hour boundary, all three closure reasons, a concurrent recovery, late receipts and clock changes. Verify empty versus unavailable history, owner scope, omission for both operator roles, rechecks and source switches, screen reader output and mobile layouts. Verified totals are unchanged.
 
 ## Reading coverage · 31 December 2026
 

@@ -107,6 +107,39 @@
 .collector-times dd {
   text-align: right;
 }
+.reporting-history .collector-heading svg {
+  color: var(--ink);
+}
+.reporting-history > .gap-record {
+  margin-top: 6px;
+}
+.gap-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px 8px;
+  font-size: 12px;
+}
+.gap-heading span {
+  color: var(--muted);
+}
+.reporting-history .collector-times {
+  margin: 4px 0 10px;
+}
+.reporting-history li .collector-times {
+  margin-bottom: 0;
+}
+@container (max-width: 330px) {
+  .reporting-history .collector-times {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .reporting-history .collector-times dd {
+    text-align: left;
+    margin-bottom: 4px;
+  }
+}
 @container (max-width: 335px) {
   .collector-counters {
     grid-template-columns: 1fr;
