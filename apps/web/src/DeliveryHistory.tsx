@@ -7,7 +7,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { History } from "lucide-react";
+import { ChevronDown, History } from "lucide-react";
+import { EventReference, type TimelineEvent } from "./EventTimeline";
+import { sampleDeliveryEvent } from "./sampleAttempts";
 import "./delivery.css";
 
 const routes = {
@@ -26,6 +28,7 @@ const results = {
 };
 export type Attempt = {
   id: string;
+  event_id?: string;
   recipient: number;
   attempt: number;
   route: keyof typeof routes;
@@ -77,12 +80,104 @@ type HistorySource =
   | { expired: () => void; sample?: never }
   | { sample: Attempt[]; expired?: never };
 
+function AttemptRecord({
+  incident,
+  attempt: a,
+  source,
+}: {
+  incident: string;
+  attempt: Attempt;
+  source: HistorySource;
+}) {
+  const note = attemptNote(a);
+  const label = (
+    <span className="attempt-info">
+      <span className="delivery-title">
+        <strong>
+          {a.route === "additional"
+            ? "Recipient " + a.recipient
+            : routes[a.route]}{" "}
+          · Attempt {a.attempt}
+        </strong>
+        <span className="delivery-status" data-state={a.status}>
+          {a.route === "webhook" && a.status === "accepted"
+            ? "Receiver accepted"
+            : results[a.status]}
+        </span>
+      </span>
+      <small>
+        Started {timestamp(a.started_at)}
+        {a.finished_at &&
+          (a.status === "interrupted" ? " · Interrupted " : " · Finished ") +
+            timestamp(a.finished_at)}
+      </small>
+      {note && <small>{note}</small>}
+    </span>
+  );
+  if (!a.finished_at || a.status === "sending") {
+    return (
+      <>
+        {label}
+        <small>No finish recorded.</small>
+      </>
+    );
+  }
+  const summary = (
+    <>
+      {label}
+      <span className="sr-only">Event record</span>
+      <ChevronDown size={16} aria-hidden="true" />
+    </>
+  );
+  if (source.sample) {
+    const event = sampleDeliveryEvent(incident, a);
+    return event ? (
+      <EventReference sample={event}>{summary}</EventReference>
+    ) : (
+      label
+    );
+  }
+  const ref = a.event_id;
+  if (
+    typeof ref !== "string" ||
+    !/^ws1:[1-9]\d{0,19}:[1-9]\d{0,19}:notification\.finished:[1-9]\d{0,19}$/.test(
+      ref,
+    ) ||
+    !ref.endsWith(":" + a.id)
+  ) {
+    return (
+      <>
+        {label}
+        <small>Event record unavailable.</small>
+      </>
+    );
+  }
+  // Manual requeues can repeat attempt numbers, so match the immutable
+  // history row as well as the visible incident and route.
+  const matches = (event: TimelineEvent) =>
+    event.type === "notification.finished" &&
+    ref ===
+      ["ws1", event.workspace, event.location, event.type, a.id].join(":") &&
+    event.recorded_at === a.finished_at &&
+    event.action === a.status &&
+    event.evidence.collection === "notification_attempts" &&
+    event.evidence.key === a.id &&
+    event.evidence.incident === incident &&
+    event.evidence.route === a.route &&
+    event.evidence.attempt === a.attempt;
+  return (
+    <EventReference id={ref} expired={source.expired} matches={matches}>
+      {summary}
+    </EventReference>
+  );
+}
+
 function HistoryPage({
   id,
-  expired,
-  sample,
   initial,
+  ...source
 }: HistorySource & { id: string; initial: string }) {
+  const { expired, sample } = source;
   const [cursor, move] = useState<string[]>([]);
   const [recipient, select] = useState(initial);
   const [choices, setChoices] = useState<number[]>([]);
@@ -195,40 +290,20 @@ function HistoryPage({
                 : "No recorded attempts. History starts with the upgraded worker."}
             </small>
           )}
-          {page.items.map((a) => {
-            const note = attemptNote(a);
-            return (
-              <div className="attempt-row" key={a.id}>
-                <div className="delivery-title">
-                  <strong>
-                    {a.route === "additional"
-                      ? "Recipient " + a.recipient
-                      : routes[a.route]}{" "}
-                    · Attempt {a.attempt}
-                  </strong>
-                  <span className="delivery-status" data-state={a.status}>
-                    {a.route === "webhook" && a.status === "accepted"
-                      ? "Receiver accepted"
-                      : results[a.status]}
-                  </span>
-                </div>
-                <small>
-                  Started {timestamp(a.started_at)}
-                  {a.finished_at &&
-                    (a.status === "interrupted"
-                      ? " · Interrupted "
-                      : " · Finished ") + timestamp(a.finished_at)}
-                </small>
-                {note && <small>{note}</small>}
-              </div>
-            );
-          })}
+          {page.items.map((a) => (
+            <div className="attempt-row" key={a.id}>
+              <AttemptRecord incident={id} attempt={a} source={source} />
+            </div>
+          ))}
           {(cursor.length > 0 || page.next) && (
             <div className="delivery-tools">
               <button
                 type="button"
                 disabled={!cursor.length}
-                onClick={() => move(cursor.slice(0, -1))}
+                onClick={() => {
+                  setPage(undefined);
+                  move(cursor.slice(0, -1));
+                }}
               >
                 Newer
               </button>
@@ -236,7 +311,11 @@ function HistoryPage({
               <button
                 type="button"
                 disabled={!page.next}
-                onClick={() => page.next && move([...cursor, page.next])}
+                onClick={() => {
+                  if (!page.next) return;
+                  setPage(undefined);
+                  move([...cursor, page.next]);
+                }}
               >
                 Older
               </button>
@@ -328,6 +407,16 @@ export function DeliveryHistory({
           ) {
             e.preventDefault();
             e.stopPropagation();
+            const record =
+              e.target instanceof Element &&
+              e.target.closest<HTMLDetailsElement>(
+                "details.linked-event[open]",
+              );
+            if (record) {
+              record.open = false;
+              record.querySelector("summary")?.focus();
+              return;
+            }
             setRequest(null);
             if (!origin.current) summary.current?.focus();
           }

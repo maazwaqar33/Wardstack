@@ -152,6 +152,21 @@ The existing owner endpoint reads up to 20 attempts at a time. The list filter s
 
 Deploy the updated web bundle against the existing delivery history API. No worker, database, permission or retry policy changes are required. These controls read history only. The [local preview](preview.md#review-delivery-failures) uses fixed sample attempts.
 
+### Delivery attempt evidence
+
+Expand a finished attempt in **Delivery history** to inspect its event in the same row. This works in the owner delivery report and in incident details. The selected route and page stay in place. **Copy event ID** gives you the reference for the [event timeline](integrations.md#event-timeline). Times in the list are local. The event displays UTC.
+
+| History state | Available evidence |
+| --- | --- |
+| Finished attempt | The stored result, route, incident, attempt number and finish time. Acceptance confirms handoff only. |
+| Interrupted with a finish time | The worker recorded an interruption. The delivery outcome remains unknown. Check the destination logs before retrying. |
+| Sending or expired lease without a finish time | No finished event exists yet. Refresh the report after the worker updates the record. |
+| Missing or expired record | The older service may lack a reference or retention may have removed the attempt. Refresh history to check what remains. |
+
+For each stored finish, the owner history endpoint returns an optional `event_id` for `notification.finished`. The reference uses the immutable attempt row ID because a manual retry can restart numbering. Expanding a row reads a single event through the existing scoped owner endpoint. The view checks the reference, incident, route, attempt number, outcome and timestamp before displaying evidence. **Retry lookup** repeats the read only. Changing pages or routes cancels outstanding reads.
+
+Deploy matching access and web builds. No new schema, permission, worker configuration or retention policy is required. Rolling back the view leaves the original attempt history intact. The [preview](preview.md#review-delivery-failures) uses local sample events.
+
 ## Recovery limits
 
 The queue stores email and webhook outcomes, attempt history and escalation deadlines. Incident expiry removes these rows. Worker restarts reuse that state. The email message ID stays stable for the incident, recipient number and sender domain. Recipient 1 retains the original ID. Delivery can repeat if a destination accepted a message before a connection loss, database write failure or restore from an earlier backup. Check the relay or receiver log before retrying uncertain outcomes. Keep the worker stopped during [restoration](recovery.md#back-up-and-recover) and reconcile each restored recipient against the private routing record, relay logs and receiver idempotency records before reconnecting it.

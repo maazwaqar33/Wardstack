@@ -368,7 +368,7 @@ function LinkedEvent({
         <div role="alert">
           {error}{" "}
           <button type="button" onClick={() => retry(refresh + 1)}>
-            Retry
+            {matches ? "Retry lookup" : "Retry"}
           </button>
         </div>
       ) : !page ? (

@@ -52,7 +52,9 @@ Open **Notifications** and expand **Delivery failure examples**. Choose **With f
 | INC-2043 | Only a webhook failed. No email was configured. |
 | INC-2044 | Switch to **All incidents** to see the stopped escalation. Its prior failure is excluded. |
 
-These examples are independent of the INC-1048 retry timer. They make no delivery or owner API requests.
+Expand **Private webhook · Attempt 5** in INC-2042 to see its [event record](notifications.md#delivery-attempt-evidence). In INC-2044, expand **Delivery history** and select **Primary and fallback**. Compare the two first attempts after numbering restarted. Their event IDs differ. The interrupted fallback has a recorded finish and an unknown delivery outcome.
+
+These examples are independent of the INC-1048 retry timer. They make no delivery or owner API requests. Sample event IDs are local to this example.
 
 ## Interface conventions
 

@@ -6,10 +6,13 @@ import (
 	"net/url"
 	"strconv"
 	"time"
+
+	"github.com/maazwaqar33/Wardstack/internal/events"
 )
 
 type deliveryAttempt struct {
 	ID        uint64     `json:"id,string"`
+	EventID   string     `json:"event_id,omitempty"`
 	Recipient int        `json:"recipient"`
 	Attempt   int        `json:"attempt"`
 	Route     string     `json:"route"`
@@ -111,6 +114,11 @@ func (s *Server) notificationHistory(w http.ResponseWriter, r *http.Request) {
 		if err = rows.Scan(&a.ID, &a.Recipient, &a.Attempt, &a.Route, &a.Started, &a.Finished, &a.Status, &a.Reason); err != nil {
 			reply(w, nil, err)
 			return
+		}
+		// A stale sending lease can look interrupted before the worker
+		// records a finish. Only a stored finish has a timeline event.
+		if a.Finished != nil {
+			a.EventID = events.Reference(s.workspace, s.location, events.Delivery, a.ID)
 		}
 		page.Items = append(page.Items, a)
 	}

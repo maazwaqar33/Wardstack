@@ -4,7 +4,7 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 
 ## Contributor handoff
 
-**Current module · Notification delivery.** The latest implementation is [1.38b](#delivery-history-by-route--31-december-2026). **Next proposed implementation · 1.39a, delivery attempt evidence.** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Notification delivery.** The latest implementation is [1.39a](#delivery-attempt-evidence--31-december-2026). **Next proposed implementation · 1.39b, related incident evidence.** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -34,20 +34,22 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 | 1.38a · [Notification delivery failures](notifications.md#review-delivery-failures) | Implemented, acceptance pending | Owners can filter affected incidents and compare failed recipients, webhooks and active escalations. Deploy the web bundle with the existing API. |
 | 1.38b · [Delivery history by route](notifications.md#delivery-history-by-route) | Implemented, acceptance pending | Owners can inspect a failed recipient, webhook or escalation directly from the outcome. Deploy the web bundle with the existing history API. |
 | 1.38c · Delivery view acceptance | Deferred | Verify [failure counts and scope](#notification-delivery-failures--31-december-2026), [history filters](#delivery-history-by-route--31-december-2026), focus and narrow screens. Keep worker exercises under 1.23d. |
-| 1.39a · Delivery attempt evidence | Proposed next | Inspect the retained event for a finished attempt without leaving delivery history. |
+| 1.39a · [Delivery attempt evidence](notifications.md#delivery-attempt-evidence) | Implemented, acceptance pending | Inspect the finished event in the attempt row. Deploy matching access and web builds. |
+| 1.39b · Related incident evidence | Proposed next | Show the retained incident evidence connected to a finished delivery, with the rule and confidence for each link. |
+| 1.39c · Delivery evidence acceptance | Deferred | Verify [event identity and expiry](#delivery-attempt-evidence--31-december-2026), related evidence, owner scope and sample isolation. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 1.39a
+### Pick up 1.39b
 
-1. In [notification history](../internal/access/notification_history.go), add the scoped event reference for each attempt with a recorded finish time. Use the existing [event projection](../internal/events/feed.go).
-2. Reuse [EventReference](../apps/web/src/EventTimeline.tsx) inside [delivery history](../apps/web/src/DeliveryHistory.tsx). Check the incident, attempt, route and finish time before showing the event. Keep unfinished or ambiguous attempts clearly identified.
-3. Keep the incident, route and page in place. Handle missing or expired records, scope restrictions, session expiry and page changes while evidence is loading.
-4. Keep the sample data local. Reuse owner reads without exposing destinations or relay replies. Document rollout and remaining acceptance in this handoff and the [notification guide](notifications.md).
+1. Review the existing [relationship rules](../internal/events/related.go) for finished deliveries. Use the [normalized owner lookup](../internal/access/normalized.go) to find supporting incident events on demand.
+2. In [delivery history](../apps/web/src/DeliveryHistory.tsx), keep the chosen route and attempt visible. Explain the rule and confidence for related incident evidence and distinguish it from other delivery attempts.
+3. Verify the anchor event and incident before displaying matches. Handle absent, limited and expired evidence, session expiry and changes to the selected route or page.
+4. Keep preview examples local and use existing owner permissions. Leave worker behavior unchanged. Update this handoff and the [notification guide](notifications.md).
 
-For acceptance later, check primary and fallback email, webhook and escalation records, interrupted attempts, manual retries, session expiry, keyboard use and narrow layouts.
+For acceptance later, include gap, backlog and access cases, repeated attempts, incorrect links, truncated results, session expiry, keyboard navigation and narrow layouts.
 
 | Area | Entry point |
 | --- | --- |
@@ -59,7 +61,7 @@ For acceptance later, check primary and fallback email, webhook and escalation r
 | Backup receipts | [Receipt reader](../cmd/archive/receipt.go), [verification](../cmd/archive/files.go) and [recovery counts](recovery.md#interpret-recovery-counts) |
 | Recovery timing | [Command timings](../cmd/archive/timing.go), [snapshot header](../cmd/archive/snapshot.go) and [drill worksheet](recovery.md#record-a-recovery-drill) |
 | Storage pressure | [Host readings](../cmd/archive/storage.go), [owner summary](../internal/access/storage.go) and [warning panel](../apps/web/src/StoragePressure.tsx) |
-| Delivery and recovery | [Worker](../cmd/notify/queue.go), [delivery report](../internal/access/notifications.go), [failure filter](../apps/web/src/DeliveryList.tsx), [attempt history](../apps/web/src/DeliveryHistory.tsx), [restore summary](../cmd/archive/delivery.go) and [incident pages](../cmd/archive/delivery_page.go) |
+| Delivery and recovery | [Worker](../cmd/notify/queue.go), [delivery report](../internal/access/notifications.go), [failure filter](../apps/web/src/DeliveryList.tsx), [attempt history](../apps/web/src/DeliveryHistory.tsx), [event lookup](../internal/access/normalized.go), [restore summary](../cmd/archive/delivery.go) and [incident pages](../cmd/archive/delivery_page.go) |
 | Response preview | [Server policy](../internal/access/response.go), [client checks](../apps/web/src/responseSafeguards.ts), [shared preview](../apps/web/src/ResponsePreview.tsx) and [owner workflow](incidents.md#preview-a-response) |
 | Source inventory | [Inventory query](../internal/access/inventory.go), [reading permissions](../apps/web/src/readingPermissions.ts), [coverage table](../apps/web/src/Inventory.tsx) and [owner counters](../apps/web/src/CollectorHealth.tsx) |
 | Reporting history | [Gap reconciliation](../internal/store/gaps.go), [heartbeat recovery](../internal/store/heartbeat.go), [owner query](../internal/access/reporting.go), [gap list](../apps/web/src/ReportingHistory.tsx) and [event lookup](../internal/access/normalized.go) |
@@ -84,7 +86,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [delivery attempt evidence](#pick-up-139a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [related incident evidence](#pick-up-139b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -102,7 +104,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 1 | 1A · Owner and operator access | Guided setup, source permissions, operator invitations, device registration, inventory roles and scheduled account review | Verify scope and role limits, recovery, expiry, source permissions, revocation, account export approvals, evidence gaps and re-enrollment after restore |
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, collector health, reading coverage, reporting history, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
 | 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, blocking, resuming review, scoped assignments, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
-| 4 | 1D · Delivery and response | Direct route history, failed route counts and incident filter, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
+| 4 | 1D · Delivery and response | Direct route history and attempt evidence, failed route counts and incident filter, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, timing, delivery review, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
 | 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, release codebooks, occurrence trends, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
@@ -367,6 +369,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Delivery attempt evidence · 31 December 2026
+
+Milestone 1.39a links a [finished attempt](notifications.md#delivery-attempt-evidence) to its retained event in the owner report and incident details. Only rows with a stored finish receive references. The [preview](preview.md#review-delivery-failures) includes an interrupted fallback and repeated attempt numbers after a manual retry. Deploy matching access and web builds. No migration, new grant, extra collection or worker change is needed.
+
+Acceptance is deferred under 1.39c. Verify primary, additional, fallback, escalation and webhook attempts. Compare an expired lease with a stored interruption. Cover repeated attempt numbers, mismatched references, older builds, retention, scope, session expiry, cancellation on route or page changes, focus, narrow screens and sample isolation. Verified totals are unchanged.
 
 ## Delivery history by route · 31 December 2026
 
