@@ -359,6 +359,17 @@ small {
   font-weight: 580;
   color: var(--block);
 }
+.response-list .dismissal-reason {
+  width: fit-content;
+  max-width: 100%;
+  padding: 2px 7px;
+  background: var(--soft);
+  border-radius: 6px;
+  line-height: 1.45;
+}
+.dismissal-reason strong {
+  font-weight: 620;
+}
 .resume-review {
   min-height: 44px;
   font-size: 13px;

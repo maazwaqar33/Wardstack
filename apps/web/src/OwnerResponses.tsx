@@ -14,6 +14,7 @@ import {
   DecisionMenu,
   decisionReasons,
   ownerAction,
+  reasons as reasonsByState,
   type Reason,
 } from "./CaseActions";
 import { EventReference } from "./EventTimeline";
@@ -53,6 +54,7 @@ type Case = {
   priority: number;
   state: State;
   blocked_reason?: Reason;
+  dismissal_reason?: (typeof reasonsByState.Dismissed)[number];
   last_at: string;
   rule_version: number;
   hits: number;
@@ -272,7 +274,31 @@ function CaseDecision({
     />
   );
 }
-function BlockReason({ c }: { c: Case }) {
+function CaseReason({ c }: { c: Case }) {
+  if (c.state === "dismissed") {
+    const reason = reasonsByState.Dismissed.find(
+      (code) => code === c.dismissal_reason,
+    );
+    if (!reason) {
+      return (
+        <small title="Check Owner history for retained decisions">
+          Dismissal reason unavailable
+        </small>
+      );
+    }
+    return (
+      <small
+        className="dismissal-reason"
+        title={
+          reason === "duplicate"
+            ? "Dismissing a duplicate does not link the incidents"
+            : "Reason recorded when the owner dismissed this incident"
+        }
+      >
+        Reason · <strong>{decisionReasons[reason]}</strong>
+      </small>
+    );
+  }
   if (c.state !== "blocked") return null;
   return (
     <small className="block-reason">
@@ -840,7 +866,7 @@ export function OwnerResponses({
                   {groupLabel(row) && (
                     <small className="case-group">{groupLabel(row)}</small>
                   )}
-                  <BlockReason c={row} />
+                  <CaseReason c={row} />
                 </span>
                 <span className={"response-priority p" + row.priority}>
                   {row.priority === 1 ? "High" : "Medium"}
@@ -920,7 +946,7 @@ export function OwnerResponses({
             {scope(c)} · {c.priority === 1 ? "High" : "Medium"} priority ·{" "}
             {stamp(c.last_at)}
           </div>
-          <BlockReason c={c} />
+          <CaseReason c={c} />
           {!error && (
             <div className="owner-decision-line">
               <strong>Decision</strong>

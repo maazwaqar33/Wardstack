@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development.** Module test
 
 See the [integration history](#integration-history) for incoming branch changes and follow-up work on `main`.
 
-**Current module · Notification delivery.** The latest implementation is [1.47b](#local-alert-status--1-january-2027). **Next proposed implementation · [1.48a, show dismissal reasons in incident review](#pick-up-148a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Incident review.** The latest implementation is [1.48a](#dismissal-reasons--1-january-2027). **Next proposed implementation · [1.48b, filter dismissed incidents by reason](#pick-up-148b).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -60,18 +60,19 @@ See the [integration history](#integration-history) for incoming branch changes 
 | 1.47a · [Independent failure alerts](notifications.md#independent-failure-alerts) | Implemented, acceptance pending | Optional sender reads one check and exit code, records transitions and retries with a stable key. No delivery schedule is enabled. |
 | 1.47b · [Local alert status](notifications.md#inspect-local-alert-status) | Implemented, acceptance pending | Read the active episode, observation time, pending opening or recovery and retry budget offline. The Compose profile mounts only read-only state. |
 | 1.47c · Independent alert acceptance | Deferred | Verify [sender behavior](#independent-failure-alerts--1-january-2027) and [offline status](#local-alert-status--1-january-2027) across failures, recovery, restart and lock contention. |
-| 1.48a · Dismissal reasons in incident review | Proposed next | Show the latest dismissal reason directly in the owner's Dismissed list to make false positives easier to review. |
+| 1.48a · [Dismissal reasons](incidents.md#dismissal-reasons) | Implemented, acceptance pending | Owners see the current dismissal reason or an explicit unavailable label in the list and detail. Deploy access before web. |
+| 1.48b · Filter dismissed incidents by reason | Proposed next | Let owners isolate false positives, duplicates or expected activity across all matching pages. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 1.48a
+### Pick up 1.48b
 
-1. Extend the [owner incident API](../internal/access/incidents.go) to show the reason for the current dismissal. Use retained owner decisions in the same workspace and location. Keep page reads bounded and avoid a separate query per row.
-2. Show the reason beside each dismissed incident in [Incident review](../apps/web/src/OwnerResponses.tsx) and its details. Reuse the [decision labels](../apps/web/src/CaseActions.tsx) and make missing history explicit. Preserve keyboard navigation and narrow layouts.
-3. Keep existing dismissal, reopening, audit and operator permissions unchanged. Do not infer a duplicate link or automatically suppress future findings from the reason.
-4. Update the [incident guide](incidents.md#owner-api) and tracker. When testing resumes, check false positives, expected activity, duplicate dismissals, bulk decisions, reopening, repeat dismissal, retention, scope isolation and pagination.
+1. Extend the [owner incident list](../internal/access/incidents.go) with an optional dismissal reason filter limited to dismissed cases. Reuse the current decision lookup and validate against the three supported codes. Reject empty, repeated or incompatible parameters.
+2. Filter before pagination and preserve the selection in the scoped cursor. Keep cases with unavailable reasons visible in the unfiltered list. Preserve existing sort order, permissions and decision behavior.
+3. Show a compact reason selector only in the [Dismissed view](../apps/web/src/OwnerResponses.tsx). Reuse the [decision labels](../apps/web/src/CaseActions.tsx). Reset pagination and selection on change, clear the reason when leaving Dismissed and preserve focus when returning from detail.
+4. Update the [incident guide](incidents.md#dismissal-reasons) and tracker. When testing resumes, include mixed reasons across pages, empty results, reopening, scope isolation, keyboard use and narrow layouts.
 
 | Area | Entry point |
 | --- | --- |
@@ -106,7 +107,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `main` | [`0e8735a`](https://github.com/maazwaqar33/Wardstack/commit/0e8735a65aea46c505fa8f3e562f40674573ca92) → [`d289408`](https://github.com/maazwaqar33/Wardstack/commit/d289408b2a09bd77ebdca2abe888e3ab6075ba73) | [1.46a](#read-only-delivery-check--1-january-2027) adds scoped delivery failure counts and exit codes for local supervisors. No incoming branch changes. | Acceptance deferred. Follow-up in [1.46b](#dedicated-monitoring-reader--1-january-2027). |
 | 1 January 2027 | `main` | [`7a3a058`](https://github.com/maazwaqar33/Wardstack/commit/7a3a05818a793be8e07e1a80ad3e6ddc99088083) → [`6277c58`](https://github.com/maazwaqar33/Wardstack/commit/6277c585996979ee9e3f10291d587d5e8793059c) | [1.46b](#dedicated-monitoring-reader--1-january-2027) separates monitoring credentials and adds dedicated Linux and Compose identities. No incoming branch changes. | [Provision the reader](notifications.md#provision-the-monitoring-reader) before resuming checks. Acceptance deferred under 1.46c. Follow-up in [1.47a](#independent-failure-alerts--1-january-2027). |
 | 1 January 2027 | `main` | [`1d42176`](https://github.com/maazwaqar33/Wardstack/commit/1d421763fbcc33f907d01ff79ddbf3c24b75c3f5) → [`f2085a0`](https://github.com/maazwaqar33/Wardstack/commit/f2085a015307c36d7872839e2fcb1a380b0353b6) | [1.47a](#independent-failure-alerts--1-january-2027) adds optional persistent failure and recovery alerts with separate credentials and durable retry state. No incoming branch changes. | Leave the sender disabled until [receiver setup and reconciliation](notifications.md#independent-failure-alerts) are approved. Acceptance deferred. Follow-up in [1.47b](#local-alert-status--1-january-2027). |
-| 1 January 2027 | `main` | [`ebb9cf9`](https://github.com/maazwaqar33/Wardstack/commit/ebb9cf9f8f9ea96f73557842b421a6a09dc29e3c) → [`50c145a`](https://github.com/maazwaqar33/Wardstack/commit/50c145aa88a22371741c97de232aaf89b77c6798) | [1.47b](#local-alert-status--1-january-2027) adds read-only episode and retry inspection with an offline Compose profile. No incoming branch changes. | Update the sender binary and Compose file together. No migration or grants required. Acceptance deferred under 1.47c. Next proposal is [1.48a, dismissal reasons](#pick-up-148a). |
+| 1 January 2027 | `main` | [`ebb9cf9`](https://github.com/maazwaqar33/Wardstack/commit/ebb9cf9f8f9ea96f73557842b421a6a09dc29e3c) → [`50c145a`](https://github.com/maazwaqar33/Wardstack/commit/50c145aa88a22371741c97de232aaf89b77c6798) | [1.47b](#local-alert-status--1-january-2027) adds read-only episode and retry inspection with an offline Compose profile. No incoming branch changes. | Update the sender binary and Compose file together. No migration or grants required. Acceptance deferred under 1.47c. Follow-up in [1.48a](#dismissal-reasons--1-january-2027). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -128,7 +129,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [dismissal reasons in incident review](#pick-up-148a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [filtering dismissed incidents by reason](#pick-up-148b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -145,7 +146,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | --- | --- | --- | --- |
 | 1 | 1A · Owner and operator access | Guided setup, source permissions, operator invitations, device registration, inventory roles and scheduled account review | Verify scope and role limits, recovery, expiry, source permissions, revocation, account export approvals, evidence gaps and re-enrollment after restore |
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, collector health, reading coverage, reporting history, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
-| 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, blocking, resuming review, scoped assignments, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
+| 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, dismissal reasons, blocking, resuming review, scoped assignments, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
 | 4 | 1D · Delivery and response | Paginated reports, exact incident lookup, incident list failure indicators, current delivery in incident details, route history, attempt and incident evidence, failed route counts and incident filter, isolated monitoring reader, independent failure alerts and local status, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify monitoring grants and exit codes, scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, timing, delivery review, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
@@ -218,7 +219,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 - [ ] Verify [structured event filters](integrations.md#normalized-event-api) for type, time, source, risk, outcome and bounded summaries, including pagination, unknown values, authorization and search limits. Implementation is in 1.33b.
 - [ ] Measure incident and inventory query plans under skew, deep pagination and concurrent updates.
 - [x] Record per-rule precision, recall, unknown rate and alert latency with labeled synthetic fixtures.
-- [ ] Support cross-operator assignment, escalation, duplicate grouping and audited false-positive review. Verify blocked reviews, resume transitions, bulk decision permissions and [duplicate links](incidents.md#duplicate-incidents) across retention and restore.
+- [ ] Support cross-operator assignment, escalation, duplicate grouping and audited false-positive review. Verify blocked reviews, resume transitions, bulk decision permissions, [dismissal reasons](#dismissal-reasons--1-january-2027) and [duplicate links](incidents.md#duplicate-incidents) across retention and restore.
 
 ### 1D · Notifications, response and recovery
 
@@ -411,6 +412,14 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Dismissal reasons · 1 January 2027
+
+Milestone 1.48a adds the current [dismissal reason](incidents.md#dismissal-reasons) to each dismissed row and the primary incident detail in [Incident review](../apps/web/src/OwnerResponses.tsx). The label uses the existing decision wording and adds no controls. The unavailable label covers missing or unsupported reasons.
+
+The [owner API](../internal/access/incidents.go) reads the latest state decision in the existing query, after selecting the page. Later evidence and duplicate links can advance the incident version without replacing the reason. A reopen prevents an earlier dismissal from carrying forward. The lookup is independent of the 50-entry history display. Duplicate summaries, operator assignments, decision writes, audit records and the sample dashboard are unchanged.
+
+Deploy access before web. No migration or new grants are required. Acceptance remains deferred. Verify the three labels, missing history, bulk decisions, later links and evidence, reopening and repeat dismissal, pagination, retention, restore, scope isolation, query cost, keyboard focus and narrow layouts. No local builds, tests or deployment took place. Verified totals are unchanged.
 
 ## Local alert status · 1 January 2027
 

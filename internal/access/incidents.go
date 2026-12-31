@@ -68,7 +68,8 @@ const caseColumns = `i.id,source_id,rule_code,rule_version,bucket_at,first_at,la
  (SELECT COUNT(*) FROM incident_links l WHERE l.workspace_id=i.workspace_id
  AND l.location_id=i.location_id AND l.primary_id=i.id)`
 
-const caseSelect = "SELECT " + caseColumns + ` FROM incidents i WHERE workspace_id=? AND location_id=?`
+const caseFrom = ` FROM incidents i WHERE workspace_id=? AND location_id=?`
+const caseSelect = "SELECT " + caseColumns + caseFrom
 
 func (c *incident) read(row interface{ Scan(...any) error }) error {
 	return row.Scan(c.scanFields()...)
@@ -82,10 +83,31 @@ func (c *incident) scanFields() []any {
 	}
 }
 
-// Keep the delivery flag local to the owner list. Detail, duplicate lookup
-// and decision locks use the original incident projection.
-type worklistIncident struct {
+// Signals and duplicate links can advance the version after dismissal.
+// Read the latest state decision before checking its reason so a reopen
+// cannot expose a previous dismissal when the current decision is missing.
+const dismissalReasonSQL = `CASE WHEN i.state='dismissed' THEN (
+ SELECT CASE WHEN s.action='dismiss' AND s.reason IN ('expected','duplicate','false_positive') THEN s.reason END
+ FROM incident_steps s
+ WHERE s.workspace_id=i.workspace_id AND s.location_id=i.location_id AND s.incident_id=i.id
+ AND s.version<=i.version AND s.action IN ('investigate','resolve','dismiss','reopen','block','resume')
+ ORDER BY s.version DESC LIMIT 1) END`
+
+// Only the owner list and primary detail need this field. Keep duplicate
+// summaries and decision locks on the original projection.
+const ownerCaseColumns = caseColumns + "," + dismissalReasonSQL + " AS dismissal_reason"
+
+type ownerIncident struct {
 	incident
+	DismissalReason *string `json:"dismissal_reason,omitempty"`
+}
+
+func (c *ownerIncident) ownerFields() []any {
+	return append(c.scanFields(), &c.DismissalReason)
+}
+
+type worklistIncident struct {
+	ownerIncident
 	DeliveryFailed bool `json:"delivery_failed"`
 }
 
@@ -258,7 +280,7 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 		failureColumn = "TRUE"
 	}
 	query = `WITH selected_cases AS (` + query + ` ORDER BY priority,id DESC LIMIT ?)
- SELECT ` + caseColumns + `,` + failureColumn + ` AS delivery_failed
+ SELECT ` + ownerCaseColumns + `,` + failureColumn + ` AS delivery_failed
  FROM selected_cases k JOIN incidents i ON i.workspace_id=k.workspace_id AND i.location_id=k.location_id AND i.id=k.id
  ORDER BY i.priority,i.id DESC`
 	rows, err := s.db.QueryContext(ctx, query, append(args, p.Limit+1)...)
@@ -282,7 +304,7 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 			break
 		}
 		var c worklistIncident
-		if err = rows.Scan(append(c.scanFields(), &c.DeliveryFailed)...); err != nil {
+		if err = rows.Scan(append(c.ownerFields(), &c.DeliveryFailed)...); err != nil {
 			return nil, err
 		}
 		page.Cases = append(page.Cases, c)
@@ -321,8 +343,9 @@ func (s *Server) investigation(ctx context.Context, id uint64) (any, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	var c incident
-	if err = c.read(tx.QueryRowContext(ctx, caseSelect+" AND id=?", s.workspace, s.location, id)); err != nil {
+	var c ownerIncident
+	const detailQuery = "SELECT " + ownerCaseColumns + caseFrom + " AND i.id=?"
+	if err = tx.QueryRowContext(ctx, detailQuery, s.workspace, s.location, id).Scan(c.ownerFields()...); err != nil {
 		return nil, err
 	}
 	history := make([]step, 0)
@@ -385,7 +408,7 @@ func (s *Server) investigation(ctx context.Context, id uint64) (any, error) {
 	if err = records.Err(); err != nil {
 		return nil, err
 	}
-	preview, err := s.previewResponse(ctx, tx, c, items)
+	preview, err := s.previewResponse(ctx, tx, c.incident, items)
 	if err != nil {
 		return nil, err
 	}
@@ -396,7 +419,7 @@ func (s *Server) investigation(ctx context.Context, id uint64) (any, error) {
 			return nil, err
 		}
 	}
-	group, suggestions, err := s.duplicateContext(ctx, tx, c)
+	group, suggestions, err := s.duplicateContext(ctx, tx, c.incident)
 	if err != nil {
 		return nil, err
 	}
