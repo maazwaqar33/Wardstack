@@ -264,6 +264,24 @@ Add `&related=1` to an exact ID lookup, for example `GET /v1/events/normalized?i
 
 Confidence describes the strength of a relationship. It gives no probability of an attack or common cause. Incident windows can grow after a delivery. Each rule returns up to four newest matches, with `limited` set when more exist. Results exclude the selected ID and duplicates. Stronger matches appear first, followed by timeline order within each level. Matches are recomputed from retained evidence and can disappear after expiry. An empty array means no retained record met these rules.
 
+### Collector health
+
+In **Inventory history**, choose a source and select **View inventory**. The owner sees **Collector health** alongside capacity readings. Use **Refresh inventory** or the existing minute recheck to update the snapshot. No new polling or agent settings are required. Inventory viewer and reviewer sessions omit the collector fields.
+
+**Observed** is the agent timestamp. **Received** is the controller timestamp for that same observation. **Delivery lag** includes buffering and clock differences. A recently received observation can already be stale. Timestamps that imply negative delay or future readings trigger **Check clocks**. When an older observation arrives later, a separate receipt note explains the sequence.
+
+| Counter | Meaning | What to check |
+| --- | --- | --- |
+| Pending | Samples waiting immediately before this heartbeat entered the queue | At 60 or more, inspect delivery and queue capacity. A negative change means fewer pending samples. |
+| Refused | Cumulative samples the full queue could not accept | A rise indicates missed intake. Check the [agent queue](#buffer-samples-on-linux). |
+| Quarantined | Cumulative samples set aside after rejection or failed local validation | Check agent logs, clock synchronization and reading permissions. The count includes entries no longer in local quarantine. |
+
+Changes compare the two newest observations in the receipt window. Tied observation times, incomplete receipt windows, clock inconsistencies and missing fields prevent a reliable comparison. Missing counts appear as a dash with **Missing**. A lower cumulative count is a **Possible reset**. No rate or loss total is inferred. **Recent report** describes freshness at lookup. It cannot establish agent integrity or independent evidence of complete delivery.
+
+The optional owner-only `collector` field on `GET /v1/inventory?source=3` contains `limited`, `samples` and optionally `newer_receipt_at`. The existing query covers up to 2,048 receipts in the preceding 24 hours, ordered for display by observation time then revision. Zero receipts yield an empty array. An exceeded receipt limit returns one candidate observation and marks the window partial. The separate 50-version display limit does not truncate the counter comparison. Each sample includes `revision`, `observed_at` and `received_at`. The optional counters are `pending` as a number and `refused` and `quarantined` as decimal strings to preserve unsigned 64-bit totals. Stale observations are at least two minutes old.
+
+Deploy the access service and console together to show the panel. An older access build omits it. The existing heartbeat grants and retention policy apply. This view adds no database migration, extra collection, alerts or automatic actions.
+
 ### Compare Linux inventory
 
 Under **Inventory history**, enter the source ID and open **Assessment**. CPU-01 compares reported architecture and CPU count with a reference. MEM-01 and DISK-01 compare available space against the service threshold. Expand a result for its evidence, affected resource, owner, confidence and verification steps. Partial, missing and stale readings cannot establish recovery.

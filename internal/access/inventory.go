@@ -43,6 +43,7 @@ type capacityReading struct {
 }
 
 type inventoryHistory struct {
+	Collector  *collectorWindow    `json:"collector,omitempty"`
 	Readings   *uint8              `json:"readings,omitempty"`
 	Decisions  []inventoryDecision `json:"decisions"`
 	Prior      []capacityReading   `json:"prior_capacity"`
@@ -50,6 +51,46 @@ type inventoryHistory struct {
 	Source     uint64              `json:"source,string"`
 	Versions   []inventoryVersion  `json:"versions"`
 	Partial    bool                `json:"partial"`
+}
+
+// Refusals and quarantines are cumulative unsigned 64-bit counters. A nil
+// reading is different from a reported zero, including on older heartbeats.
+type collectorSample struct {
+	Revision    uint64    `json:"revision,string"`
+	Observed    time.Time `json:"observed_at"`
+	Received    time.Time `json:"received_at"`
+	Pending     *uint32   `json:"pending,omitempty"`
+	Refused     *uint64   `json:"refused,string,omitempty"`
+	Quarantined *uint64   `json:"quarantined,string,omitempty"`
+}
+
+type collectorWindow struct {
+	Limited      bool              `json:"limited"`
+	NewerReceipt *time.Time        `json:"newer_receipt_at,omitempty"`
+	Samples      []collectorSample `json:"samples"`
+}
+
+// The first receipt in the indexed query can be an older buffered sample.
+// Compare adjacent observations only within a complete receipt window.
+func collectorHistory(ordered []observation, lastReceipt time.Time) *collectorWindow {
+	w := &collectorWindow{Limited: len(ordered) > maxInventorySamples, Samples: []collectorSample{}}
+	if len(ordered) == 0 {
+		return w
+	}
+	if lastReceipt.After(ordered[0].Received) {
+		w.NewerReceipt = &lastReceipt
+	}
+	n := min(len(ordered), 2)
+	if w.Limited {
+		n = 1
+	}
+	for _, sample := range ordered[:n] {
+		w.Samples = append(w.Samples, collectorSample{
+			Revision: sample.Revision, Observed: sample.Observed, Received: sample.Received,
+			Pending: sample.Pending, Refused: sample.Refused, Quarantined: sample.Quarantined,
+		})
+	}
+	return w
 }
 
 func sameTotal(a, b *uint64) bool {
@@ -139,6 +180,7 @@ func (s *Server) inventory(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
 	high, err := s.watermark(ctx, s.sessionDigest(cookie(r, sessionCookie)))
+	owner := err == nil
 	if err == denied {
 		if _, err = s.operatorSession(ctx, s.db, cookie(r, sessionCookie), false); err == nil {
 			err = s.db.QueryRowContext(ctx, `SELECT COALESCE((SELECT revision FROM signal_clock WHERE workspace_id=? AND location_id=?),0)`,
@@ -155,12 +197,20 @@ func (s *Server) inventory(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	samples, err := s.inventorySamples(ctx, s.db, source, high)
+	samples, err := s.inventorySamples(ctx, s.db, source, high, owner)
 	if err != nil {
 		reply(w, nil, err)
 		return
 	}
+	var lastReceipt time.Time
+	if owner && len(samples) > 0 {
+		lastReceipt = samples[0].Received
+	}
+	// inventoryVersions sorts the bounded receipt window in place.
 	history := inventoryVersions(samples, source)
+	if owner {
+		history.Collector = collectorHistory(samples, lastReceipt)
+	}
 	history.assess(time.Now().UTC(), len(samples) > maxInventorySamples)
 	err = s.db.QueryRowContext(ctx, `SELECT (SELECT collection_mask FROM sources WHERE workspace_id=? AND location_id=? AND source_id=? AND revoked_at IS NULL)`,
 		s.workspace, s.location, source).Scan(&history.Readings)
@@ -176,9 +226,13 @@ type inventoryReader interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }
 
-func (s *Server) inventorySamples(ctx context.Context, db inventoryReader, source, high uint64) ([]observation, error) {
+func (s *Server) inventorySamples(ctx context.Context, db inventoryReader, source, high uint64, includeCollector bool) ([]observation, error) {
 	// Match the source_window index and bound the work before reordering.
-	rows, err := db.QueryContext(ctx, `SELECT revision,observed_at,linux_arch,logical_cpus,memory_total_mib,memory_available_mib,spool_total_mib,spool_available_mib
+	fields := "revision,observed_at,linux_arch,logical_cpus,memory_total_mib,memory_available_mib,spool_total_mib,spool_available_mib"
+	if includeCollector {
+		fields += ",received_at,pending,refused,quarantined"
+	}
+	rows, err := db.QueryContext(ctx, "SELECT "+fields+`
  FROM heartbeats WHERE workspace_id=? AND location_id=? AND source_id=?
  AND received_at>=UTC_TIMESTAMP(6)-INTERVAL 1 DAY AND received_at<=UTC_TIMESTAMP(6)
  AND revision<=? ORDER BY received_at DESC,revision DESC LIMIT ?`,
@@ -190,7 +244,11 @@ func (s *Server) inventorySamples(ctx context.Context, db inventoryReader, sourc
 	var samples []observation
 	for rows.Next() {
 		var sample observation
-		if err := rows.Scan(&sample.Revision, &sample.Observed, &sample.Arch, &sample.CPUs, &sample.MemoryTotal, &sample.MemoryAvailable, &sample.SpoolTotal, &sample.SpoolAvailable); err != nil {
+		values := []any{&sample.Revision, &sample.Observed, &sample.Arch, &sample.CPUs, &sample.MemoryTotal, &sample.MemoryAvailable, &sample.SpoolTotal, &sample.SpoolAvailable}
+		if includeCollector {
+			values = append(values, &sample.Received, &sample.Pending, &sample.Refused, &sample.Quarantined)
+		}
+		if err := rows.Scan(values...); err != nil {
 			return nil, err
 		}
 		samples = append(samples, sample)

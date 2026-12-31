@@ -45,6 +45,92 @@
 .inventory-note {
   margin: 4px 0 12px;
 }
+.collector {
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
+  container-type: inline-size;
+}
+.collector-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-weight: 620;
+}
+.collector-heading span {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink);
+  background: color-mix(in srgb, currentColor 8%, var(--surface));
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+.collector-counters,
+.collector-times {
+  display: grid;
+  gap: 3px 8px;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  margin: 10px 0;
+}
+.collector-counters {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  padding: 10px;
+  border-radius: 9px;
+}
+.collector dd {
+  margin: 0;
+}
+.collector dt,
+.collector-counters dd {
+  color: var(--muted);
+}
+.collector-counters b {
+  display: block;
+  font-size: 16px;
+  color: var(--text, inherit);
+}
+.collector [data-warning="true"] {
+  color: var(--block, #904600);
+  font-weight: 620;
+}
+@media (prefers-color-scheme: dark) {
+  .collector [data-warning="true"] {
+    color: var(--block, #ffcb89);
+  }
+}
+.collector-times {
+  grid-template-columns: auto 1fr;
+}
+.collector-times dd {
+  text-align: right;
+}
+@container (max-width: 335px) {
+  .collector-counters {
+    grid-template-columns: 1fr;
+  }
+  .collector-counters > div,
+  .collector-counters dd {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 8px;
+  }
+  .collector-counters b {
+    font-size: 14px;
+  }
+}
+@container (max-width: 260px) {
+  .collector-times {
+    grid-template-columns: 1fr;
+  }
+  .collector-times dd {
+    text-align: left;
+  }
+}
 .inventory-warning {
   border-left: 3px solid #db9525;
   padding-left: 10px;

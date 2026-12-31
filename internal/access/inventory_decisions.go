@@ -168,7 +168,7 @@ func (s *Server) recordInventoryDecision(r *http.Request) (any, error) {
 	if existing {
 		return nil, conflict
 	}
-	samples, err := s.inventorySamples(ctx, tx, input.Source, high)
+	samples, err := s.inventorySamples(ctx, tx, input.Source, high, false)
 	if err != nil {
 		return nil, err
 	}

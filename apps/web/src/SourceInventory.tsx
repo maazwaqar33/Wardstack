@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Inventory, type History, type Capacity } from "./Inventory";
 import { assess, type Assessment } from "./inventoryRules";
 import { Search } from "lucide-react";
+import { validCollector } from "./CollectorHealth";
 import {
   InventoryDecisions,
   decisionRequest,
@@ -41,6 +42,8 @@ function validHistory(h: History, source: string) {
     assessment.threshold_percent <= 100 &&
     Array.isArray(h.versions) &&
     h.versions.length <= 50 &&
+    (h.collector === undefined ||
+      validCollector(h.collector, h.versions[0]?.latest_revision)) &&
     (h.prior_capacity === undefined ||
       (Array.isArray(h.prior_capacity) &&
         h.prior_capacity.length <= 10 &&
@@ -70,9 +73,11 @@ function validHistory(h: History, source: string) {
 
 export function SourceInventory({
   expired,
+  owner,
   readOnly = false,
 }: {
   expired: () => void;
+  owner: boolean;
   readOnly?: boolean;
 }) {
   const [result, setResult] = useState<{
@@ -287,7 +292,11 @@ export function SourceInventory({
             </small>
           </div>
           <div aria-live="polite" aria-busy={pending}>
-            <Inventory history={result.history} findings={result.assessment}>
+            <Inventory
+              history={result.history}
+              findings={result.assessment}
+              owner={owner}
+            >
               <InventoryDecisions
                 readOnly={readOnly}
                 history={result.history}

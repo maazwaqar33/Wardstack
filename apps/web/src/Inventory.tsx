@@ -7,6 +7,7 @@ import {
   CircleCheck,
 } from "lucide-react";
 import "./inventory.css";
+import { CollectorHealth, type CollectorWindow } from "./CollectorHealth";
 import { readingSummary } from "./readingPermissions";
 import type { ReactNode } from "react";
 import type { SavedAssessment } from "./InventoryDecisions";
@@ -34,6 +35,7 @@ export type Version = Capacity & {
 };
 type Reading = "ok" | "low" | "stale" | "unknown" | "incomplete";
 export type History = {
+  collector?: CollectorWindow;
   readings?: number;
   source?: string;
   decisions?: SavedAssessment[];
@@ -164,6 +166,7 @@ function Capacity({
 export function Inventory({
   history,
   sample = false,
+  owner = false,
   findings,
   children,
 }: {
@@ -171,10 +174,13 @@ export function Inventory({
   children?: ReactNode;
   findings?: Assessment;
   sample?: boolean;
+  owner?: boolean;
 }) {
   const { versions, partial, assessment } = history;
   const [latest, previous] = versions;
   const change = changeLabel(versions);
+  const collector =
+    (owner || sample) && assessment ? history.collector : undefined;
   return (
     <div className="inventory">
       <div className="inventory-label">
@@ -193,7 +199,8 @@ export function Inventory({
       )}
       {!latest ? (
         <div className="inventory-note">
-          No heartbeat received in this window. Inventory is unknown.
+          No heartbeat received in this window. Inventory and collector health
+          are unknown.
         </div>
       ) : (
         <>
@@ -213,15 +220,25 @@ export function Inventory({
                   : change
                     ? ""
                     : "CPU configuration unchanged."}{" "}
-            Last observed{" "}
-            <time dateTime={latest.last_observed}>
-              {stamp(latest.last_observed)}
-            </time>
+            {!collector && (
+              <>
+                Last observed{" "}
+                <time dateTime={latest.last_observed}>
+                  {stamp(latest.last_observed)}
+                </time>
+              </>
+            )}
           </div>
           {assessment && (
             <Capacity latest={latest} assessment={assessment} sample={sample} />
           )}
         </>
+      )}
+      {collector && assessment && (
+        <CollectorHealth
+          window={collector}
+          assessedAt={assessment.assessed_at}
+        />
       )}
       <Findings
         assessment={findings ?? assess(history)}

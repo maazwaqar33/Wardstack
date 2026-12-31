@@ -211,6 +211,18 @@ function sampleHistory(index: number, gap: boolean, age: number): History {
     } else versions.push(snapshot(age, 60, arch, cpus));
   }
   const latest = versions[0];
+  function queueCounts(previous: boolean) {
+    if (index === 3 && !previous) return {};
+    if (index === 1)
+      return previous
+        ? { pending: 61, refused: "2", quarantined: "6" }
+        : { pending: 67, refused: "3", quarantined: "8" };
+    return {
+      pending: age >= 120 ? (previous ? 64 : 85) : 0,
+      refused: "0",
+      quarantined: index === 2 && previous ? "5" : "0",
+    };
+  }
   const threshold = 10;
   function assess(total?: number, available?: number) {
     if (!total || available === undefined) return "unknown";
@@ -219,6 +231,17 @@ function sampleHistory(index: number, gap: boolean, age: number): History {
   }
   return {
     versions,
+    collector: {
+      limited: false,
+      samples: latest
+        ? [0, 1].map((i) => ({
+            revision: String(Number(latest.latest_revision) - i),
+            observed_at: at(age + i * 60),
+            received_at: at(age >= 120 && i === 0 ? 3 : age + i * 60 - 2),
+            ...queueCounts(i === 1),
+          }))
+        : [],
+    },
     prior_capacity: latest
       ? Array.from({ length: Math.min(latest.samples - 1, 10) }, (_, i) => ({
           revision: String(Number(latest.latest_revision) - i - 1),

@@ -4,7 +4,7 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 
 ## Contributor handoff
 
-**Current module · Response previews.** The latest implementation is [1.35b](#approval-rehearsal--31-december-2026). **Next proposed implementation · 1.36a, collector health.** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Source inventory.** The latest implementation is [1.36a](#collector-health--31-december-2026). **Next proposed implementation · 1.36b, reading coverage.** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -25,20 +25,22 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 | 1.35a · [Response preview safeguards](incidents.md#response-safeguards) | Implemented, acceptance pending | Show the three access and service checks alongside evidence quality. Deploy matching access and web builds for policy v2. |
 | 1.35b · [Approval rehearsal](incidents.md#approval-rehearsal) | Implemented, acceptance pending | The owner console rechecks the case before each simulated decision. Votes remain local. No migration or permission change. |
 | 1.35c · Rehearsal acceptance | Deferred | Verify the [failure and timing cases](#approval-rehearsal--31-december-2026) and confirm that the exercise never writes to the installation. |
-| 1.36a · Collector health | Proposed next | Show missing, delayed, refused and quarantined readings for a selected source using existing authorized evidence. |
+| 1.36a · [Collector health](integrations.md#collector-health) | Implemented, acceptance pending | Owner inventory shows observed and received times, delay, queue counters and possible resets. Deploy matching access and web builds. |
+| 1.36b · Reading coverage | Proposed next | Explain which CPU, memory and queue disk readings are approved, present, missing or stale for a selected source. |
+| 1.36c · Inventory acceptance | Deferred | Verify [counter and evidence boundaries](#collector-health--31-december-2026), role isolation, late receipts, reading permission changes and mobile use. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 1.36a
+### Pick up 1.36b
 
-1. Review the [heartbeat fields](../internal/access/telemetry.go) and [source inventory](../apps/web/src/SourceInventory.tsx). Reuse the current source and workspace boundaries. Keep owner-only readings out of operator views.
-2. In the existing source view, distinguish missing counters from zero. Show when the last observation was taken and received, and explain pending, refused and quarantined readings separately.
+1. Compare the current [reading permissions](../apps/web/src/readingPermissions.ts) with the fields available in [inventory history](../internal/access/inventory.go). Keep approval and observed coverage separate.
+2. Use the existing source view. Explain missing, partial and stale CPU, memory or queue disk data. Current approval cannot prove what was approved at the time of a historical sample.
 3. Use retained evidence only. Keep the dashboard on isolated examples. Document data limits, rollout and remaining acceptance checks in this handoff and the integration guide.
 4. Keep deployment and acceptance separate. Record which readings come directly from the agent and where independent evidence is missing.
 
-For acceptance later, cover first reports, missing fields, counter resets, delayed receipt, stale data, scope and operator role boundaries.
+For acceptance later, cover first reports, missing fields, counter resets, permissions that changed after a reading, delayed receipt, stale data, scope and operator role boundaries.
 
 | Area | Entry point |
 | --- | --- |
@@ -73,7 +75,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [collector health](#pick-up-136a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [reading coverage](#pick-up-136b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -89,7 +91,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | Order | Module | Work in the tree | Next acceptance work |
 | --- | --- | --- | --- |
 | 1 | 1A · Owner and operator access | Guided setup, source permissions, operator invitations, device registration, inventory roles and scheduled account review | Verify scope and role limits, recovery, expiry, source permissions, revocation, account export approvals, evidence gaps and re-enrollment after restore |
-| 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
+| 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, collector health, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
 | 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, blocking, resuming review, scoped assignments, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
 | 4 | 1D · Delivery and response | Recipient history, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, timing, delivery review, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
@@ -141,7 +143,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 - [ ] Verify the scoped account queue, aggregate history, owner decisions, audit, expiry, holds and disabled schedules after restore. Individual account comparisons remain local.
 - [ ] Record approved OS, software, service and configuration baselines. Distinguish changed, missing and unsupported evidence.
 - [ ] Add scoped authentication, process and service change events and file integrity evidence.
-- [ ] Report collector integrity, unsupported platforms, suppressed signals and independent evidence gaps.
+- [ ] Report collector integrity, unsupported platforms, suppressed signals and independent evidence gaps. Verify the [1.36a queue evidence](#collector-health--31-december-2026). Integrity and independent corroboration remain open.
 - [x] Add a versioned assessment catalog with applicability, rule references, severity, confidence and ownership.
 - [x] Support pass, fail, partial, unknown and not-applicable findings with evidence and remediation verification.
 - [x] Schedule bounded assessments and compare new findings, regressions and resolved findings against the prior baseline. The CPU reference lasts for the open view.
@@ -356,6 +358,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Collector health · 31 December 2026
+
+Milestone 1.36a adds [owner-only readings](integrations.md#collector-health) to the existing [inventory query](../internal/access/inventory.go) and [source view](../apps/web/src/CollectorHealth.tsx). It separates observation time from receipt time and compares available pending, refused and quarantined counts. The [dashboard examples](preview.md) use isolated sample data. No migration, new grant, extra network request or agent change is required. Deploy matching access and web builds. Earlier versions omit the panel.
+
+Functional acceptance remains deferred. Check empty, single, tied, stale and out-of-order samples, missing and zero counters, unsigned 64-bit totals, decreasing counters, clock differences and the 2,048-receipt boundary. Verify workspace and location isolation, owner access, omission for both operator roles, scheduled rechecks, screen reader output and mobile layouts. Confirm that a partial configuration history and a truncated receipt window remain distinct. These counters come from the agent and cannot independently establish integrity.
 
 ## Approval rehearsal · 31 December 2026
 
