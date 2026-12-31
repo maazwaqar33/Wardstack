@@ -38,7 +38,7 @@ import {
   Activity as Pulse,
 } from "lucide-react";
 import { Activity, Coverage, Metrics } from "./Charts";
-import { useSampleDelivery } from "./Delivery";
+import { DeliveryExamples, useSampleDelivery } from "./Delivery";
 import { AccessReviews } from "./AccessReviews";
 import { sampleReviews, matches } from "./reviewData";
 import { SampleResponse } from "./ResponsePreview";
@@ -665,6 +665,7 @@ function App() {
           <>
             <p>{seen ? "All caught up" : "3 unread"} · Sample data</p>
             {delivery.card}
+            <DeliveryExamples />
             {incidents.slice(0, 2).map(linkedCase)}
             <button className="primary" onClick={() => setSeen(!seen)}>
               {seen ? "Mark unread" : "Mark all read"}

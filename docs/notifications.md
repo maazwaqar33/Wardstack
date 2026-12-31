@@ -126,6 +126,22 @@ A permanent SMTP rejection stops that recipient’s retries. A transient failure
 
 Ordinary delivery claims cover open, investigating and blocked incidents. Escalations require an open incident with an unstopped deadline. Closing an incident stops further claims. An in-flight delivery may finish. Reopening retains the previous delivery state. New evidence on an accepted incident does not send another notification.
 
+### Review delivery failures
+
+In **Notification delivery**, select **With failures** to show only affected active incidents. Select **All incidents** to clear the filter. The selection survives **Refresh** and returning from an incident review. Changing the filter uses the loaded report and sends no request.
+
+The buttons count incidents once each. **Failed routes** counts the failed destinations for those incidents. For example, one incident with two failed recipients and a failed webhook adds one incident and three failed routes.
+
+| Count | Included |
+| --- | --- |
+| Email recipients | Each failed recipient. A single email outcome counts once. The summary for multiple recipients adds no extra failure. |
+| Webhooks | One failed webhook per incident, including webhook-only incidents. |
+| Escalations | A failed escalation for an open incident. Stopped escalations and future deadlines are excluded. |
+
+**Partial failure** means that at least one delivery failed while another was accepted, queued, sending or waiting to retry. Expand the recipient list or **Delivery history** to inspect attempts. A scheduled retry alone does not count as a failure. The counts describe current outcomes and can change when a retry succeeds or review stops an escalation.
+
+The summary covers at most 50 active incidents. A notice appears when more exist. Deploy the updated web bundle with the existing notification API. The [dashboard examples](preview.md#review-delivery-failures) stay local. No new grant, migration, worker setting or change to sending behavior is required.
+
 ## Recovery limits
 
 The queue stores email and webhook outcomes, attempt history and escalation deadlines. Incident expiry removes these rows. Worker restarts reuse that state. The email message ID stays stable for the incident, recipient number and sender domain. Recipient 1 retains the original ID. Delivery can repeat if a destination accepted a message before a connection loss, database write failure or restore from an earlier backup. Check the relay or receiver log before retrying uncertain outcomes. Keep the worker stopped during [restoration](recovery.md#back-up-and-recover) and reconcile each restored recipient against the private routing record, relay logs and receiver idempotency records before reconnecting it.

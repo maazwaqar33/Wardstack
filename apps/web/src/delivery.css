@@ -43,7 +43,7 @@
   color: var(--resolve, var(--ok));
 }
 .delivery-status[data-state="failed"] {
-  color: var(--error, #a62643);
+  color: var(--error, var(--dismiss, #a62643));
 }
 .delivery-status[data-state="retrying"] {
   color: var(--block, #945000);
@@ -65,6 +65,91 @@
 }
 .delivery-tools button:hover {
   border-color: currentColor;
+}
+.delivery-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+}
+.delivery-filters button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 6px;
+  font-weight: 600;
+  border-radius: 8px;
+  color: var(--muted);
+  border: 1px solid transparent;
+}
+.delivery-filters button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--delivery-accent);
+  border-color: var(--delivery-rule);
+  box-shadow: 0 1px 3px #15192c0d;
+}
+.delivery-filters button:hover {
+  color: var(--delivery-accent);
+}
+.delivery-filters b {
+  background: color-mix(in srgb, currentColor 9%, var(--surface));
+  border-radius: 6px;
+  min-width: 22px;
+  padding: 2px 5px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.delivery-filters b[data-failed="true"] {
+  color: var(--error, var(--dismiss, #a62643));
+}
+.delivery-limit,
+.delivery-advice {
+  display: block;
+  margin: 8px 0;
+  color: var(--muted);
+}
+.delivery-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  font-size: 12px;
+  margin: 12px 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.delivery-counts strong {
+  flex-basis: 100%;
+  font-weight: 600;
+  color: var(--text, inherit);
+}
+.delivery-examples {
+  margin-bottom: 12px;
+}
+.delivery-examples > summary,
+.delivery-example > summary {
+  cursor: pointer;
+  color: var(--delivery-accent);
+  font-weight: 600;
+  padding: 12px 0;
+  min-height: 44px;
+}
+.delivery-report.delivery-examples li {
+  padding: 0;
+}
+.delivery-example > summary .delivery-status {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-inline-start: 12px;
+  font-size: 12px;
+}
+.delivery-examples summary:focus-visible,
+.delivery-filters button:focus-visible {
+  outline: 2px solid var(--delivery-accent);
+  outline-offset: 2px;
 }
 .delivery-report ul {
   list-style: none;

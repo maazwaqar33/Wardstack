@@ -39,6 +39,19 @@ The preview keeps changes in memory until reload. It does not contact agents or 
 
 Open the bell or **System health**. Expand **1 of 2 accepted** on INC-1048 to see the primary recipient’s acceptance and recipient 2’s scheduled retry. The separate **Private webhook** already shows **Receiver accepted**. Choose **Retry recipient 2** or wait one minute. Both views show **Relay accepted** after the simulated retry. Expand **Delivery history** to compare the webhook and email attempts. On an untouched case, the first view starts a five-minute sample escalation timer. Choose **Start review** to acknowledge the incident and stop escalation. Closing the incident pauses pending attempts. Marking notifications read does not change delivery. Reload to repeat the example. The preview sends no mail or webhook requests. The [owner delivery report](notifications.md) uses a separate installation.
 
+### Review delivery failures
+
+Open **Notifications** and expand **Delivery failure examples**. Choose **With failures** to see three affected incidents out of four. The [summary](notifications.md#review-delivery-failures) counts one failed email recipient, two webhooks and one escalation. Expand a row for its outcomes.
+
+| Example | What to look for |
+| --- | --- |
+| INC-2041 | One recipient failed while another was accepted and a third is retrying. |
+| INC-2042 | The webhook and escalation failed on the same incident. Email was accepted. |
+| INC-2043 | Only a webhook failed. No email was configured. |
+| INC-2044 | Switch to **All incidents** to see the stopped escalation. Its prior failure is excluded. |
+
+These examples are independent of the INC-1048 retry timer. They make no delivery or owner API requests.
+
 ## Interface conventions
 
 Use the same workspace navigation, summary totals, list header, typography and focus styles for new views. Place the list beneath the charts with its most useful filters in the header. Keep secondary controls under **Filters**. Use the shared decision dropdown for each incident. Pair each action color with an icon and a text label. Keep the row stable while the menu is open. Show the incident name, ID and asset in a confirmation dialog for resolution and dismissal. Use the shared details panel for evidence and history. Preserve keyboard access, mobile controls and the originating list when opening and closing details.

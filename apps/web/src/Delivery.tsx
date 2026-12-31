@@ -9,6 +9,12 @@ import {
 } from "lucide-react";
 import type { CaseLink, OwnerResponses } from "./OwnerResponses";
 import { DeliveryHistory } from "./DeliveryHistory";
+import {
+  DeliveryList,
+  FailureLabel,
+  webhookOutcome,
+  escalationOutcome,
+} from "./DeliveryList";
 import "./delivery.css";
 
 const labels = {
@@ -28,7 +34,7 @@ type Outcome = {
 };
 type Recipient = Outcome & { number: number };
 type Escalation = Outcome & { due_at: string; stopped_at?: string };
-type Delivery = Outcome & {
+export type Delivery = Outcome & {
   incident: string;
   version?: string;
   state?: "open" | "investigating" | "blocked";
@@ -37,7 +43,8 @@ type Delivery = Outcome & {
   webhook?: Outcome;
   webhook_only?: boolean;
 };
-type Report = { items: Delivery[]; more: boolean };
+export type Report = { items: Delivery[]; more: boolean };
+
 const reasons = {
   unavailable: "Relay unavailable",
   rejected: "Relay rejected the message",
@@ -123,13 +130,15 @@ function ChannelStatus({
 }
 
 function DeliveryOutcomes({ item }: { item: Delivery }) {
-  const webhook = item.webhook ?? (item.webhook_only ? item : undefined);
+  const webhook = webhookOutcome(item);
   return (
     <>
       {!item.webhook_only && (
         <>
-          {webhook && <ChannelStatus status={item.status} />}
-          {item.recipients ? (
+          {(webhook || escalationOutcome(item)) && (
+            <ChannelStatus status={item.status} />
+          )}
+          {item.recipients?.length ? (
             <Recipients rows={item.recipients} />
           ) : (
             <OutcomeDetails item={item} />
@@ -176,7 +185,7 @@ function Acknowledgement({
   busy,
 }: {
   item: Delivery;
-  start: () => void;
+  start?: () => void;
   busy: boolean;
 }) {
   const e = item.escalation;
@@ -191,7 +200,7 @@ function Acknowledgement({
               ? "Acknowledged · Blocked"
               : "Acknowledged · In review"}
         </strong>
-        {open && (
+        {open && start && (
           <button
             type="button"
             disabled={busy}
@@ -215,6 +224,8 @@ function Acknowledgement({
               ? ". An in-flight message may finish."
               : " · " + when(e.stopped_at)}
           </small>
+        ) : !open ? (
+          <small>Escalation no longer active</small>
         ) : e.status === "pending" ? (
           <small>Escalation due {when(e.next_at ?? e.due_at)}</small>
         ) : (
@@ -239,6 +250,7 @@ export function DeliveryReport({
   const [linked, openCase] = useState<CaseLink | null>(null);
   const restore = useRef("");
   const [report, setReport] = useState<Report | null>(null);
+  const [failuresOnly, setFailuresOnly] = useState(false);
   const [refresh, reload] = useState(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -366,22 +378,14 @@ export function DeliveryReport({
       {error && <p role="alert">{error}</p>}
       {report && (
         <>
-          {!report.items.length && <p role="status">No active incidents.</p>}
-          {report.items.some(
-            (item) =>
-              item.status === "failed" ||
-              item.webhook?.status === "failed" ||
-              (item.escalation?.status === "failed" &&
-                !item.escalation.stopped_at),
-          ) && (
-            <p>
-              Check worker settings and the destination logs before retrying
-              failed deliveries.
-            </p>
-          )}
-          <ul>
-            {report.items.map((item) => (
-              <li key={item.incident}>
+          <DeliveryList
+            report={report}
+            failuresOnly={failuresOnly}
+            setFailuresOnly={setFailuresOnly}
+            busy={busy}
+          >
+            {(item, failures) => (
+              <>
                 <div className="delivery-title">
                   {item.version && item.state ? (
                     <button
@@ -407,8 +411,13 @@ export function DeliveryReport({
                   ) : (
                     <strong>Incident {item.incident}</strong>
                   )}
-                  {!item.webhook && !item.webhook_only && (
-                    <StatusLabel status={item.status} />
+                  {failures.partial || failures.total > 1 ? (
+                    <FailureLabel failures={failures} />
+                  ) : (
+                    !webhookOutcome(item) &&
+                    !escalationOutcome(item) && (
+                      <StatusLabel status={item.status} />
+                    )
                   )}
                 </div>
                 <DeliveryOutcomes item={item} />
@@ -420,12 +429,9 @@ export function DeliveryReport({
                   />
                 )}
                 <DeliveryHistory id={item.incident} expired={expired} />
-              </li>
-            ))}
-          </ul>
-          {report.more && (
-            <small>Showing 50 active incidents, failures first.</small>
-          )}
+              </>
+            )}
+          </DeliveryList>
           {!!report.items.length && (
             <small>
               The notification worker must be running to process queued
@@ -435,6 +441,84 @@ export function DeliveryReport({
         </>
       )}
     </div>
+  );
+}
+
+// Fixed examples stay independent of the interactive retry timer below.
+const sampleFailures: Report = {
+  more: false,
+  items: [
+    {
+      incident: "2041",
+      status: "failed",
+      attempts: 1,
+      recipients: [
+        { number: 1, status: "accepted", attempts: 1 },
+        { number: 2, status: "failed", attempts: 1, reason: "rejected" },
+        { number: 3, status: "retrying", attempts: 2, reason: "unavailable" },
+      ],
+    },
+    {
+      incident: "2042",
+      state: "open",
+      status: "accepted",
+      attempts: 1,
+      webhook: { status: "failed", attempts: 5, reason: "unavailable" },
+      escalation: {
+        status: "failed",
+        attempts: 1,
+        reason: "rejected",
+        due_at: "2026-12-31T09:00:00Z",
+      },
+    },
+    {
+      incident: "2043",
+      webhook_only: true,
+      status: "failed",
+      attempts: 1,
+      reason: "rejected",
+    },
+    {
+      incident: "2044",
+      state: "investigating",
+      status: "accepted",
+      attempts: 1,
+      escalation: {
+        status: "failed",
+        attempts: 1,
+        due_at: "2026-12-31T08:00:00Z",
+        stopped_at: "2026-12-31T08:12:00Z",
+      },
+    },
+  ],
+};
+
+export function DeliveryExamples() {
+  const [failuresOnly, setFailuresOnly] = useState(false);
+  return (
+    <details className="delivery-report delivery-examples">
+      <summary>Delivery failure examples</summary>
+      <DeliveryList
+        report={sampleFailures}
+        failuresOnly={failuresOnly}
+        setFailuresOnly={setFailuresOnly}
+      >
+        {(item, failures) => (
+          <details className="delivery-example">
+            <summary>
+              <span>INC-{item.incident}</span>
+              {failures.total ? (
+                <FailureLabel failures={failures} />
+              ) : (
+                <StatusLabel status={item.status} />
+              )}
+            </summary>
+            <DeliveryOutcomes item={item} />
+            {item.escalation && <Acknowledgement item={item} busy={false} />}
+          </details>
+        )}
+      </DeliveryList>
+    </details>
   );
 }
 
