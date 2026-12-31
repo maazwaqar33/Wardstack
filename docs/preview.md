@@ -54,6 +54,8 @@ Open **Notifications** and expand **Delivery failure examples**. Choose **With f
 
 Expand **Private webhook · Attempt 5** in INC-2042 to see its [event record](notifications.md#delivery-attempt-evidence). In INC-2044, expand **Delivery history** and select **Primary and fallback**. Compare the two first attempts after numbering restarted. Their event IDs differ. The interrupted fallback has a recorded finish and an unknown delivery outcome.
 
+Under **Incident evidence**, expand the reporting gap for source 42. **Other delivery attempts** includes the failed escalation even with the webhook filter selected. INC-2042 has more than four other attempts, so the view flags the limit. Compare the [matching rules](notifications.md#related-incident-evidence) with the backlog in INC-2041 and the denial in INC-2043. INC-2044 has other deliveries but no retained incident event. These examples use local data only.
+
 These examples are independent of the INC-1048 retry timer. They make no delivery or owner API requests. Sample event IDs are local to this example.
 
 ## Interface conventions

@@ -243,6 +243,27 @@
 .attempt-row .event-evidence dd {
   text-align: left;
 }
+.attempt-row .event-connections {
+  padding: 14px 0 4px;
+}
+.attempt-row .event-connections > strong {
+  display: block;
+  color: inherit;
+}
+.attempt-row .event-match + strong {
+  margin-top: 10px;
+}
+.attempt-row .event-match .match-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.attempt-row .match-heading svg {
+  grid-column: 2;
+  grid-row: 1;
+}
+.attempt-row .match-confidence {
+  justify-self: start;
+}
 .delivery-history {
   container-type: inline-size;
 }

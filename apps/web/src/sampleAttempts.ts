@@ -1,5 +1,5 @@
 import type { Attempt } from "./DeliveryHistory";
-import type { TimelineEvent } from "./EventTimeline";
+import type { Related, TimelineEvent } from "./EventTimeline";
 
 // Fixed UTC times keep the preview independent of the live worker and retry timer.
 function attempt(
@@ -92,4 +92,89 @@ export function sampleDeliveryEvent(
       attempt: attempt.attempt,
     },
   };
+}
+
+const sampleContext: Record<string, Related["matches"][number]> = {
+  "2041": {
+    incident: "2041",
+    rule: "backlog_case",
+    confidence: "medium",
+    event: {
+      version: 1,
+      workspace: "1",
+      location: "1",
+      source: "17",
+      id: "sample:heartbeat:7484",
+      type: "heartbeat",
+      recorded_at: "2026-12-31T09:57:18Z",
+      observed_at: "2026-12-31T09:57:16Z",
+      action: "received",
+      outcome: "success",
+      risk: "medium",
+      evidence: { collection: "heartbeats", key: "7484", pending: 82 },
+    },
+  },
+  "2042": {
+    incident: "2042",
+    rule: "gap_case",
+    confidence: "high",
+    event: {
+      version: 1,
+      workspace: "1",
+      location: "1",
+      source: "42",
+      id: "sample:gap.opened:317",
+      type: "gap.opened",
+      recorded_at: "2026-12-31T08:53:20Z",
+      action: "missing",
+      outcome: "attention",
+      risk: "high",
+      evidence: {
+        collection: "signal_gaps",
+        key: "317",
+        rule_version: 1,
+        last_seen: "2026-12-31T08:51:17Z",
+      },
+    },
+  },
+  "2043": {
+    incident: "2043",
+    rule: "denial_case",
+    confidence: "medium",
+    event: {
+      version: 1,
+      workspace: "1",
+      location: "1",
+      id: "sample:access.audit:811",
+      type: "access.audit",
+      recorded_at: "2026-12-31T08:29:33Z",
+      action: "access.denied",
+      outcome: "failure",
+      risk: "medium",
+      evidence: { collection: "access_audit", key: "811" },
+    },
+  },
+};
+
+export function sampleDeliveryLinks(
+  incident: string,
+  anchor: TimelineEvent,
+  attempts: Attempt[],
+): Related {
+  // The fixtures are newest first. Match across the unfiltered incident,
+  // including later attempts when viewing an earlier delivery.
+  const others = attempts
+    .map((attempt) => sampleDeliveryEvent(incident, attempt))
+    .filter(
+      (event): event is TimelineEvent => !!event && event.id !== anchor.id,
+    );
+  const matches: Related["matches"] = others.slice(0, 4).map((event) => ({
+    rule: "same_incident",
+    confidence: "high",
+    incident,
+    event,
+  }));
+  const context = sampleContext[incident];
+  if (context) matches.push(context);
+  return { version: 1, limited: others.length > 4, matches };
 }

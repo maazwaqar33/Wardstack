@@ -4,7 +4,7 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 
 ## Contributor handoff
 
-**Current module · Notification delivery.** The latest implementation is [1.39a](#delivery-attempt-evidence--31-december-2026). **Next proposed implementation · 1.39b, related incident evidence.** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Notification delivery.** The latest implementation is [1.39b](#related-incident-evidence--31-december-2026). **Next proposed implementation · 1.41a, delivery report pagination.** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -35,21 +35,22 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 | 1.38b · [Delivery history by route](notifications.md#delivery-history-by-route) | Implemented, acceptance pending | Owners can inspect a failed recipient, webhook or escalation directly from the outcome. Deploy the web bundle with the existing history API. |
 | 1.38c · Delivery view acceptance | Deferred | Verify [failure counts and scope](#notification-delivery-failures--31-december-2026), [history filters](#delivery-history-by-route--31-december-2026), focus and narrow screens. Keep worker exercises under 1.23d. |
 | 1.39a · [Delivery attempt evidence](notifications.md#delivery-attempt-evidence) | Implemented, acceptance pending | Inspect the finished event in the attempt row. Deploy matching access and web builds. |
-| 1.39b · Related incident evidence | Proposed next | Show the retained incident evidence connected to a finished delivery, with the rule and confidence for each link. |
-| 1.39c · Delivery evidence acceptance | Deferred | Verify [event identity and expiry](#delivery-attempt-evidence--31-december-2026), related evidence, owner scope and sample isolation. |
+| 1.39b · [Related incident evidence](notifications.md#related-incident-evidence) | Implemented, acceptance pending | Inspect the matching rule and confidence for incident events and compare other attempts across routes. Deploy the web bundle with the existing normalized lookup. |
+| 1.39c · Delivery evidence acceptance | Deferred | Verify [event identity and expiry](#delivery-attempt-evidence--31-december-2026), [related evidence](#related-incident-evidence--31-december-2026), owner scope and sample isolation. |
+| 1.41a · Delivery report pagination | Proposed next | Let owners review active incidents beyond the first 50 while keeping failures first and counts clearly scoped. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 1.39b
+### Pick up 1.41a
 
-1. Review the existing [relationship rules](../internal/events/related.go) for finished deliveries. Use the [normalized owner lookup](../internal/access/normalized.go) to find supporting incident events on demand.
-2. In [delivery history](../apps/web/src/DeliveryHistory.tsx), keep the chosen route and attempt visible. Explain the rule and confidence for related incident evidence and distinguish it from other delivery attempts.
-3. Verify the anchor event and incident before displaying matches. Handle absent, limited and expired evidence, session expiry and changes to the selected route or page.
-4. Keep preview examples local and use existing owner permissions. Leave worker behavior unchanged. Update this handoff and the [notification guide](notifications.md).
+1. Start with the [owner report](../internal/access/notifications.go). It currently returns at most 50 active incidents and a flag for additional rows. Preserve owner checks, workspace and location scope, and the existing first page.
+2. Page by incident before joining recipients. Keep failures first and use the existing state, update time and incident ID ordering. Validate the cursor and bound every read.
+3. Add previous and next controls to the [delivery report](../apps/web/src/Delivery.tsx). Keep the [failure filter](../apps/web/src/DeliveryList.tsx) active, label counts as page totals and let owners continue past pages with no matching rows.
+4. Cancel stale reads, reset pagination on refresh and handle changes in delivery state between reads. Include a local multi-page example and update this handoff and the [notification guide](notifications.md).
 
-For acceptance later, include gap, backlog and access cases, repeated attempts, incorrect links, truncated results, session expiry, keyboard navigation and narrow layouts.
+For acceptance later, include tied timestamps, mixed recipients, stopped escalations, updated status between pages, invalid cursors, session expiry, keyboard navigation and small screens.
 
 | Area | Entry point |
 | --- | --- |
@@ -86,7 +87,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [related incident evidence](#pick-up-139b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [delivery report pagination](#pick-up-141a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -104,7 +105,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 1 | 1A · Owner and operator access | Guided setup, source permissions, operator invitations, device registration, inventory roles and scheduled account review | Verify scope and role limits, recovery, expiry, source permissions, revocation, account export approvals, evidence gaps and re-enrollment after restore |
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, collector health, reading coverage, reporting history, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
 | 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, blocking, resuming review, scoped assignments, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
-| 4 | 1D · Delivery and response | Direct route history and attempt evidence, failed route counts and incident filter, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
+| 4 | 1D · Delivery and response | Route history, attempt and incident evidence, failed route counts and incident filter, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, timing, delivery review, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
 | 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, release codebooks, occurrence trends, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
@@ -369,6 +370,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Related incident evidence · 31 December 2026
+
+Milestone 1.39b adds [related records](notifications.md#related-incident-evidence) to finished attempts in the owner report and incident details. Expanding a row requests the anchor and its links together. The view groups gap, backlog or denial evidence separately from other deliveries for the same incident. The [preview](preview.md#review-delivery-failures) covers all three rules, limited matches and absent supporting evidence. Deploy the updated web bundle against the 1.39a access service. No migration, new grant or worker change is needed.
+
+Acceptance remains deferred under 1.39c. Check incident and location mismatches, duplicate links, repeated attempts, retention, scope, session expiry, page and route changes, four-match limits, nested Escape behavior, narrow layouts and sample isolation. Verified totals are unchanged.
 
 ## Delivery attempt evidence · 31 December 2026
 

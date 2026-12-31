@@ -104,6 +104,7 @@ function validLinks(data: Page) {
   return (
     anchor &&
     links?.version === 1 &&
+    typeof links.limited === "boolean" &&
     Array.isArray(links.matches) &&
     links.matches.every(
       ({ event, confidence, rule }) =>
@@ -287,6 +288,45 @@ function Evidence({ event: e }: { event: TimelineEvent }) {
   );
 }
 
+export function EventMatch({
+  match: { rule, event, confidence, incident },
+  title,
+  compact = false,
+}: {
+  match: Related["matches"][number];
+  title?: string;
+  compact?: boolean;
+}) {
+  return (
+    <details className="event-match">
+      <summary>
+        <span className="match-heading">
+          <strong>
+            {title ?? kinds[event.type][0] + " · " + caption(event.action)}
+          </strong>
+          {!compact && (
+            <span className="match-confidence" data-level={confidence}>
+              {caption(confidence)} confidence
+            </span>
+          )}
+          <ChevronDown size={15} aria-hidden="true" />
+        </span>
+        <small>
+          {!compact && (
+            <>
+              {event.source ? "Source " + event.source : "Location"}
+              {incident && " · Incident #" + incident} ·{" "}
+            </>
+          )}
+          {stamp(event.recorded_at)}
+        </small>
+        {!compact && <span>{reasons[rule]}</span>}
+      </summary>
+      <Evidence event={event} />
+    </details>
+  );
+}
+
 function Connections({ links }: { links: Related }) {
   if (!links.matches.length)
     return (
@@ -304,27 +344,8 @@ function Connections({ links }: { links: Related }) {
         Confidence describes the link. Related records may fall outside your
         filters.
       </small>
-      {links.matches.map(({ rule, event, confidence, incident }) => (
-        <details className="event-match" key={event.id}>
-          <summary>
-            <span className="match-heading">
-              <strong>
-                {kinds[event.type][0]} · {caption(event.action)}
-              </strong>
-              <span className="match-confidence" data-level={confidence}>
-                {caption(confidence)} confidence
-              </span>
-              <ChevronDown size={15} aria-hidden="true" />
-            </span>
-            <small>
-              {event.source ? "Source " + event.source : "Location"}
-              {incident && " · Incident #" + incident} ·{" "}
-              {stamp(event.recorded_at)}
-            </small>
-            <span>{reasons[rule]}</span>
-          </summary>
-          <Evidence event={event} />
-        </details>
+      {links.matches.map((match) => (
+        <EventMatch key={match.event.id} match={match} />
       ))}
       {links.limited && (
         <small>Showing up to four recent matches per rule.</small>
@@ -333,22 +354,25 @@ function Connections({ links }: { links: Related }) {
   );
 }
 
+type RenderRelated = (event: TimelineEvent, links?: Related) => ReactNode;
+
 function LinkedEvent({
   id,
   expired,
   fallback,
   matches,
+  renderRelated,
 }: {
   id: string;
   expired: () => void;
   fallback?: TimelineEvent;
   matches?: (event: TimelineEvent) => boolean;
+  renderRelated?: RenderRelated;
 }) {
   const [refresh, retry] = useState(0);
-  // A scoped disclosure needs only the selected record. The incident and
-  // timeline views also show related events.
+  // Fetch the selected event and any requested links in one read snapshot.
   const query = new URLSearchParams({ id });
-  if (!matches) query.set("related", "1");
+  if (!matches || renderRelated) query.set("related", "1");
   const { page, error } = useEvents(query.toString(), expired, refresh);
   const event = page?.events[0];
   if (page && (!event || event.id !== id || (matches && !matches(event))))
@@ -375,6 +399,8 @@ function LinkedEvent({
         <small role="status">
           {matches ? "Loading event…" : "Loading related events…"}
         </small>
+      ) : renderRelated && event ? (
+        renderRelated(event, page.related)
       ) : matches ? null : page.related ? (
         <Connections links={page.related} />
       ) : (
@@ -384,7 +410,10 @@ function LinkedEvent({
   );
 }
 
-type ReferenceProps = { children?: ReactNode } & (
+type ReferenceProps = {
+  children?: ReactNode;
+  renderRelated?: RenderRelated;
+} & (
   | { sample: TimelineEvent }
   | {
       id: string;
@@ -404,13 +433,17 @@ export function EventReference(props: ReferenceProps) {
       <summary>{props.children ?? "Event record"}</summary>
       {open &&
         ("sample" in props ? (
-          <Evidence event={props.sample} />
+          <>
+            <Evidence event={props.sample} />
+            {props.renderRelated?.(props.sample)}
+          </>
         ) : (
           <LinkedEvent
             key={props.refreshKey ?? props.id}
             id={props.id}
             expired={props.expired}
             matches={props.matches}
+            renderRelated={props.renderRelated}
           />
         ))}
     </details>

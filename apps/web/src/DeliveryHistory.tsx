@@ -8,8 +8,13 @@ import {
   type ReactNode,
 } from "react";
 import { ChevronDown, History } from "lucide-react";
-import { EventReference, type TimelineEvent } from "./EventTimeline";
-import { sampleDeliveryEvent } from "./sampleAttempts";
+import {
+  EventMatch,
+  EventReference,
+  type Related,
+  type TimelineEvent,
+} from "./EventTimeline";
+import { sampleDeliveryEvent, sampleDeliveryLinks } from "./sampleAttempts";
 import "./delivery.css";
 
 const routes = {
@@ -26,6 +31,11 @@ const results = {
   sending: "Sending",
   interrupted: "Outcome unknown",
 };
+function resultLabel(route: Attempt["route"], status: Attempt["status"]) {
+  return route === "webhook" && status === "accepted"
+    ? "Receiver accepted"
+    : results[status];
+}
 export type Attempt = {
   id: string;
   event_id?: string;
@@ -80,6 +90,159 @@ type HistorySource =
   | { expired: () => void; sample?: never }
   | { sample: Attempt[]; expired?: never };
 
+type Match = Related["matches"][number];
+
+// The timeline also supports reverse links and unrelated rules. A delivery
+// can have one incident rule and up to four other finished attempts.
+function deliveryMatches(anchor: TimelineEvent, links: Related) {
+  const incident = anchor.evidence.incident;
+  const seen = new Set([anchor.id]);
+  const evidence: Match[] = [];
+  const attempts: { match: Match; title: string }[] = [];
+  for (const match of links.matches) {
+    const { event, rule, confidence } = match;
+    const d = event.evidence;
+    if (
+      !incident ||
+      incident !== match.incident ||
+      (d.incident !== undefined && d.incident !== incident) ||
+      seen.has(event.id) ||
+      event.workspace !== anchor.workspace ||
+      event.location !== anchor.location ||
+      (anchor.id.startsWith("ws1:") &&
+        (!/^[1-9]\d{0,19}$/.test(d.key) ||
+          event.id !==
+            ["ws1", anchor.workspace, anchor.location, event.type, d.key].join(
+              ":",
+            )))
+    )
+      return;
+    seen.add(event.id);
+    if (rule === "same_incident") {
+      if (
+        confidence !== "high" ||
+        event.type !== "notification.finished" ||
+        d.collection !== "notification_attempts" ||
+        d.incident !== incident ||
+        !d.route ||
+        !Object.hasOwn(routes, d.route) ||
+        !d.attempt ||
+        !Number.isInteger(d.attempt) ||
+        d.attempt < 1 ||
+        !Object.hasOwn(results, event.action) ||
+        event.action === "sending" ||
+        attempts.length >= 4
+      )
+        return;
+      const route = d.route as Attempt["route"];
+      const result = resultLabel(route, event.action as Attempt["status"]);
+      attempts.push({
+        match,
+        title: routes[route] + " · Attempt " + d.attempt + " · " + result,
+      });
+      continue;
+    }
+    if (evidence.length >= 4 || (evidence.length && evidence[0].rule !== rule))
+      return;
+    switch (rule) {
+      case "gap_case":
+        if (
+          event.type !== "gap.opened" ||
+          confidence !== "high" ||
+          d.collection !== "signal_gaps" ||
+          d.rule_version !== 1 ||
+          !event.source
+        )
+          return;
+        break;
+      case "backlog_case":
+        if (
+          event.type !== "heartbeat" ||
+          confidence !== "medium" ||
+          d.collection !== "heartbeats" ||
+          !event.source ||
+          !event.observed_at ||
+          typeof d.pending !== "number" ||
+          d.pending < 60
+        )
+          return;
+        break;
+      case "denial_case":
+        if (
+          event.type !== "access.audit" ||
+          confidence !== "medium" ||
+          d.collection !== "access_audit" ||
+          !["access.denied", "enrollment.denied"].includes(event.action)
+        )
+          return;
+        break;
+      default:
+        return;
+    }
+    evidence.push(match);
+  }
+  return { evidence, attempts };
+}
+
+function relatedDelivery(anchor: TimelineEvent, links?: Related) {
+  const grouped = links && deliveryMatches(anchor, links);
+  if (!grouped)
+    return (
+      <small role="status">
+        Related evidence unavailable for this incident.
+      </small>
+    );
+  const { evidence, attempts } = grouped;
+  return (
+    <div
+      className="event-connections"
+      role="group"
+      aria-label="Related evidence"
+    >
+      <strong>Incident evidence</strong>
+      {evidence.length ? (
+        <>
+          <small>Confidence describes the link to the incident.</small>
+          {evidence.map((match) => (
+            <EventMatch
+              key={match.event.id}
+              match={match}
+              title={
+                match.rule === "backlog_case"
+                  ? "Queue backlog · " +
+                    match.event.evidence.pending +
+                    " queued"
+                  : undefined
+              }
+            />
+          ))}
+        </>
+      ) : (
+        <small>No supporting event found in retained records.</small>
+      )}
+      {attempts.length > 0 && (
+        <>
+          <strong>Other delivery attempts</strong>
+          <small>High confidence · Same incident across all routes</small>
+          {attempts.map(({ match, title }) => (
+            <EventMatch
+              key={match.event.id}
+              match={match}
+              compact
+              title={title}
+            />
+          ))}
+        </>
+      )}
+      {links?.limited && (
+        <small>
+          Showing up to four recent matches per rule. More records exist.
+        </small>
+      )}
+    </div>
+  );
+}
+
 function AttemptRecord({
   incident,
   attempt: a,
@@ -100,9 +263,7 @@ function AttemptRecord({
           · Attempt {a.attempt}
         </strong>
         <span className="delivery-status" data-state={a.status}>
-          {a.route === "webhook" && a.status === "accepted"
-            ? "Receiver accepted"
-            : results[a.status]}
+          {resultLabel(a.route, a.status)}
         </span>
       </span>
       <small>
@@ -129,10 +290,18 @@ function AttemptRecord({
       <ChevronDown size={16} aria-hidden="true" />
     </>
   );
-  if (source.sample) {
+  const sample = source.sample;
+  if (sample) {
     const event = sampleDeliveryEvent(incident, a);
     return event ? (
-      <EventReference sample={event}>{summary}</EventReference>
+      <EventReference
+        sample={event}
+        renderRelated={(anchor) =>
+          relatedDelivery(anchor, sampleDeliveryLinks(incident, anchor, sample))
+        }
+      >
+        {summary}
+      </EventReference>
     ) : (
       label
     );
@@ -166,7 +335,12 @@ function AttemptRecord({
     event.evidence.route === a.route &&
     event.evidence.attempt === a.attempt;
   return (
-    <EventReference id={ref} expired={source.expired} matches={matches}>
+    <EventReference
+      id={ref}
+      expired={source.expired}
+      matches={matches}
+      renderRelated={relatedDelivery}
+    >
       {summary}
     </EventReference>
   );
@@ -410,7 +584,7 @@ export function DeliveryHistory({
             const record =
               e.target instanceof Element &&
               e.target.closest<HTMLDetailsElement>(
-                "details.linked-event[open]",
+                "details.event-match[open], details.linked-event[open]",
               );
             if (record) {
               record.open = false;

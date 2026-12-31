@@ -163,9 +163,24 @@ Expand a finished attempt in **Delivery history** to inspect its event in the sa
 | Sending or expired lease without a finish time | No finished event exists yet. Refresh the report after the worker updates the record. |
 | Missing or expired record | The older service may lack a reference or retention may have removed the attempt. Refresh history to check what remains. |
 
-For each stored finish, the owner history endpoint returns an optional `event_id` for `notification.finished`. The reference uses the immutable attempt row ID because a manual retry can restart numbering. Expanding a row reads a single event through the existing scoped owner endpoint. The view checks the reference, incident, route, attempt number, outcome and timestamp before displaying evidence. **Retry lookup** repeats the read only. Changing pages or routes cancels outstanding reads.
+For each stored finish, the owner history endpoint returns an optional `event_id` for `notification.finished`. The reference uses the immutable attempt row ID because a manual retry can restart numbering. Expanding a row reads the event and its related records together through the scoped owner endpoint. The view checks the reference, incident, route, attempt number, outcome and timestamp before displaying evidence. **Retry lookup** repeats the read only. Changing pages or routes cancels outstanding reads.
 
 Deploy matching access and web builds. No new schema, permission, worker configuration or retention policy is required. Rolling back the view leaves the original attempt history intact. The [preview](preview.md#review-delivery-failures) uses local sample events.
+
+### Related incident evidence
+
+Expand a finished attempt to see **Incident evidence** below the event record. Each match explains why it belongs to the incident. Expand a match for the original event ID and UTC timestamps. Press Escape inside an expanded match to return to its summary. Press Escape again to close the attempt.
+
+| Link | Confidence | What connects the records |
+| --- | --- | --- |
+| Reporting gap | High | The source and opening time match the incident. |
+| Queue backlog | Medium | A fresh heartbeat from the same source reported at least 60 queued items in the incident window. |
+| Access or enrollment denial | Medium | The denial falls within the retained incident interval in the five-minute grouping window. |
+| Other delivery attempt | High | A separate finished attempt refers to the same incident ID. |
+
+Confidence describes the relationship. It cannot establish why a delivery failed. **Other delivery attempts** includes every route, even when history is filtered. The lookup can include events recorded after the selected attempt. A notice appears if more than four records match a rule. Use history to page through additional attempts.
+
+An incident can outlive its supporting events. An empty match list means the lookup found no matching retained records. If the service omits relationships or the incident references disagree, the view reports that related evidence is unavailable. The web update uses the existing owner lookup with `related=1` and leaves delivery and retry behavior unchanged.
 
 ## Recovery limits
 
