@@ -1,4 +1,4 @@
-// Command notify delivers independently queued local relay alerts.
+// Command notify delivers queued alerts or checks for delivery failures.
 package main
 
 import (
@@ -6,10 +6,12 @@ import (
 	"database/sql"
 	"errors"
 	"flag"
+	"io"
 	"log"
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -45,38 +47,88 @@ func (q queue) batch(ctx context.Context, send func(context.Context, job) error,
 	return nil
 }
 
-func run() error {
-	workspace := flag.Uint64("workspace", 0, "workspace ID")
-	location := flag.Uint64("location", 0, "location ID")
-	watch := flag.Bool("watch", false, "check for due notifications every 15 seconds")
-	retry := flag.Uint64("retry", 0, "requeue failed recipients of an active incident and exit without sending")
-	recipient := flag.Int("recipient", 0, "with -retry, target one failed mailbox (1-8), escalation (9), or webhook (10)")
-	flag.Parse()
-	retrySet, recipientSet := false, false
-	flag.Visit(func(f *flag.Flag) {
-		if f.Name == "retry" {
-			retrySet = true
+// Keep the original spelling for the check's decimal scope validation.
+// Never allow a following mode flag to be consumed as a missing ID.
+func scopeFlag(flags *flag.FlagSet, name string) *string {
+	var value string
+	flags.Func(name, name+" ID", func(raw string) error {
+		if value != "" || raw == "" || raw[0] == '-' {
+			return errors.New("expected a single scope ID")
 		}
-		if f.Name == "recipient" {
-			recipientSet = true
-		}
+		value = raw
+		return nil
 	})
-	if recipientSet && (!retrySet || *recipient < 1 || *recipient > webhookRecipient) {
-		return errors.New("use -recipient 1 through 10 together with -retry ID")
+	return &value
+}
+
+func run(args []string) int {
+	flags := flag.NewFlagSet("notify", flag.ContinueOnError)
+	flags.SetOutput(io.Discard) // Never echo an invalid argument into supervisor logs.
+	workspace := scopeFlag(flags, "workspace")
+	location := scopeFlag(flags, "location")
+	var check bool
+	flags.BoolFunc("check", "read delivery failure counts as JSON without running a batch", func(raw string) error {
+		enabled, err := strconv.ParseBool(raw)
+		if err != nil || !enabled || check {
+			return errors.New("use -check once without a false value")
+		}
+		check = true
+		return nil
+	})
+	watch := flags.Bool("watch", false, "check for due notifications every 15 seconds")
+	retry := flags.Uint64("retry", 0, "requeue failed recipients of an active incident and exit without sending")
+	recipient := flags.Int("recipient", 0, "with -retry, target one failed mailbox (1-8), escalation (9), or webhook (10)")
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			flags.SetOutput(os.Stderr)
+			flags.Usage()
+			return 0
+		}
+		// Parsing may have stopped before reaching the check flag.
+		for _, arg := range args {
+			if name, _, _ := strings.Cut(arg, "="); name == "-check" || name == "--check" {
+				return unavailable(os.Stdout, "invalid_options")
+			}
+		}
+		log.Print("invalid notify options, use -help")
+		return 2
 	}
-	if *workspace == 0 || *location == 0 || flag.NArg() != 0 || (retrySet && (*retry == 0 || *watch)) {
-		return errors.New("provide positive workspace and location IDs and either -watch or -retry ID for optional modes")
-	}
+	set := make(map[string]bool)
+	flags.Visit(func(f *flag.Flag) { set[f.Name] = true })
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
+	if check {
+		if set["watch"] || set["retry"] || set["recipient"] || flags.NArg() != 0 {
+			return unavailable(os.Stdout, "invalid_options")
+		}
+		return checkDelivery(ctx, os.Stdout, *workspace, *location)
+	}
+	ws, wsErr := strconv.ParseUint(*workspace, 0, 64)
+	loc, locErr := strconv.ParseUint(*location, 0, 64)
+	if set["recipient"] && (!set["retry"] || *recipient < 1 || *recipient > webhookRecipient) {
+		log.Print("use -recipient 1 through 10 together with -retry ID")
+		return 1
+	}
+	if wsErr != nil || locErr != nil || ws == 0 || loc == 0 || flags.NArg() != 0 || (set["retry"] && (*retry == 0 || *watch)) {
+		log.Print("provide positive workspace and location IDs and either -watch or -retry ID for optional modes")
+		return 1
+	}
+	if err := runWorker(ctx, ws, loc, *retry, *recipient, *watch); err != nil {
+		log.Print(err)
+		return 1
+	}
+	return 0
+}
+
+func runWorker(ctx context.Context, workspace, location, retry uint64, recipient int, watch bool) error {
 	db, err := store.Open(ctx, "wardstack_notify")
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-	q := queue{db, *workspace, *location}
-	if retrySet {
-		return q.rearm(ctx, *retry, *recipient)
+	q := queue{db, workspace, location}
+	if retry != 0 {
+		return q.rearm(ctx, retry, recipient)
 	}
 	failureMinutes, err := notification.FailureMinutes()
 	if err != nil {
@@ -101,8 +153,8 @@ func run() error {
 		return err
 	}
 	routing.hook = hook
-	if (hook != nil || len(routing.recipients) > 1 || routing.minutes != 0) && (os.Getenv("WARDSTACK_WORKSPACE") != strconv.FormatUint(*workspace, 10) ||
-		os.Getenv("WARDSTACK_LOCATION") != strconv.FormatUint(*location, 10)) {
+	if (hook != nil || len(routing.recipients) > 1 || routing.minutes != 0) && (os.Getenv("WARDSTACK_WORKSPACE") != strconv.FormatUint(workspace, 10) ||
+		os.Getenv("WARDSTACK_LOCATION") != strconv.FormatUint(location, 10)) {
 		return errors.New("webhooks, additional recipients and escalation require WARDSTACK_WORKSPACE and WARDSTACK_LOCATION matching the worker flags")
 	}
 	send := func(ctx context.Context, j job) error {
@@ -125,7 +177,7 @@ func run() error {
 		if ctx.Err() != nil {
 			return nil
 		}
-		if !*watch {
+		if !watch {
 			return err
 		}
 		if err != nil {
@@ -138,8 +190,7 @@ func run() error {
 		}
 	}
 }
+
 func main() {
-	if err := run(); err != nil {
-		log.Fatal(err)
-	}
+	os.Exit(run(os.Args[1:]))
 }

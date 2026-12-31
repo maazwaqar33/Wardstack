@@ -120,6 +120,32 @@ The owner-only `GET /v1/notifications/history?incident=42` endpoint lists 20 att
 | Relay accepted | The relay acknowledged the message. Downstream delivery and reading are outside Wardstack's visibility. |
 | Receiver accepted | The webhook receiver returned success. Verify downstream processing there if needed. |
 
+### Read-only delivery check
+
+For a local supervisor, keep **`-check`** in the command. Omitting it can send real notifications.
+
+```sh
+bin/notify -check -workspace 1 -location 1
+```
+
+Supply each scope ID once as a positive decimal integer without leading zeros. If set, `WARDSTACK_WORKSPACE` and `WARDSTACK_LOCATION` must each match the corresponding ID. All modes reject repeated scope flags. The check rejects `-check=false`, extra arguments and any use of `-watch`, `-retry` or `-recipient`.
+
+Use the worker's `WARDSTACK_DB_ADDR`, `WARDSTACK_DB_CA` and `WARDSTACK_DB_PASSWORD_FILE`. The existing `wardstack_notify` account has write privileges. Run this command only within the worker's trust boundary. It uses a read-only transaction with a five-second context deadline covering connection and query. It skips relay and webhook configuration, claims no work and sends or requeues nothing. Match `WARDSTACK_DELIVERY_FAILURE_MINUTES` to the worker and owner console (1–10080 minutes, default 60 when unset).
+
+Read one JSON line from standard output and check the exit code. A successful read includes `workspace` and `location` as strings, the UTC database time in `observed_at`, `threshold_minutes` and four distinct incident counts. The [reminder fields](#local-failure-reminders) define the counts. One incident can contribute to multiple categories, so use `unresolved_incidents` for the total.
+
+| Exit | `status` | Interpretation |
+| --- | --- | --- |
+| 0 | `clear` | No active incident in this scope has a failed route. |
+| 1 | `recent` | All failures have known ages below the threshold. |
+| 2 | `persistent` | At least one failure reached the threshold, even if another age is unknown. |
+| 3 | `incomplete` | At least one age is unknown and no persistent failure is confirmed. |
+| 4 | `unavailable` | No usable reading. Handle this separately from a clear result. |
+
+An unavailable reading contains only `status` and `reason`. Possible reasons are `invalid_options`, `invalid_scope`, `invalid_threshold`, `read_failed`, `timeout` and `canceled`. Treat missing or malformed output, mismatched scope or status, and stale timestamps as unavailable. Help prints usage without a reading. No incident IDs, addresses, route digests or receiver replies appear in the JSON.
+
+A clear result can also occur for an unused scope or a queue with only pending deliveries and scheduled retries. Monitor worker liveness separately.
+
 ### Local failure reminders
 
 The worker checks for unresolved delivery failures after its first batch, including after a restart, and every 15 minutes in watch mode. Each worker writes at most one local reminder per check. It stays silent when no active incident has a failed destination. A failed read produces an inspection error. A reminder needs no working mail relay or webhook.

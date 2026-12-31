@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development.** Module test
 
 See the [integration history](#integration-history) for incoming branch changes and follow-up work on `main`.
 
-**Current module · Notification delivery.** The latest implementation is [1.45b](#local-failure-reminders--1-january-2027). **Next proposed implementation · [1.46a, check delivery failures without running a batch](#pick-up-146a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Notification delivery.** The latest implementation is [1.46a](#read-only-delivery-check--1-january-2027). **Next proposed implementation · [1.46b, a dedicated database reader for local monitoring](#pick-up-146b).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -54,18 +54,19 @@ See the [integration history](#integration-history) for incoming branch changes 
 | 1.45a · [Owner home alert](notifications.md#owner-home-alert) | Implemented, acceptance pending | Show persistent and unknown counts on Manage access. Open the filtered report in one step. Update access before web. |
 | 1.45b · [Local failure reminders](notifications.md#local-failure-reminders) | Implemented, acceptance pending | Worker logs use shared counts, threshold and oldest persistent incident. Deploy matching access and notify binaries. |
 | 1.45c · Alert acceptance | Deferred | Compare owner and worker readings in the same scope, including absent timestamps, restart and recovery. |
-| 1.46a · Read-only delivery check | Proposed next | Let a local supervisor check delivery failures without claiming jobs or contacting a destination. |
+| 1.46a · [Read-only delivery check](notifications.md#read-only-delivery-check) | Implemented, acceptance pending | A supervisor can read scoped JSON counts and five exit states without running a batch. Uses the worker account inside a read-only transaction. |
+| 1.46b · Dedicated monitoring reader | Proposed next | Give the supervisor a separate database credential restricted to the reads needed by the check. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 1.46a
+### Pick up 1.46b
 
-1. Add an explicit read-only check to [notify](../cmd/notify/main.go) for local supervisors. Reject combinations with watch, retry or recipient selection. Validate workspace and location before reading.
-2. Reuse the [scoped reminder](../internal/notification/reminder.go) and [threshold](../internal/notification/threshold.go). Exit before loading relay settings, claiming work or requeuing any job. Keep the output bounded and omit destinations, digests and receiver replies.
-3. Document machine-readable counts and exit behavior for clear, recent, persistent, incomplete and unavailable readings. A failed read must be distinguishable from zero failures. Keep live external alert delivery separate.
-4. Update the [notification guide](notifications.md#local-failure-reminders) and integration history. When testing resumes, compare with the owner report, verify no writes or sends, and exercise bad configuration, cancellation and timeouts.
+1. Add a fixed `wardstack_notify_reader` identity to the [database connector](../internal/store/mysql.go). Document column-level SELECT grants for the [scoped aggregate](../internal/notification/summary.go). Leave worker grants unchanged.
+2. Run the [check](../cmd/notify/check.go) with its own protected password file in the supervisor environment. Keep the read-only transaction and fail closed without falling back to worker credentials.
+3. Document provisioning and upgrade order in the [notification guide](notifications.md#read-only-delivery-check). Keep the existing JSON and exit codes stable.
+4. When testing resumes, verify aggregate access, denied writes, missing credentials and scope isolation alongside the [1.46a acceptance cases](#read-only-delivery-check--1-january-2027).
 
 | Area | Entry point |
 | --- | --- |
@@ -95,7 +96,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 31 December 2026 | `main` | [`d4457db`](https://github.com/maazwaqar33/Wardstack/commit/d4457db4d38eae55ab31b1b586d6773e7135afe5) → [`d6fc42a`](https://github.com/maazwaqar33/Wardstack/commit/d6fc42a8a149c7b5ee231db59ba5030ab44daed6) | [1.44a](#persistent-delivery-failures--31-december-2026) adds per-route failure ages and a configurable persistence threshold. No incoming branch changes. | Update access before web. Acceptance deferred. Follow-up in [1.44b](#persistent-failure-summary--1-january-2027). |
 | 1 January 2027 | `main` | [`dacdbfd`](https://github.com/maazwaqar33/Wardstack/commit/dacdbfdc7bcc6056c4cf050d7dad90993a550691) → [`56977a9`](https://github.com/maazwaqar33/Wardstack/commit/56977a9dd75abe44530062ea5e79be610705b8eb) | [1.44b](#persistent-failure-summary--1-january-2027) adds report-wide counts and a shortcut to the oldest persistent failure. No incoming branch changes. | Update access before web. Acceptance deferred under 1.44c. Follow-up in [1.45a](#owner-home-alert--1-january-2027). |
 | 1 January 2027 | `main` | [`3a340a7`](https://github.com/maazwaqar33/Wardstack/commit/3a340a75bd9f6f9c6f07126317a08b5a06b5f254) → [`10ebcc1`](https://github.com/maazwaqar33/Wardstack/commit/10ebcc11b95f15bd82ead125c81962f475f0f947) | [1.45a](#owner-home-alert--1-january-2027) adds a counts-only owner read and a direct path from Manage access to filtered delivery review. No incoming branch changes. | Update access before web. Acceptance deferred. Follow-up in [1.45b](#local-failure-reminders--1-january-2027). |
-| 1 January 2027 | `main` | [`1893ea1`](https://github.com/maazwaqar33/Wardstack/commit/1893ea18cc7de9e81476dc816dec7c7d55a93033) → [`bcb6064`](https://github.com/maazwaqar33/Wardstack/commit/bcb6064f53645edd1c4e71d5d3de76c593e3281f) | [1.45b](#local-failure-reminders--1-january-2027) aligns worker reminders with owner failure counts and the oldest persistent incident. No incoming branch changes. | Deploy access and notify with the same threshold. Acceptance deferred under 1.45c. Next proposal is [1.46a, a read-only delivery check](#pick-up-146a). |
+| 1 January 2027 | `main` | [`1893ea1`](https://github.com/maazwaqar33/Wardstack/commit/1893ea18cc7de9e81476dc816dec7c7d55a93033) → [`bcb6064`](https://github.com/maazwaqar33/Wardstack/commit/bcb6064f53645edd1c4e71d5d3de76c593e3281f) | [1.45b](#local-failure-reminders--1-january-2027) aligns worker reminders with owner failure counts and the oldest persistent incident. No incoming branch changes. | Deploy access and notify with the same threshold. Acceptance deferred under 1.45c. Follow-up in [1.46a](#read-only-delivery-check--1-january-2027). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -117,7 +118,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [the read-only delivery check](#pick-up-146a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [the dedicated monitoring reader](#pick-up-146b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -213,7 +214,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 
 - [x] Deliver scoped queued notifications through a local TLS receiver with competing workers and bounded retries.
 - [x] Verify outage recovery, accepted-message suppression and delivery status reporting.
-- [ ] Configure approved recipients, escalation schedules, quiet periods and persistent failure alerts. Verify the [incident list indicator](incidents.md#delivery-failures-in-the-incident-list) under 1.42c and cross-page filtering in [Incident review](#owner-incident-failure-filter--31-december-2026) and [Notification delivery](#delivery-report-failure-filter--31-december-2026) under 1.43c. Verify [route ages](#persistent-delivery-failures--31-december-2026) and the [report summary](#persistent-failure-summary--1-january-2027) under 1.44c. Compare the [owner home alert](#owner-home-alert--1-january-2027) and [local reminders](#local-failure-reminders--1-january-2027) under 1.45c. External alert delivery remains open.
+- [ ] Configure approved recipients, escalation schedules, quiet periods and persistent failure alerts. Verify the [incident list indicator](incidents.md#delivery-failures-in-the-incident-list) under 1.42c and cross-page filtering in [Incident review](#owner-incident-failure-filter--31-december-2026) and [Notification delivery](#delivery-report-failure-filter--31-december-2026) under 1.43c. Verify [route ages](#persistent-delivery-failures--31-december-2026) and the [report summary](#persistent-failure-summary--1-january-2027) under 1.44c. Compare the [owner home alert](#owner-home-alert--1-january-2027) and [local reminders](#local-failure-reminders--1-january-2027) under 1.45c. Verify the [read-only delivery check](#read-only-delivery-check--1-january-2027) under 1.46a. External alert delivery remains open.
 - [ ] Verify the relay and private webhook and document ambiguous deliveries and post-restore reconciliation. Include the [1.34e delivery checks](#delivery-review-after-restore--31-december-2026).
 - [x] Preview case responses with protected-owner checks, impact, cancellation and rollback guidance.
 - [ ] Validate policy restrictions for the last administrator, service dependencies and emergency access. Include the [1.35a evidence checks](#response-preview-safeguards--31-december-2026).
@@ -400,6 +401,14 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Read-only delivery check · 1 January 2027
+
+Milestone 1.46a adds [`notify -check`](../cmd/notify/check.go) for local supervisors. It validates the workspace, location and threshold before opening a read-only transaction. The [shared aggregate](../internal/notification/reminder.go) returns four distinct incident counts and UTC observation time. The [operator guide](notifications.md#read-only-delivery-check) defines status precedence, exit codes and unavailable readings. A failed read returns no counts.
+
+Update the notify binary within the worker's trust boundary. The check uses the existing worker account and skips delivery configuration, claims, retries and sends. No migration or new grants are required. A separate reader is proposed for [1.46b](#pick-up-146b). External alert delivery remains open.
+
+Acceptance is pending. Compare all five statuses with the owner report and worker reminders. Include threshold equality, overlapping categories, empty scopes, scope mismatches, invalid flags and settings, timeouts, cancellation, unavailable storage and output privacy. Confirm there are no writes or destination contacts. Builds, tests, worker runs and deployment remain deferred. Verified totals are unchanged.
 
 ## Local failure reminders · 1 January 2027
 

@@ -3,24 +3,47 @@ package notification
 import (
 	"context"
 	"database/sql"
+	"time"
 )
 
-// A reminder contains no addresses, route details or remote responses.
 // Count each incident once overall and once in each applicable category.
-type Reminder struct {
-	Latest, Unresolved, Persistent, Recent, Unknown uint64
-	OldestPersistent                                *uint64
+type FailureCounts struct {
+	Unresolved uint64 `json:"unresolved_incidents"`
+	Persistent uint64 `json:"persistent_incidents"`
+	Recent     uint64 `json:"recent_incidents"`
+	Unknown    uint64 `json:"unknown_age_incidents"`
 }
 
-// Keep the existing latest-incident reference for local supervisors. Only
-// the ordering of that reference uses the mirrored incident timestamp.
-// A recent or undated failure still warrants a reminder. No matching
-// incident leaves latest empty and the query returns sql.ErrNoRows.
-const reminderSQL = classifiedSQL + oldestSQL + `, totals AS (
+const reminderTotalsSQL = classifiedSQL + `, totals AS (
  SELECT ` + countFields + `,
  COUNT(DISTINCT id) AS unresolved,
  COUNT(DISTINCT IF(is_persistent=0,id,NULL)) AS recent FROM classified
-), latest AS (
+)`
+
+type FailureReading struct {
+	Observed time.Time `json:"observed_at"`
+	FailureCounts
+}
+
+// The aggregate returns a timestamp and explicit zeroes on an empty scope.
+// Do not fetch incident IDs or run the reminder's ordering queries here.
+func (s Scope) ReadFailures(ctx context.Context, tx *sql.Tx) (FailureReading, error) {
+	var r FailureReading
+	err := tx.QueryRowContext(ctx, reminderTotalsSQL+`
+ SELECT UTC_TIMESTAMP(6),unresolved,affected,recent,unknown_age FROM totals`, s.args()...).
+		Scan(&r.Observed, &r.Unresolved, &r.Persistent, &r.Recent, &r.Unknown)
+	return r, err
+}
+
+type Reminder struct {
+	FailureCounts
+	Latest           uint64
+	OldestPersistent *uint64
+}
+
+// Only the latest-incident reference uses the mirrored incident timestamp.
+// No matching incident leaves latest empty and returns sql.ErrNoRows.
+const reminderSQL = reminderTotalsSQL + oldestSQL + `, latest AS (
  SELECT i.id FROM active_cases i
  WHERE EXISTS (SELECT 1 FROM classified c WHERE c.id=i.id)
  ORDER BY i.notify_updated_at DESC,i.id DESC LIMIT 1
