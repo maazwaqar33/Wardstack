@@ -17,6 +17,8 @@ The inventory comparison covers the latest two snapshots in a fixed 24-hour rece
 
 In **Assets**, open **edge-gw-02** for rising queue counts, **auth-srv-01** for a possible counter reset and **web-prod-03** for missing counters. Compare the observation and receipt times on **queue-04**. Its latest observation arrived recently but was already stale. Expand **How to read these counts** for the counter definitions and comparison reference. These examples use the sample clock. See [Collector health](integrations.md#collector-health) for the owner workflow.
 
+Compare **Approved now** with **Latest report** in the same panel. **auth-srv-01** retains readings after approval changed. **web-prod-03** lacks approved CPU and memory data. **storage-02** has a memory total without an available value. **queue-04** has stale readings and **db-replica-02** has no report. These [reading coverage](integrations.md#reading-coverage) examples use local sample data only.
+
 Use the search field in a list header to narrow the current results. On phones, tap its magnifying glass to start typing. Workspace search, notifications, system health, settings and the tour open in a side panel. Close the panel to return to your work. Decisions in search, notifications and related incidents update the same sample case. Reloading resets the decisions.
 
 ### Review agent access

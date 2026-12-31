@@ -178,11 +178,12 @@ function sampleHistory(index: number, gap: boolean, age: number): History {
       revision: String((index + 1) * 10000 - Math.floor(first / 60)),
       latest_revision: String((index + 1) * 10000 - Math.floor(offset / 60)),
       memory_total_mib: arch ? 8192 : undefined,
-      memory_available_mib: arch
-        ? offset === age && (index === 0 || index === 5)
-          ? 512
-          : 3072
-        : undefined,
+      memory_available_mib:
+        arch && !(index === 6 && offset === age)
+          ? offset === age && (index === 0 || index === 5)
+            ? 512
+            : 3072
+          : undefined,
       spool_total_mib: 51200,
       spool_available_mib: index === 1 ? 2048 : 18432,
       first_observed: at(first),
@@ -231,6 +232,21 @@ function sampleHistory(index: number, gap: boolean, age: number): History {
   }
   return {
     versions,
+    readings: gap ? undefined : index === 2 ? 0 : 7,
+    coverage: latest?.latest_revision
+      ? {
+          revision: latest.latest_revision,
+          freshness: age >= 120 ? "stale" : "recent",
+          cpu: latest.linux_arch ? "present" : "missing",
+          memory:
+            latest.memory_total_mib === undefined
+              ? "missing"
+              : latest.memory_available_mib === undefined
+                ? "partial"
+                : "present",
+          spool: "present",
+        }
+      : undefined,
     collector: {
       limited: false,
       samples: latest

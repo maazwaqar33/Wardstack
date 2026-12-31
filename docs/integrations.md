@@ -282,6 +282,22 @@ The optional owner-only `collector` field on `GET /v1/inventory?source=3` contai
 
 Deploy the access service and console together to show the panel. An older access build omits it. The existing heartbeat grants and retention policy apply. This view adds no database migration, extra collection, alerts or automatic actions.
 
+### Reading coverage
+
+Open **Inventory history**, enter a source ID and select **View inventory**. Owners and operators with inventory access can compare **Approved now** with **Latest report**. This table uses the existing 24-hour lookup. Delivery counters remain owner-only.
+
+| What you see | What to check |
+| --- | --- |
+| Yes with Missing or Partial | Check the indicated agent flag and the next report. CPU needs both architecture and logical count. Memory and queue disk each need total and available space. Partial means only one value was retained. |
+| No with a reading | The source may have reported before approval changed. The current setting cannot establish permission at the time of that observation. |
+| Unknown approval or No report | An unavailable source setting differs from an explicit denial. No report means the lookup found no retained heartbeat in the window. |
+| Stale, Check clock or Unconfirmed | Check observation time and delivery. A recent receipt can carry an old reading. The receipt limit can leave newer observations outside the comparison. |
+| Invalid | Check the reported pair. Zero available space is valid. A zero total or more available space than total is invalid. |
+
+The optional `coverage` object in `GET /v1/inventory?source=3` describes the newest observation in the bounded receipt window. Its decimal string `revision` matches the first version's `latest_revision`. The `cpu`, `memory` and `spool` fields each report `present`, `missing`, `partial` or `invalid`. A complete pair takes its display status from `freshness`. In priority order, `clock` means over five seconds ahead at lookup, `limited` means more than 2,048 receipts, `stale` means at least two minutes old and `recent` covers the rest. The 50-version display limit alone does not affect freshness. The separate `readings` mask describes current approval. Zero disables all three optional readings.
+
+There is no coverage object without a report. An older service can also omit it, in which case the new console shows unknown coverage alongside existing values. Deploy or roll back the console and access service together. No new grants, migration, collection or changes to assessment decisions are required. These readings come from the agent and cannot independently confirm host state.
+
 ### Compare Linux inventory
 
 Under **Inventory history**, enter the source ID and open **Assessment**. CPU-01 compares reported architecture and CPU count with a reference. MEM-01 and DISK-01 compare available space against the service threshold. Expand a result for its evidence, affected resource, owner, confidence and verification steps. Partial, missing and stale readings cannot establish recovery.

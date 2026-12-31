@@ -44,6 +44,7 @@ type capacityReading struct {
 
 type inventoryHistory struct {
 	Collector  *collectorWindow    `json:"collector,omitempty"`
+	Coverage   *readingCoverage    `json:"coverage,omitempty"`
 	Readings   *uint8              `json:"readings,omitempty"`
 	Decisions  []inventoryDecision `json:"decisions"`
 	Prior      []capacityReading   `json:"prior_capacity"`
@@ -51,6 +52,61 @@ type inventoryHistory struct {
 	Source     uint64              `json:"source,string"`
 	Versions   []inventoryVersion  `json:"versions"`
 	Partial    bool                `json:"partial"`
+}
+
+// Coverage describes one observation, independently of the source's current
+// collection mask. The latter can change after a heartbeat was accepted.
+type readingCoverage struct {
+	Revision  uint64 `json:"revision,string"`
+	Freshness string `json:"freshness"`
+	CPU       string `json:"cpu"`
+	Memory    string `json:"memory"`
+	Spool     string `json:"spool"`
+}
+
+func readingFreshness(age time.Duration, limited bool) string {
+	switch {
+	case age < -5*time.Second:
+		return "clock"
+	case limited:
+		return "limited"
+	case age >= 2*time.Minute:
+		return "stale"
+	default:
+		return "recent"
+	}
+}
+
+func capacityCoverage(total, available *uint64) string {
+	switch {
+	case total == nil && available == nil:
+		return "missing"
+	case total == nil || available == nil:
+		return "partial"
+	case *total == 0 || *available > *total:
+		return "invalid"
+	default:
+		return "present"
+	}
+}
+
+func coverageFor(sample observation, now time.Time, limited bool) *readingCoverage {
+	// Inventory versions intentionally drop incomplete CPU pairs. Inspect
+	// the original fields so a partial reading stays distinct from absence.
+	cpu := "present"
+	switch {
+	case sample.Arch == nil && sample.CPUs == nil:
+		cpu = "missing"
+	case sample.Arch == nil || sample.CPUs == nil:
+		cpu = "partial"
+	case *sample.Arch == "" || *sample.CPUs == 0:
+		cpu = "invalid"
+	}
+	return &readingCoverage{
+		Revision: sample.Revision, Freshness: readingFreshness(now.Sub(sample.Observed), limited),
+		CPU: cpu, Memory: capacityCoverage(sample.MemoryTotal, sample.MemoryAvailable),
+		Spool: capacityCoverage(sample.SpoolTotal, sample.SpoolAvailable),
+	}
 }
 
 // Refusals and quarantines are cumulative unsigned 64-bit counters. A nil
@@ -154,15 +210,15 @@ func (h *inventoryHistory) assess(now time.Time, truncated bool) {
 	result := capacityAssessment{At: now, Threshold: threshold, Memory: "unknown", Spool: "unknown"}
 	if len(h.Versions) > 0 {
 		latest := h.Versions[0]
-		age := now.Sub(latest.Last)
+		freshness := readingFreshness(now.Sub(latest.Last), truncated)
 		check := func(total, available *uint64) string {
-			if total == nil || available == nil || *total == 0 || *available > *total || age < -5*time.Second {
+			if capacityCoverage(total, available) != "present" || freshness == "clock" {
 				return "unknown"
 			}
-			if truncated {
+			if freshness == "limited" {
 				return "incomplete"
 			}
-			if age >= 2*time.Minute {
+			if freshness == "stale" {
 				return "stale"
 			}
 			if *available*100 < *total*threshold {
@@ -211,7 +267,12 @@ func (s *Server) inventory(w http.ResponseWriter, r *http.Request) {
 	if owner {
 		history.Collector = collectorHistory(samples, lastReceipt)
 	}
-	history.assess(time.Now().UTC(), len(samples) > maxInventorySamples)
+	now := time.Now().UTC()
+	limited := len(samples) > maxInventorySamples
+	history.assess(now, limited)
+	if len(samples) > 0 {
+		history.Coverage = coverageFor(samples[0], now, limited)
+	}
 	err = s.db.QueryRowContext(ctx, `SELECT (SELECT collection_mask FROM sources WHERE workspace_id=? AND location_id=? AND source_id=? AND revoked_at IS NULL)`,
 		s.workspace, s.location, source).Scan(&history.Readings)
 	if err != nil {

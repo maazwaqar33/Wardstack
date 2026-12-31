@@ -3,6 +3,7 @@ import { Inventory, type History, type Capacity } from "./Inventory";
 import { assess, type Assessment } from "./inventoryRules";
 import { Search } from "lucide-react";
 import { validCollector } from "./CollectorHealth";
+import { validCoverage } from "./readingPermissions";
 import {
   InventoryDecisions,
   decisionRequest,
@@ -42,6 +43,8 @@ function validHistory(h: History, source: string) {
     assessment.threshold_percent <= 100 &&
     Array.isArray(h.versions) &&
     h.versions.length <= 50 &&
+    (h.coverage === undefined ||
+      validCoverage(h.coverage, h.versions[0]?.latest_revision)) &&
     (h.collector === undefined ||
       validCollector(h.collector, h.versions[0]?.latest_revision)) &&
     (h.prior_capacity === undefined ||
