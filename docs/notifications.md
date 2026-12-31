@@ -140,6 +140,10 @@ The buttons count incidents once each. **Failed routes** counts the failed desti
 
 **Partial failure** means that at least one delivery failed while another was accepted, queued, sending or waiting to retry. Expand the recipient list or **Delivery history** to inspect attempts. A scheduled retry alone does not count as a failure. The counts describe current outcomes and can change when a retry succeeds or review stops an escalation.
 
+The [owner incident list](incidents.md#delivery-failures-in-the-incident-list) uses the same failure rule as the delivery report. A failed primary status counts when the incident has neither an email recipient record nor a webhook-only route. Otherwise the individual routes determine the result. A failed escalation counts only while the incident is open and the escalation is still active. Earlier failed attempts remain in history after a destination recovers.
+
+The incident list preserves priority order. The delivery report puts affected incidents first. Compare fresh reads when reconciling the two views. Deploy the matching access service and web bundle for 1.42b. An older service omits the indicator. Existing notification grants suffice. No migration or worker change is required.
+
 ### Delivery report pagination
 
 Use **Next** and **Previous** to browse active incidents. Longer lists repeat the controls at the bottom. Counts and **With failures** apply only to the current page. When no deliveries on that page failed, you can still change pages or select **All incidents**. **Refresh** returns to page one and keeps your filter.

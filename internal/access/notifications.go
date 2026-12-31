@@ -90,6 +90,25 @@ func (s *Server) deliveryParams(raw string, binding []byte) (deliveryQuery, erro
 	return q, nil
 }
 
+// Both owner lists evaluate current outcomes for incident alias i. A
+// dedicated route supersedes the incident's primary status. Only legacy
+// incidents without a primary route need the mirrored status as a fallback.
+const deliveryFailureSQL = `(i.state IN ('open','investigating','blocked') AND (
+ EXISTS (SELECT 1 FROM notification_webhooks h
+  WHERE h.workspace_id=i.workspace_id AND h.location_id=i.location_id AND h.incident_id=i.id AND h.delivery_state='failed')
+ OR (i.state='open' AND EXISTS (SELECT 1 FROM notification_escalations e
+  WHERE e.workspace_id=i.workspace_id AND e.location_id=i.location_id AND e.incident_id=i.id
+  AND e.stopped_at IS NULL AND e.delivery_state='failed'))
+ OR (NOT EXISTS (SELECT 1 FROM notification_webhooks w
+  WHERE w.workspace_id=i.workspace_id AND w.location_id=i.location_id AND w.incident_id=i.id AND w.webhook_only=1)
+  AND (
+   EXISTS (SELECT 1 FROM notification_recipients r
+    WHERE r.workspace_id=i.workspace_id AND r.location_id=i.location_id AND r.incident_id=i.id AND r.delivery_state='failed')
+   OR (i.notify_state='failed' AND NOT EXISTS (SELECT 1 FROM notification_recipients m
+    WHERE m.workspace_id=i.workspace_id AND m.location_id=i.location_id AND m.incident_id=i.id))
+  ))
+))`
+
 // Keep failures first. Only expose status codes, never relay replies or mailboxes.
 func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
@@ -128,12 +147,7 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 	// a partially failed incident. The scheduler can still be retrying a sibling.
 	rows, err := s.db.QueryContext(ctx, `WITH scoped_incidents AS (
  SELECT id,workspace_id,location_id,version,state,notify_state,notify_state+0 AS state_order,notify_attempts,notify_error,notify_next_at,notify_updated_at,
- (notify_state='failed' OR EXISTS (SELECT 1 FROM notification_webhooks h
- WHERE h.workspace_id=i.workspace_id AND h.location_id=i.location_id AND h.incident_id=i.id AND h.delivery_state='failed')
- OR EXISTS (SELECT 1 FROM notification_escalations e
- WHERE e.workspace_id=i.workspace_id AND e.location_id=i.location_id AND e.incident_id=i.id AND e.stopped_at IS NULL AND e.delivery_state='failed')
- OR EXISTS (SELECT 1 FROM notification_recipients f
- WHERE f.workspace_id=i.workspace_id AND f.location_id=i.location_id AND f.incident_id=i.id AND f.delivery_state='failed')) AS has_failure
+ `+deliveryFailureSQL+` AS has_failure
  FROM incidents i WHERE workspace_id=? AND location_id=? AND state IN ('open','investigating','blocked')`+filter+`
  ), page AS (
  SELECT * FROM scoped_incidents`+seek+`

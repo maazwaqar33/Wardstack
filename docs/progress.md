@@ -4,7 +4,7 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 
 ## Contributor handoff
 
-**Current module · Notification delivery.** The latest implementation is [1.42a](#current-delivery-in-incident-details--31-december-2026). **Next proposed implementation · 1.42b, delivery failures in the owner incident list.** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Notification delivery.** The latest implementation is [1.42b](#delivery-failures-in-the-incident-list--31-december-2026). **Next proposed implementation · [1.43a, filter incidents by delivery failure](#pick-up-143a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -41,21 +41,20 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 | 1.41b · [Delivery lookup by incident ID](notifications.md#delivery-lookup-by-incident-id) | Implemented, acceptance pending | Find one active incident across pages and view all routes. Clear the lookup to restore the page and filter. Deploy matching access and web builds. |
 | 1.41c · Delivery report acceptance | Deferred | Verify [paging and changes between reads](#delivery-report-pagination--31-december-2026), [scoped lookup](#delivery-lookup-by-incident-id--31-december-2026), navigation and sample isolation. |
 | 1.42a · [Current delivery in incident details](incidents.md#delivery-status-in-incident-details) | Implemented, acceptance pending | Inspect current routes and open failed attempts beside the existing owner controls. Deploy the web bundle with the 1.41b access service. |
-| 1.42b · Delivery failures in the owner incident list | Proposed next | Flag active incidents with failed routes before the owner opens their details. |
-| 1.42c · Incident delivery acceptance | Deferred | Verify [current outcomes and history](#current-delivery-in-incident-details--31-december-2026), list indicators, role isolation and keyboard focus. |
+| 1.42b · [Delivery failures in the incident list](incidents.md#delivery-failures-in-the-incident-list) | Implemented, acceptance pending | The owner list flags current failures in the existing page read. Deploy matching access and web builds. |
+| 1.42c · Incident delivery acceptance | Deferred | Verify [current outcomes and history](#current-delivery-in-incident-details--31-december-2026), [list indicators](#delivery-failures-in-the-incident-list--31-december-2026), role isolation and keyboard focus. |
+| 1.43a · Owner incident failure filter | Proposed next | Let owners narrow the active incident list to delivery failures across pages, alongside the existing filters. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 1.42b
+### Pick up 1.43a
 
-1. Add a delivery failure indicator to active rows in the [owner worklist](../internal/access/incidents.go). Keep the existing incident filters, priority order, page boundaries and owner scope. Avoid a separate request for each row.
-2. Match the [delivery report](../internal/access/notifications.go) and [failure rules](../apps/web/src/DeliveryList.tsx). Include individual recipient failures, webhook-only routes and active failed escalations. Exclude stopped escalations, scheduled retries and closed cases.
-3. In the [owner incident list](../apps/web/src/OwnerResponses.tsx), add a short text label to the existing incident link for affected rows. Keep selection, decision controls and return focus intact. Use the existing detail view for current outcomes and history.
-4. Keep assigned operator summaries and dashboard samples isolated. Update this handoff and both the [incident](incidents.md) and [notification](notifications.md) guides.
-
-For acceptance later, compare list and report outcomes across mixed routes, stopped escalations and status changes. Check pagination, operator isolation, list refresh, keyboard navigation and narrow layouts.
+1. Start with the [owner worklist](../internal/access/incidents.go) and `deliveryFailureSQL` in [notifications.go](../internal/access/notifications.go). The current label is computed **after** page selection. Apply the optional failure filter **before** pagination so a matching incident on a later page is reachable. Preserve priority and descending ID order. Avoid a second implementation of the failure rules.
+2. Bind the filter to the existing owner cursor and reject combinations with separate cursor parameters. Define how closed states clear the filter. Preserve the unfiltered default and keep operator assignments and dashboard samples separate.
+3. Add a **With failures** control to [Incident review](../apps/web/src/OwnerResponses.tsx). Keep search, priority, source and rule filters. Reset pagination on a filter change. Preserve keyboard focus when reviewing an incident or returning after its delivery recovers. Use the [delivery report](../apps/web/src/DeliveryList.tsx) as a visual reference. Its own filter works on a single loaded page.
+4. Update the incident and notification guides, this handoff and the integration history. When testing resumes, check sparse matches across page boundaries, retries, stopped timers, empty results, cursor scope, query plans and narrow layouts.
 
 | Area | Entry point |
 | --- | --- |
@@ -92,7 +91,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [delivery failures in the owner incident list](#pick-up-142b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [the owner incident failure filter](#pick-up-143a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -110,7 +109,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 1 | 1A · Owner and operator access | Guided setup, source permissions, operator invitations, device registration, inventory roles and scheduled account review | Verify scope and role limits, recovery, expiry, source permissions, revocation, account export approvals, evidence gaps and re-enrollment after restore |
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, collector health, reading coverage, reporting history, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
 | 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, blocking, resuming review, scoped assignments, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
-| 4 | 1D · Delivery and response | Paginated reports, exact incident lookup, current delivery in incident details, route history, attempt and incident evidence, failed route counts and incident filter, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
+| 4 | 1D · Delivery and response | Paginated reports, exact incident lookup, incident list failure indicators, current delivery in incident details, route history, attempt and incident evidence, failed route counts and incident filter, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, timing, delivery review, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
 | 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, release codebooks, occurrence trends, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
@@ -188,7 +187,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 
 - [x] Deliver scoped queued notifications through a local TLS receiver with competing workers and bounded retries.
 - [x] Verify outage recovery, accepted-message suppression and delivery status reporting.
-- [ ] Configure approved recipients, escalation schedules, quiet periods and persistent failure alerts. The [failure filter](notifications.md#review-delivery-failures) uses the current owner report. Persistent alert delivery remains open.
+- [ ] Configure approved recipients, escalation schedules, quiet periods and persistent failure alerts. The [failure filter](notifications.md#review-delivery-failures) uses the current owner report. Verify the [incident list indicator](incidents.md#delivery-failures-in-the-incident-list) under 1.42c. Persistent alert delivery remains open.
 - [ ] Verify the relay and private webhook and document ambiguous deliveries and post-restore reconciliation. Include the [1.34e delivery checks](#delivery-review-after-restore--31-december-2026).
 - [x] Preview case responses with protected-owner checks, impact, cancellation and rollback guidance.
 - [ ] Validate policy restrictions for the last administrator, service dependencies and emergency access. Include the [1.35a evidence checks](#response-preview-safeguards--31-december-2026).
@@ -375,6 +374,14 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Delivery failures in the incident list · 31 December 2026
+
+Milestone 1.42b adds `delivery_failed` to owner worklist rows. The [incident button](incidents.md#delivery-failures-in-the-incident-list) exposes the status before opening the current outcomes added in 1.42a. The incident list and report share [failure rules](notifications.md#review-delivery-failures). The worklist selects scoped keys with one row of lookahead before checking routes. Each incident still occupies one row. Decisions, duplicate lookups, assignments and sample data keep their previous contracts.
+
+Deploy the access service and web bundle together. Existing notification grants are sufficient. No migration or worker change is needed. An older access service omits the label. Refresh the delivery report from its first page after rollout because the failure ordering now ignores stopped or non-open escalations and defers to individual route outcomes.
+
+Acceptance remains deferred under 1.42c. Compare list and report for legacy status, a failed sibling recipient, webhook-only and mixed delivery, retries, recovered routes and escalation stops. Check blocked, closed and reopened cases, filters, equal priorities across pages, owner isolation, mobile wrapping, selection and return focus. Measure query counts and latency at the page limit. No builds, tests or deployment ran for this integration. Verified totals are unchanged.
 
 ## Current delivery in incident details · 31 December 2026
 

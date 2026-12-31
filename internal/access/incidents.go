@@ -56,7 +56,7 @@ type incident struct {
 
 // New signals can advance the case version without writing an owner decision.
 // Keep the reason on the original step and look it up only for blocked cases.
-const caseSelect = `SELECT id,source_id,rule_code,rule_version,bucket_at,first_at,last_at,hits,peak,priority,state,version,closed_at,
+const caseColumns = `i.id,source_id,rule_code,rule_version,bucket_at,first_at,last_at,hits,peak,priority,state,version,closed_at,
  CASE WHEN i.state='blocked' THEN (SELECT s.reason FROM incident_steps s
  WHERE s.workspace_id=i.workspace_id AND s.location_id=i.location_id AND s.incident_id=i.id
  AND s.action='block' AND s.version<=i.version ORDER BY s.version DESC LIMIT 1) END,
@@ -66,11 +66,27 @@ const caseSelect = `SELECT id,source_id,rule_code,rule_version,bucket_at,first_a
  COALESCE((SELECT l.primary_id FROM incident_links l WHERE l.workspace_id=i.workspace_id
  AND l.location_id=i.location_id AND l.duplicate_id=i.id),0),
  (SELECT COUNT(*) FROM incident_links l WHERE l.workspace_id=i.workspace_id
- AND l.location_id=i.location_id AND l.primary_id=i.id)
- FROM incidents i WHERE workspace_id=? AND location_id=?`
+ AND l.location_id=i.location_id AND l.primary_id=i.id)`
+
+const caseSelect = "SELECT " + caseColumns + ` FROM incidents i WHERE workspace_id=? AND location_id=?`
 
 func (c *incident) read(row interface{ Scan(...any) error }) error {
-	return row.Scan(&c.ID, &c.Source, &c.Rule, &c.RuleVersion, &c.Bucket, &c.First, &c.Last, &c.Hits, &c.Peak, &c.Priority, &c.State, &c.Version, &c.Closed, &c.BlockedReason, &c.Assignee, &c.AssignmentActive, &c.DuplicateOf, &c.DuplicateCount)
+	return row.Scan(c.scanFields()...)
+}
+
+func (c *incident) scanFields() []any {
+	return []any{
+		&c.ID, &c.Source, &c.Rule, &c.RuleVersion, &c.Bucket, &c.First, &c.Last,
+		&c.Hits, &c.Peak, &c.Priority, &c.State, &c.Version, &c.Closed, &c.BlockedReason,
+		&c.Assignee, &c.AssignmentActive, &c.DuplicateOf, &c.DuplicateCount,
+	}
+}
+
+// Keep the delivery flag local to the owner list. Detail, duplicate lookup
+// and decision locks use the original incident projection.
+type worklistIncident struct {
+	incident
+	DeliveryFailed bool `json:"delivery_failed"`
 }
 
 type casePage struct {
@@ -196,7 +212,7 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 	if p.Limit < 1 || p.Limit > 100 {
 		return nil, badCase
 	}
-	query := caseSelect + " AND state=?"
+	query := "SELECT workspace_id,location_id,id FROM incidents WHERE workspace_id=? AND location_id=? AND state=?"
 	args := []any{s.workspace, s.location, p.State}
 	if p.Risk != 0 {
 		query += " AND priority=?"
@@ -212,7 +228,7 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 			return nil, err
 		}
 		if len(codes) == 0 {
-			return map[string]any{"incidents": []incident{}}, nil
+			return map[string]any{"incidents": []worklistIncident{}}, nil
 		}
 		query += " AND rule_code IN (" + strings.TrimSuffix(strings.Repeat("?,", len(codes)), ",") + ")"
 		for _, code := range codes {
@@ -223,15 +239,21 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 		query += " AND (priority>? OR (priority=? AND id<?))"
 		args = append(args, p.Priority, p.Priority, p.ID)
 	}
-	rows, err := s.db.QueryContext(ctx, query+" ORDER BY priority,id DESC LIMIT ?", append(args, p.Limit+1)...)
+	// Limit the filtered keys first, including the one-row lookahead.
+	// Route checks use the same statement snapshot and never multiply cases.
+	query = `WITH selected_cases AS (` + query + ` ORDER BY priority,id DESC LIMIT ?)
+ SELECT ` + caseColumns + `,` + deliveryFailureSQL + ` AS delivery_failed
+ FROM selected_cases k JOIN incidents i ON i.workspace_id=k.workspace_id AND i.location_id=k.location_id AND i.id=k.id
+ ORDER BY i.priority,i.id DESC`
+	rows, err := s.db.QueryContext(ctx, query, append(args, p.Limit+1)...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	page := struct {
-		Cases []incident `json:"incidents"`
-		Next  string     `json:"next,omitempty"`
-	}{Cases: make([]incident, 0, p.Limit)}
+		Cases []worklistIncident `json:"incidents"`
+		Next  string             `json:"next,omitempty"`
+	}{Cases: make([]worklistIncident, 0, p.Limit)}
 	for rows.Next() {
 		if len(page.Cases) == p.Limit {
 			last := page.Cases[p.Limit-1]
@@ -243,8 +265,8 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 			page.Next = base64.RawURLEncoding.EncodeToString(s.vault.Seal(nil, nil, plain, binding))
 			break
 		}
-		var c incident
-		if err = c.read(rows); err != nil {
+		var c worklistIncident
+		if err = rows.Scan(append(c.scanFields(), &c.DeliveryFailed)...); err != nil {
 			return nil, err
 		}
 		page.Cases = append(page.Cases, c)

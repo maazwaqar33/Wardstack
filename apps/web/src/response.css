@@ -195,6 +195,14 @@
 .response-item small {
   font-size: 12px;
 }
+.owner-incident-row .case-delivery-failed {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--error);
+  font-weight: 600;
+  line-height: 1.4;
+}
 .response-priority {
   color: var(--muted);
   font-size: 12px;

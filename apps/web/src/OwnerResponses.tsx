@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, RefreshCw, ArrowLeft } from "lucide-react";
+import { AlertCircle, ChevronRight, RefreshCw, ArrowLeft } from "lucide-react";
 import { PreviewCard } from "./ResponsePreview";
 import {
   rehearsalVersion,
@@ -54,7 +54,10 @@ type Case = {
   rule_version: number;
   hits: number;
 };
-type Page = { incidents: Case[]; next?: string };
+type Page = {
+  incidents: (Case & { delivery_failed?: boolean })[];
+  next?: string;
+};
 export type Detail = {
   group: Case[];
   suggestions: Case[];
@@ -780,6 +783,18 @@ export function OwnerResponses({
               >
                 <span>
                   {rules[row.rule]}
+                  {row.delivery_failed === true &&
+                    (row.state === "open" ||
+                      row.state === "investigating" ||
+                      row.state === "blocked") && (
+                      <small
+                        className="case-delivery-failed"
+                        title="Open the incident to check current delivery and attempt history"
+                      >
+                        <AlertCircle size={14} aria-hidden="true" />
+                        Delivery failed
+                      </small>
+                    )}
                   <small>
                     {scope(row)} · {stamp(row.last_at)}
                   </small>
