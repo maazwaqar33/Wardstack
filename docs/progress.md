@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development.** Module test
 
 See the [integration history](#integration-history) for incoming branch changes and follow-up work on `main`.
 
-**Current module · Notification delivery.** The latest implementation is [1.45a](#owner-home-alert--1-january-2027). **Next proposed implementation · [1.45b, align local worker reminders with owner alerts](#pick-up-145b).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Notification delivery.** The latest implementation is [1.45b](#local-failure-reminders--1-january-2027). **Next proposed implementation · [1.46a, check delivery failures without running a batch](#pick-up-146a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -52,18 +52,20 @@ See the [integration history](#integration-history) for incoming branch changes 
 | 1.44b · [Persistent failure summary](notifications.md#persistent-failures-across-pages) | Implemented, acceptance pending | Count incidents across pages and open the oldest known persistent route's incident. Update access before web. |
 | 1.44c · Persistence acceptance | Deferred | Check age boundaries, counts, scope, lookup after recovery, keyboard return and query cost. |
 | 1.45a · [Owner home alert](notifications.md#owner-home-alert) | Implemented, acceptance pending | Show persistent and unknown counts on Manage access. Open the filtered report in one step. Update access before web. |
-| 1.45b · Local failure reminders | Proposed next | Align worker reminders with current route rules and distinguish persistent failures from recent or unknown failures. |
+| 1.45b · [Local failure reminders](notifications.md#local-failure-reminders) | Implemented, acceptance pending | Worker logs use shared counts, threshold and oldest persistent incident. Deploy matching access and notify binaries. |
+| 1.45c · Alert acceptance | Deferred | Compare owner and worker readings in the same scope, including absent timestamps, restart and recovery. |
+| 1.46a · Read-only delivery check | Proposed next | Let a local supervisor check delivery failures without claiming jobs or contacting a destination. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 1.45b
+### Pick up 1.46a
 
-1. Compare [reportFailure](../cmd/notify/policy.go) with the [owner summary](../internal/access/delivery_summary.go). The worker currently chooses a recent incident by its mirrored timestamp. Reuse the active route rules and threshold without coupling the worker to the owner HTTP server.
-2. Keep the existing first-batch and watch reminders for unresolved failures. Include persistent and unknown incident counts and the oldest known persistent incident when available. Keep log output bounded and omit destinations, digests and relay replies.
-3. Preserve retry, escalation and quiet-hour behavior. Check the existing worker grants and document threshold configuration and rollout. External alert delivery remains separate.
-4. Update the [notification guide](notifications.md#run-and-inspect) and integration history. When testing resumes, include restart, mixed recipients, webhook-only routes, fallback, stopped escalation, threshold equality, missing times and recovery.
+1. Add an explicit read-only check to [notify](../cmd/notify/main.go) for local supervisors. Reject combinations with watch, retry or recipient selection. Validate workspace and location before reading.
+2. Reuse the [scoped reminder](../internal/notification/reminder.go) and [threshold](../internal/notification/threshold.go). Exit before loading relay settings, claiming work or requeuing any job. Keep the output bounded and omit destinations, digests and receiver replies.
+3. Document machine-readable counts and exit behavior for clear, recent, persistent, incomplete and unavailable readings. A failed read must be distinguishable from zero failures. Keep live external alert delivery separate.
+4. Update the [notification guide](notifications.md#local-failure-reminders) and integration history. When testing resumes, compare with the owner report, verify no writes or sends, and exercise bad configuration, cancellation and timeouts.
 
 | Area | Entry point |
 | --- | --- |
@@ -75,7 +77,7 @@ When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-
 | Backup receipts | [Receipt reader](../cmd/archive/receipt.go), [verification](../cmd/archive/files.go) and [recovery counts](recovery.md#interpret-recovery-counts) |
 | Recovery timing | [Command timings](../cmd/archive/timing.go), [snapshot header](../cmd/archive/snapshot.go) and [drill worksheet](recovery.md#record-a-recovery-drill) |
 | Storage pressure | [Host readings](../cmd/archive/storage.go), [owner summary](../internal/access/storage.go) and [warning panel](../apps/web/src/StoragePressure.tsx) |
-| Delivery and recovery | [Worker](../cmd/notify/queue.go), [delivery report](../internal/access/notifications.go), [incident lookup](../apps/web/src/DeliveryLookup.tsx), [incident delivery](../apps/web/src/IncidentDelivery.tsx), [failure filter](../apps/web/src/DeliveryList.tsx), [attempt history](../apps/web/src/DeliveryHistory.tsx), [event lookup](../internal/access/normalized.go), [restore summary](../cmd/archive/delivery.go) and [incident pages](../cmd/archive/delivery_page.go) |
+| Delivery and recovery | [Worker](../cmd/notify/queue.go), [reminder query](../internal/notification/reminder.go), [delivery report](../internal/access/notifications.go), [incident lookup](../apps/web/src/DeliveryLookup.tsx), [incident delivery](../apps/web/src/IncidentDelivery.tsx), [failure filter](../apps/web/src/DeliveryList.tsx), [attempt history](../apps/web/src/DeliveryHistory.tsx), [event lookup](../internal/access/normalized.go), [restore summary](../cmd/archive/delivery.go) and [incident pages](../cmd/archive/delivery_page.go) |
 | Response preview | [Server policy](../internal/access/response.go), [client checks](../apps/web/src/responseSafeguards.ts), [shared preview](../apps/web/src/ResponsePreview.tsx) and [owner workflow](incidents.md#preview-a-response) |
 | Source inventory | [Inventory query](../internal/access/inventory.go), [reading permissions](../apps/web/src/readingPermissions.ts), [coverage table](../apps/web/src/Inventory.tsx) and [owner counters](../apps/web/src/CollectorHealth.tsx) |
 | Reporting history | [Gap reconciliation](../internal/store/gaps.go), [heartbeat recovery](../internal/store/heartbeat.go), [owner query](../internal/access/reporting.go), [gap list](../apps/web/src/ReportingHistory.tsx) and [event lookup](../internal/access/normalized.go) |
@@ -92,7 +94,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 31 December 2026 | `main` | [`e924356`](https://github.com/maazwaqar33/Wardstack/commit/e924356279a40500c540d4e59c78a8e2b3e5b33f) → [`25a66b8`](https://github.com/maazwaqar33/Wardstack/commit/25a66b8856f4683f7b5997101b853a90a7d4f339) | [1.43b](#delivery-report-failure-filter--31-december-2026) filters the delivery report across pages and keeps direct lookup independent. No incoming branch changes. | Update access before web. Acceptance deferred under 1.43c. Follow-up in [1.44a](#persistent-delivery-failures--31-december-2026). |
 | 31 December 2026 | `main` | [`d4457db`](https://github.com/maazwaqar33/Wardstack/commit/d4457db4d38eae55ab31b1b586d6773e7135afe5) → [`d6fc42a`](https://github.com/maazwaqar33/Wardstack/commit/d6fc42a8a149c7b5ee231db59ba5030ab44daed6) | [1.44a](#persistent-delivery-failures--31-december-2026) adds per-route failure ages and a configurable persistence threshold. No incoming branch changes. | Update access before web. Acceptance deferred. Follow-up in [1.44b](#persistent-failure-summary--1-january-2027). |
 | 1 January 2027 | `main` | [`dacdbfd`](https://github.com/maazwaqar33/Wardstack/commit/dacdbfdc7bcc6056c4cf050d7dad90993a550691) → [`56977a9`](https://github.com/maazwaqar33/Wardstack/commit/56977a9dd75abe44530062ea5e79be610705b8eb) | [1.44b](#persistent-failure-summary--1-january-2027) adds report-wide counts and a shortcut to the oldest persistent failure. No incoming branch changes. | Update access before web. Acceptance deferred under 1.44c. Follow-up in [1.45a](#owner-home-alert--1-january-2027). |
-| 1 January 2027 | `main` | [`3a340a7`](https://github.com/maazwaqar33/Wardstack/commit/3a340a75bd9f6f9c6f07126317a08b5a06b5f254) → [`10ebcc1`](https://github.com/maazwaqar33/Wardstack/commit/10ebcc11b95f15bd82ead125c81962f475f0f947) | [1.45a](#owner-home-alert--1-january-2027) adds a counts-only owner read and a direct path from Manage access to filtered delivery review. No incoming branch changes. | Update access before web. Acceptance deferred. Next proposal is [1.45b for local worker reminders](#pick-up-145b). |
+| 1 January 2027 | `main` | [`3a340a7`](https://github.com/maazwaqar33/Wardstack/commit/3a340a75bd9f6f9c6f07126317a08b5a06b5f254) → [`10ebcc1`](https://github.com/maazwaqar33/Wardstack/commit/10ebcc11b95f15bd82ead125c81962f475f0f947) | [1.45a](#owner-home-alert--1-january-2027) adds a counts-only owner read and a direct path from Manage access to filtered delivery review. No incoming branch changes. | Update access before web. Acceptance deferred. Follow-up in [1.45b](#local-failure-reminders--1-january-2027). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -114,7 +116,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [local failure reminders](#pick-up-145b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [the read-only delivery check](#pick-up-146a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -210,7 +212,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 
 - [x] Deliver scoped queued notifications through a local TLS receiver with competing workers and bounded retries.
 - [x] Verify outage recovery, accepted-message suppression and delivery status reporting.
-- [ ] Configure approved recipients, escalation schedules, quiet periods and persistent failure alerts. Verify the [incident list indicator](incidents.md#delivery-failures-in-the-incident-list) under 1.42c and cross-page filtering in [Incident review](#owner-incident-failure-filter--31-december-2026) and [Notification delivery](#delivery-report-failure-filter--31-december-2026) under 1.43c. Verify [route ages](#persistent-delivery-failures--31-december-2026) and the [report summary](#persistent-failure-summary--1-january-2027) under 1.44c. Verify the [owner home alert](#owner-home-alert--1-january-2027) under 1.45a. External alert delivery remains open.
+- [ ] Configure approved recipients, escalation schedules, quiet periods and persistent failure alerts. Verify the [incident list indicator](incidents.md#delivery-failures-in-the-incident-list) under 1.42c and cross-page filtering in [Incident review](#owner-incident-failure-filter--31-december-2026) and [Notification delivery](#delivery-report-failure-filter--31-december-2026) under 1.43c. Verify [route ages](#persistent-delivery-failures--31-december-2026) and the [report summary](#persistent-failure-summary--1-january-2027) under 1.44c. Compare the [owner home alert](#owner-home-alert--1-january-2027) and [local reminders](#local-failure-reminders--1-january-2027) under 1.45c. External alert delivery remains open.
 - [ ] Verify the relay and private webhook and document ambiguous deliveries and post-restore reconciliation. Include the [1.34e delivery checks](#delivery-review-after-restore--31-december-2026).
 - [x] Preview case responses with protected-owner checks, impact, cancellation and rollback guidance.
 - [ ] Validate policy restrictions for the last administrator, service dependencies and emergency access. Include the [1.35a evidence checks](#response-preview-safeguards--31-december-2026).
@@ -398,6 +400,14 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
 
+## Local failure reminders · 1 January 2027
+
+Milestone 1.45b moves the [route classification and aggregate](../internal/notification/summary.go) and [threshold configuration](../internal/notification/threshold.go) into a shared Go package. [Local worker reminders](notifications.md#local-failure-reminders) retain the latest affected incident reference and add distinct counts for unresolved, persistent, recent and unknown-age failures plus the oldest persistent incident when known. Categories may overlap. The owner API and the first-batch and 15-minute watch schedules are unchanged.
+
+Deploy access and notify with the same `WARDSTACK_DELIVERY_FAILURE_MINUTES` setting. The documented worker grants cover these reads. No migration, web update, queue write, change to manual retry or new outbound alert is required for reminders.
+
+Acceptance remains deferred under 1.45c. Compare readings at threshold equality and after restart. Include scope isolation, mixed ages on one incident, webhook-only and legacy outcomes, stopped escalations, quiet hours, requeue, recovery, no failures, invalid settings, log privacy and the three-second query budget. No builds, tests, worker runs or deployment took place. Verified totals are unchanged.
+
 ## Owner home alert · 1 January 2027
 
 Milestone 1.45a turns the [Notification delivery entry](../apps/web/src/DeliveryHome.tsx) on **Manage access** into an owner-only alert. The [counts request](notifications.md#owner-home-alert) uses the same scoped aggregate as the report and skips the oldest route sort and incident page. It returns the observation time, threshold and two counts. A single incident can have both a persistent failure and a separate failure of unknown age.
@@ -408,7 +418,7 @@ Acceptance remains deferred. Verify anonymous, expired and operator sessions, sc
 
 ## Persistent failure summary · 1 January 2027
 
-Milestone 1.44b adds an [All pages summary](notifications.md#persistent-failures-across-pages) to the owner report. The [aggregate](../internal/access/delivery_summary.go) counts distinct active incidents with persistent failures and with unknown ages separately. An incident can appear in both counts. The summary and page share a read-only snapshot and the database observation time. Direct lookup skips the aggregate.
+Milestone 1.44b adds an [All pages summary](notifications.md#persistent-failures-across-pages) to the owner report. The [aggregate](../internal/notification/summary.go) counts distinct active incidents with persistent failures and with unknown ages separately. An incident can appear in both counts. The summary and page share a read-only snapshot and the database observation time. Direct lookup skips the aggregate.
 
 The [Oldest shortcut](../apps/web/src/DeliveryLookup.tsx) opens a fresh incident lookup and compares the destination, failure timestamp and persistence status. **Back to report** preserves the page and filter and restores focus. The [local example](preview.md#review-delivery-failures) lets reviewers open INC-2042 from page two. Roll out access before web. No new grants, migrations, worker changes or external alerts are involved.
 

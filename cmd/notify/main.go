@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/maazwaqar33/Wardstack/internal/notification"
 	"github.com/maazwaqar33/Wardstack/internal/store"
 )
 
@@ -77,6 +78,10 @@ func run() error {
 	if retrySet {
 		return q.rearm(ctx, *retry, *recipient)
 	}
+	failureMinutes, err := notification.FailureMinutes()
+	if err != nil {
+		return err
+	}
 	hook, err := loadWebhook()
 	if err != nil {
 		return err
@@ -112,7 +117,7 @@ func run() error {
 	for {
 		err = q.batch(ctx, send, routing)
 		if time.Now().After(nextReport) && ctx.Err() == nil {
-			if reportErr := q.reportFailure(ctx); reportErr != nil {
+			if reportErr := q.reportFailure(ctx, failureMinutes); reportErr != nil {
 				err = errors.Join(err, reportErr)
 			}
 			nextReport = time.Now().Add(15 * time.Minute)

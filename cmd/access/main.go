@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/maazwaqar33/Wardstack/internal/access"
+	"github.com/maazwaqar33/Wardstack/internal/notification"
 	"github.com/maazwaqar33/Wardstack/internal/secure"
 	"github.com/maazwaqar33/Wardstack/internal/store"
 )
@@ -87,11 +88,9 @@ func run() error {
 		return err
 	}
 	var c access.Config
-	if value, ok := os.LookupEnv("WARDSTACK_DELIVERY_FAILURE_MINUTES"); ok {
-		c.FailureMinutes, err = strconv.Atoi(value)
-		if err != nil || c.FailureMinutes < 1 || strconv.Itoa(c.FailureMinutes) != value {
-			return errors.New("WARDSTACK_DELIVERY_FAILURE_MINUTES must be a positive whole number of minutes")
-		}
+	c.FailureMinutes, err = notification.FailureMinutes()
+	if err != nil {
+		return err
 	}
 	c.Origin = get("WARDSTACK_ORIGIN")
 	c.Network, err = secure.Network(get("WARDSTACK_MANAGEMENT_NETWORK"))

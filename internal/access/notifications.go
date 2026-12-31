@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"time"
+
+	"github.com/maazwaqar33/Wardstack/internal/notification"
 )
 
 type delivery struct {
@@ -158,8 +160,9 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
+	scope := notification.Scope{Workspace: s.workspace, Location: s.location, ThresholdMinutes: s.failureMinutes}
 	if q.summaryOnly {
-		counts, err := s.homeDeliveryCounts(ctx)
+		counts, err := scope.ReadCounts(ctx, s.db)
 		reply(w, counts, err)
 		return
 	}
@@ -169,7 +172,7 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 	filter := ""
 	query := s.db.QueryContext
 	var tx *sql.Tx
-	var summary *deliveryPersistence
+	var summary *notification.Summary
 	if q.incident != 0 {
 		filter = " AND i.id=?"
 		args = append(args, q.incident)
@@ -182,7 +185,7 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer tx.Rollback()
-		summary, err = s.deliverySummary(ctx, tx)
+		summary, err = scope.ReadSummary(ctx, tx)
 		if err != nil {
 			reply(w, nil, err)
 			return
@@ -233,11 +236,11 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 	result := struct {
-		Items        []delivery           `json:"items"`
-		More         bool                 `json:"more"`
-		Next         string               `json:"next,omitempty"`
-		FailuresOnly bool                 `json:"failures_only,omitempty"`
-		Persistence  *deliveryPersistence `json:"persistence,omitempty"`
+		Items        []delivery            `json:"items"`
+		More         bool                  `json:"more"`
+		Next         string                `json:"next,omitempty"`
+		FailuresOnly bool                  `json:"failures_only,omitempty"`
+		Persistence  *notification.Summary `json:"persistence,omitempty"`
 	}{Items: []delivery{}, FailuresOnly: q.after.FailuresOnly, Persistence: summary}
 	var last deliveryCursor
 	rank := map[string]int{"failed": 0, "retrying": 1, "sending": 2, "pending": 3, "accepted": 4}

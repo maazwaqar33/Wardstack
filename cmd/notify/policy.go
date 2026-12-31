@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/maazwaqar33/Wardstack/internal/notification"
 )
 
 // Quiet hours only defer medium priority claims. All workers serving a
@@ -139,26 +141,25 @@ func (p policy) destination(j job, digest []byte) string {
 	return ""
 }
 
-// Report one outstanding failure periodically, including after worker restart.
-// Reporting through the failing SMTP connection would hide persistent outages.
-func (q queue) reportFailure(ctx context.Context) error {
+// Emit a single local reminder even if the failed destination is the relay.
+func (q queue) reportFailure(ctx context.Context, threshold int) error {
 	check, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	var id uint64
-	err := q.db.QueryRowContext(check, `SELECT id FROM incidents i WHERE workspace_id=? AND location_id=?
- AND (notify_state='failed' OR EXISTS (SELECT 1 FROM notification_webhooks h
- WHERE h.workspace_id=i.workspace_id AND h.location_id=i.location_id AND h.incident_id=i.id AND h.delivery_state='failed')
- OR EXISTS (SELECT 1 FROM notification_escalations e
- WHERE e.workspace_id=i.workspace_id AND e.location_id=i.location_id AND e.incident_id=i.id AND e.stopped_at IS NULL AND e.delivery_state='failed')
- OR EXISTS (SELECT 1 FROM notification_recipients r
- WHERE r.workspace_id=i.workspace_id AND r.location_id=i.location_id AND r.incident_id=i.id AND r.delivery_state='failed'))`+active+`
- ORDER BY notify_updated_at DESC,id DESC LIMIT 1`, q.workspace, q.location).Scan(&id)
+	scope := notification.Scope{Workspace: q.workspace, Location: q.location, ThresholdMinutes: threshold}
+	r, err := scope.ReadReminder(check, q.db)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return errors.New("cannot inspect outstanding delivery failures")
 	}
-	log.Printf("unresolved delivery failure for incident %d, inspect Notification delivery", id)
+	oldest := "none"
+	if r.OldestPersistent != nil {
+		oldest = strconv.FormatUint(*r.OldestPersistent, 10)
+	}
+	log.Printf("unresolved delivery failure for incident %d, inspect Notification delivery "+
+		"unresolved_incidents=%d persistent_incidents=%d recent_incidents=%d unknown_age_incidents=%d "+
+		"threshold_minutes=%d oldest_persistent_incident=%s",
+		r.Latest, r.Unresolved, r.Persistent, r.Recent, r.Unknown, threshold, oldest)
 	return nil
 }

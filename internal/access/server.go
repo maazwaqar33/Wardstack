@@ -19,6 +19,7 @@ import (
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
+	"github.com/maazwaqar33/Wardstack/internal/notification"
 	"golang.org/x/time/rate"
 )
 
@@ -62,9 +63,9 @@ var domain = regexp.MustCompile("^[a-z0-9][a-z0-9.-]*[a-z0-9]$")
 
 func New(c Config) (*Server, error) {
 	if c.FailureMinutes == 0 {
-		c.FailureMinutes = 60
+		c.FailureMinutes = notification.DefaultFailureMinutes
 	}
-	if c.FailureMinutes < 1 || c.FailureMinutes > 7*24*60 {
+	if c.FailureMinutes < 1 || c.FailureMinutes > notification.MaxFailureMinutes {
 		return nil, errors.New("delivery failure threshold must be between 1 and 10080 minutes")
 	}
 	u, err := url.Parse(c.Origin)

@@ -120,7 +120,26 @@ The owner-only `GET /v1/notifications/history?incident=42` endpoint lists 20 att
 | Relay accepted | The relay acknowledged the message. Downstream delivery and reading are outside Wardstack's visibility. |
 | Receiver accepted | The webhook receiver returned success. Verify downstream processing there if needed. |
 
-The worker checks for unresolved final failures after the first batch and every 15 minutes in watch mode. It logs the latest affected active incident ID for local supervision. Use the console for the full status list. These reminders do not depend on successful notification delivery.
+### Local failure reminders
+
+The worker checks for unresolved delivery failures after its first batch, including after a restart, and every 15 minutes in watch mode. Each worker writes at most one local reminder per check. It stays silent when no active incident has a failed destination. A failed read produces an inspection error. A reminder needs no working mail relay or webhook.
+
+The incident number at the start of the line identifies the affected incident with the most recent incident delivery update. That timestamp can change when a sibling route changes. Use `oldest_persistent_incident` to review the longest confirmed failure in [Notification delivery](#delivery-lookup-by-incident-id).
+
+| Log field | Meaning |
+| --- | --- |
+| `unresolved_incidents` | Distinct active incidents with a failed destination in this worker's workspace and location. |
+| `persistent_incidents` | Incidents with a route that reached or exceeded the configured threshold. |
+| `recent_incidents` | Incidents with a known failure age below the threshold. |
+| `unknown_age_incidents` | Incidents with at least one failure whose start time cannot be established. |
+| `threshold_minutes` | The worker's configured threshold in whole minutes. |
+| `oldest_persistent_incident` | Incident ID chosen by the same [oldest route ordering](#persistent-failures-across-pages) as the owner report, or `none`. |
+
+An incident with one recent failure and one persistent failure contributes once to the overall count and once to each applicable category. Do not add category counts together. A recent or unknown failure still triggers a reminder. Scheduled retries, stopped escalations and recovered destinations do not qualify. The reminder omits addresses, destination URLs, route digests and receiver responses.
+
+For 1.45b, deploy matching access and notify binaries and restart watch workers with the same [threshold](#persistent-delivery-failures) as access. The existing [worker grants](#database-grants) cover the incident and route reads. No migration or web update is required. The reminder uses a single scoped query with a three-second deadline. It sends nothing externally and leaves retry policy, quiet periods and escalation schedules unchanged.
+
+### Requeue failed deliveries
 
 A permanent SMTP rejection stops that recipient’s retries. A transient failure allows up to five attempts per recipient. Check for earlier acceptance before retrying. For example, `bin/notify -workspace 1 -location 1 -retry 42 -recipient 2` resets only failed recipient 2. Omit `-recipient` to requeue all failed regular email recipients of that active incident. The command resets their attempt counters without sending. A running worker may claim them immediately. The delivery report supports incident acknowledgement. Requeuing is a worker command.
 
@@ -160,7 +179,7 @@ To narrow failures to one incident state, source, type or priority, use [Inciden
 
 In **Notification delivery** or **Current delivery**, check the age beside each failed destination. **Persistent failure** appears when the route reaches the configured threshold. Select **Delivery failed** to inspect that route's history. Use **Refresh** for a new reading. The age is a snapshot and does not advance while the page sits open.
 
-Set `WARDSTACK_DELIVERY_FAILURE_MINUTES` on the access service and restart it to change the threshold. The default is 60 minutes when unset. Use a decimal integer from 1 through 10080 (seven days) without signs, leading zeroes or spaces. Empty and invalid settings prevent startup. Use the same value on every access instance. This setting only changes how the owner views classify failures. It sends no alerts and leaves retries and escalation schedules unchanged.
+Set `WARDSTACK_DELIVERY_FAILURE_MINUTES` consistently on the access service and every notification worker for the location. Restart the services to apply changes. The default is 60 minutes when unset. Use a decimal integer from 1 through 10080 (seven days) without signs, leading zeroes or spaces. Empty and invalid settings prevent access startup and stop normal or watch runs before the first batch. Manual `-retry` exits after requeueing and does not read this setting. The threshold classifies failures in owner views and [local reminders](#local-failure-reminders). It does not delay reminders or change delivery attempts.
 
 The worker writes each route's `updated_at` when it enters the failed state. The report measures whole minutes against the database UTC clock in the same read. A successful sibling can change the incident timestamp without changing this age. **Failure age unknown** means the route timestamp is missing, unusable, in the future or available only as an incident summary. Attempt history alone cannot establish the start of the current failure.
 
