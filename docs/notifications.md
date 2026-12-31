@@ -101,7 +101,7 @@ At or after the deadline the worker can claim a separate escalation message whil
 
 `bin/notify -workspace 1 -location 1` attempts up to ten due deliveries and exits. It can send real email and webhook requests. A nonzero exit may include partial success. Add `-watch` to wait 15 seconds between batches. Use a supervised worker and review its local logs. A queued status alone does not show that the worker is running.
 
-Open **Notification delivery** in the owner console and select **Refresh**. The authenticated `GET /v1/notifications` endpoint returns up to 50 active incidents in the configured scope, failures first. The `more` flag indicates additional rows. Select an incident number to review its evidence and decisions, then return to the refreshed delivery list. The console displays local times. The API uses UTC.
+Open **Notification delivery** in the owner console and select **Refresh**. The authenticated `GET /v1/notifications` endpoint returns up to 50 active incidents per page in the configured scope, failures first. The `more` flag indicates additional rows. Select an incident number to review its evidence and decisions, then return to a fresh read of the same page. The console displays local times. The API uses UTC.
 
 Look for **Private webhook** to check receiver status. The API includes the `webhook` outcome for incidents with a webhook route. For webhook-only incidents, `webhook_only` is true and the top-level status represents that route. With both channels, the top-level outcome describes email. The response omits addresses, route digests and receiver responses.
 
@@ -128,7 +128,7 @@ Ordinary delivery claims cover open, investigating and blocked incidents. Escala
 
 ### Review delivery failures
 
-In **Notification delivery**, select **With failures** to show only affected active incidents. Select **All incidents** to clear the filter. The selection survives **Refresh** and returning from an incident review. Changing the filter uses the loaded report and sends no request.
+In **Notification delivery**, select **With failures** to show only affected active incidents. Select **All incidents** to clear the filter. The selection survives page changes, **Refresh** and returning from an incident review. Changing the filter uses the loaded report and sends no request.
 
 The buttons count incidents once each. **Failed routes** counts the failed destinations for those incidents. For example, one incident with two failed recipients and a failed webhook adds one incident and three failed routes.
 
@@ -140,7 +140,17 @@ The buttons count incidents once each. **Failed routes** counts the failed desti
 
 **Partial failure** means that at least one delivery failed while another was accepted, queued, sending or waiting to retry. Expand the recipient list or **Delivery history** to inspect attempts. A scheduled retry alone does not count as a failure. The counts describe current outcomes and can change when a retry succeeds or review stops an escalation.
 
-The summary covers at most 50 active incidents. A notice appears when more exist. Deploy the updated web bundle with the existing notification API. The [dashboard examples](preview.md#review-delivery-failures) stay local. No new grant, migration, worker setting or change to sending behavior is required.
+### Delivery report pagination
+
+Use **Next** and **Previous** to browse active incidents. Longer lists repeat the controls at the bottom. Counts and **With failures** apply only to the current page. When no deliveries on that page failed, you can still change pages or select **All incidents**. **Refresh** returns to page one and keeps your filter.
+
+Each page is a fresh read. Retries, acknowledgements and incident closures can move records between pages. If a page becomes empty, use **Previous** or **Refresh**. Refresh before reconciling changes across pages.
+
+The owner API keeps `items` and `more`. When another page exists, pass the returned `next` value as the only query parameter in `GET /v1/notifications?cursor=<next>`. The cursor belongs to the current owner session, workspace and location. An invalid cursor returns HTTP 400. Start again without a cursor. Sign in again if the session has expired.
+
+The service orders incidents by failure, delivery state, most recent update and descending incident ID. Missing update times come last within a state. All recipients for an incident stay together. The [attempt history](#delivery-history-by-route) has separate page controls.
+
+Deploy the updated access service and web bundle. An older service can report more incidents without providing a cursor, in which case only the first page is available. The [dashboard examples](preview.md#review-delivery-failures) use local data. No new grants, migrations or worker changes are required.
 
 ### Delivery history by route
 

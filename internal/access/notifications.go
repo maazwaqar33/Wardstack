@@ -2,7 +2,10 @@ package access
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"net/http"
+	"net/url"
 	"time"
 )
 
@@ -36,18 +39,70 @@ type deliveryOutcome struct {
 	Updated  *time.Time `json:"updated_at,omitempty"`
 }
 
+// Use the incident's sort keys, never the displayed recipient or webhook
+// outcome. Those can differ even when the incident has not changed.
+type deliveryCursor struct {
+	Failed  bool
+	State   int
+	Updated *time.Time
+	ID      uint64
+}
+
+func (s *Server) deliveryAfter(raw string, binding []byte) (deliveryCursor, error) {
+	var after deliveryCursor
+	if raw == "" {
+		return after, nil
+	}
+	if len(raw) > 1024 {
+		return after, badCase
+	}
+	params, err := url.ParseQuery(raw)
+	if err != nil || len(params) != 1 || len(params["cursor"]) != 1 {
+		return after, badCase
+	}
+	value := params.Get("cursor")
+	token, err := base64.RawURLEncoding.Strict().DecodeString(value)
+	if err != nil || len(token) < s.vault.Overhead() || base64.RawURLEncoding.EncodeToString(token) != value {
+		return after, badCase
+	}
+	plain, err := s.vault.Open(nil, nil, token, binding)
+	if err != nil || json.Unmarshal(plain, &after) != nil || after.ID == 0 || after.State < 1 || after.State > 5 {
+		return after, badCase
+	}
+	return after, nil
+}
+
 // Keep failures first. Only expose status codes, never relay replies or mailboxes.
 func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
-	if _, err := s.watermark(ctx, s.sessionDigest(cookie(r, sessionCookie))); err != nil {
+	session := s.sessionDigest(cookie(r, sessionCookie))
+	if _, err := s.watermark(ctx, session); err != nil {
 		reply(w, nil, err)
 		return
 	}
+	binding := append(append(s.binding(), "/delivery-report/v1/"...), session...)
+	after, err := s.deliveryAfter(r.URL.RawQuery, binding)
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	args := []any{s.workspace, s.location}
+	seek := ""
+	if after.ID != 0 {
+		// ENUM ordering uses the declaration index. Descending timestamps
+		// put NULL last, with the descending ID breaking ties including NULL.
+		seek = ` WHERE has_failure < ? OR (has_failure = ? AND
+ (state_order > ? OR (state_order = ? AND (
+ (? IS NOT NULL AND (notify_updated_at IS NULL OR notify_updated_at < ?))
+ OR (notify_updated_at <=> ? AND id < ?)))))`
+		args = append(args, after.Failed, after.Failed, after.State, after.State,
+			after.Updated, after.Updated, after.Updated, after.ID)
+	}
 	// Limit incidents before joining recipient rows, so a page never splits
 	// a partially failed incident. The scheduler can still be retrying a sibling.
-	rows, err := s.db.QueryContext(ctx, `WITH page AS (
- SELECT id,workspace_id,location_id,version,state,notify_state,notify_attempts,notify_error,notify_next_at,notify_updated_at,
+	rows, err := s.db.QueryContext(ctx, `WITH scoped_incidents AS (
+ SELECT id,workspace_id,location_id,version,state,notify_state,notify_state+0 AS state_order,notify_attempts,notify_error,notify_next_at,notify_updated_at,
  (notify_state='failed' OR EXISTS (SELECT 1 FROM notification_webhooks h
  WHERE h.workspace_id=i.workspace_id AND h.location_id=i.location_id AND h.incident_id=i.id AND h.delivery_state='failed')
  OR EXISTS (SELECT 1 FROM notification_escalations e
@@ -55,8 +110,10 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
  OR EXISTS (SELECT 1 FROM notification_recipients f
  WHERE f.workspace_id=i.workspace_id AND f.location_id=i.location_id AND f.incident_id=i.id AND f.delivery_state='failed')) AS has_failure
  FROM incidents i WHERE workspace_id=? AND location_id=? AND state IN ('open','investigating','blocked')
- ORDER BY has_failure DESC,notify_state,notify_updated_at DESC,id DESC LIMIT 51)
- SELECT p.id,p.version,p.state,COALESCE(r.recipient,1),COALESCE(r.delivery_state,p.notify_state),
+ ), page AS (
+ SELECT * FROM scoped_incidents`+seek+`
+ ORDER BY has_failure DESC,state_order,notify_updated_at DESC,id DESC LIMIT 51)
+ SELECT p.id,p.version,p.state,p.has_failure,p.state_order,p.notify_updated_at,COALESCE(r.recipient,1),COALESCE(r.delivery_state,p.notify_state),
  COALESCE(r.attempts,p.notify_attempts),IF(r.recipient IS NULL,p.notify_error,r.failure),
  IF(r.recipient IS NULL,p.notify_next_at,r.next_at),IF(r.recipient IS NULL,p.notify_updated_at,r.updated_at),
  e.due_at,e.stopped_at,COALESCE(e.delivery_state,''),COALESCE(e.attempts,0),e.failure,e.next_at,e.updated_at,
@@ -67,7 +124,7 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
  ON e.workspace_id=p.workspace_id AND e.location_id=p.location_id AND e.incident_id=p.id
  LEFT JOIN notification_webhooks h
  ON h.workspace_id=p.workspace_id AND h.location_id=p.location_id AND h.incident_id=p.id
- ORDER BY p.has_failure DESC,p.notify_state,p.notify_updated_at DESC,p.id DESC,r.recipient`, s.workspace, s.location)
+ ORDER BY p.has_failure DESC,p.state_order,p.notify_updated_at DESC,p.id DESC,r.recipient`, args...)
 	if err != nil {
 		reply(w, nil, err)
 		return
@@ -76,14 +133,18 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 	result := struct {
 		Items []delivery `json:"items"`
 		More  bool       `json:"more"`
+		Next  string     `json:"next,omitempty"`
 	}{Items: []delivery{}}
+	var last deliveryCursor
 	rank := map[string]int{"failed": 0, "retrying": 1, "sending": 2, "pending": 3, "accepted": 4}
 	for rows.Next() {
 		var d delivery
+		var key deliveryCursor
 		var route recipientOutcome
 		var e escalationOutcome
 		var hook deliveryOutcome
-		if err := rows.Scan(&d.ID, &d.Version, &d.State, &route.Number, &route.Status, &route.Attempts, &route.Reason, &route.Next, &route.Updated,
+		if err := rows.Scan(&d.ID, &d.Version, &d.State, &key.Failed, &key.State, &key.Updated,
+			&route.Number, &route.Status, &route.Attempts, &route.Reason, &route.Next, &route.Updated,
 			&e.Due, &e.Stopped, &e.Status, &e.Attempts, &e.Reason, &e.Next, &e.Updated,
 			&d.WebhookOnly, &hook.Status, &hook.Attempts, &hook.Reason, &hook.Next, &hook.Updated); err != nil {
 			reply(w, nil, err)
@@ -93,8 +154,16 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 		if n == 0 || result.Items[n-1].ID != d.ID {
 			if n == 50 {
 				result.More = true
+				plain, err := json.Marshal(last)
+				if err != nil {
+					reply(w, nil, err)
+					return
+				}
+				result.Next = base64.RawURLEncoding.EncodeToString(s.vault.Seal(nil, nil, plain, binding))
 				break
 			}
+			key.ID = d.ID
+			last = key
 			d.deliveryOutcome = route.deliveryOutcome
 			if e.Due != nil {
 				d.Escalation = &e

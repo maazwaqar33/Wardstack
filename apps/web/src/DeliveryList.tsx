@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Delivery, Report } from "./Delivery";
 
 export function webhookOutcome(item: Delivery) {
@@ -43,17 +43,46 @@ function failedRoutes(item: Delivery) {
   };
 }
 
+type Paging = {
+  page: number;
+  previous: () => void;
+  next?: () => void;
+  busy?: boolean;
+};
+
+function DeliveryPager({ page, previous, next, busy }: Paging) {
+  return (
+    <div
+      className="delivery-pager"
+      role="group"
+      aria-label="Delivery report pages"
+    >
+      <button type="button" disabled={busy || page === 1} onClick={previous}>
+        <ChevronLeft size={16} aria-hidden="true" /> Previous
+      </button>
+      <span aria-current="page" aria-live="polite" aria-atomic="true">
+        Page {page}
+      </span>
+      <button type="button" disabled={busy || !next} onClick={next}>
+        Next <ChevronRight size={16} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 export function DeliveryList({
   report,
   failuresOnly,
   setFailuresOnly,
   busy = false,
+  page,
+  previous,
+  next,
   children,
-}: {
+}: Paging & {
   report: Report;
   failuresOnly: boolean;
   setFailuresOnly: (active: boolean) => void;
-  busy?: boolean;
   children: (
     item: Delivery,
     failures: ReturnType<typeof failedRoutes>,
@@ -73,9 +102,20 @@ export function DeliveryList({
     }),
     { email: 0, webhook: 0, escalations: 0 },
   );
-  if (!rows.length) return <p role="status">No active incidents.</p>;
+  if (!rows.length && page === 1)
+    return <p role="status">No active incidents.</p>;
+  const paged = page > 1 || report.more;
+  const pager = paged && (
+    <DeliveryPager page={page} previous={previous} next={next} busy={busy} />
+  );
   return (
     <>
+      {pager}
+      {paged && (
+        <small className="delivery-limit">
+          Counts and filters apply to this page. Failures appear first.
+        </small>
+      )}
       <div
         className="delivery-filters"
         role="group"
@@ -99,14 +139,15 @@ export function DeliveryList({
           <b data-failed={affected.length > 0}>{affected.length}</b>
         </button>
       </div>
-      {report.more && (
+      {report.more && !next && (
         <small className="delivery-limit">
-          Only the first {rows.length} active incidents are included in counts
-          and filters. Failures appear first.
+          More incidents exist. Update the access service to view later pages.
         </small>
       )}
       <div className="delivery-counts" role="status">
-        {affected.length ? (
+        {!rows.length ? (
+          "This page is now empty. Go back or refresh to see current incidents."
+        ) : affected.length ? (
           <>
             <strong>Failed routes</strong>
             <span>
@@ -121,6 +162,8 @@ export function DeliveryList({
               {counts.escalations === 1 ? "escalation" : "escalations"}
             </span>
           </>
+        ) : paged ? (
+          "No failed deliveries on this page."
         ) : (
           "No failed deliveries in this list."
         )}
@@ -143,6 +186,7 @@ export function DeliveryList({
           ))}
         </ul>
       )}
+      {visible.length > 6 && pager}
     </>
   );
 }

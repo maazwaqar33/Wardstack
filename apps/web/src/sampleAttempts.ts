@@ -58,6 +58,17 @@ export const sampleAttempts: Record<string, Attempt[]> = {
     },
     attempt(1, 1, "07:44", "retrying", "unavailable"),
   ],
+  "2045": [attempt(10, 1, "07:40", "accepted")],
+  "2046": [
+    attempt(1, 2, "07:36", "accepted", undefined, "fallback"),
+    attempt(1, 1, "07:35", "retrying", "unavailable"),
+  ],
+  "2047": [
+    attempt(10, 1, "07:31", "accepted"),
+    attempt(1, 1, "07:30", "accepted"),
+  ],
+  "2048": [attempt(1, 1, "07:20", "accepted")],
+  "2049": [attempt(1, 1, "07:10", "accepted")],
 };
 
 const ratings = {

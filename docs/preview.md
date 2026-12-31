@@ -43,7 +43,7 @@ Open the bell or **System health**. Expand **1 of 2 accepted** on INC-1048 to se
 
 [Open the route history example](http://127.0.0.1:5173/#delivery) to start with **INC-2042** expanded. Click **Delivery failed** beside **Private webhook** to see five attempts, newest first. Choose **Escalation** in the history filter to see the rejected escalation. Choose **All recipients** to compare both with the accepted email. Closing the Notifications panel returns to the dashboard.
 
-Open **Notifications** and expand **Delivery failure examples**. Choose **With failures** to see three affected incidents out of four. The [summary](notifications.md#review-delivery-failures) counts one failed email recipient, two webhooks and one escalation. Expand a row for its outcomes.
+Open **Notifications** and expand **Delivery failure examples**. Choose **With failures** to see three affected incidents out of four on page one. The [summary](notifications.md#review-delivery-failures) counts one failed email recipient, two webhooks and one escalation. Expand a row for its outcomes.
 
 | Example | What to look for |
 | --- | --- |
@@ -55,6 +55,8 @@ Open **Notifications** and expand **Delivery failure examples**. Choose **With f
 Expand **Private webhook · Attempt 5** in INC-2042 to see its [event record](notifications.md#delivery-attempt-evidence). In INC-2044, expand **Delivery history** and select **Primary and fallback**. Compare the two first attempts after numbering restarted. Their event IDs differ. The interrupted fallback has a recorded finish and an unknown delivery outcome.
 
 Under **Incident evidence**, expand the reporting gap for source 42. **Other delivery attempts** includes the failed escalation even with the webhook filter selected. INC-2042 has more than four other attempts, so the view flags the limit. Compare the [matching rules](notifications.md#related-incident-evidence) with the backlog in INC-2041 and the denial in INC-2043. INC-2044 has other deliveries but no retained incident event. These examples use local data only.
+
+To try [report pagination](notifications.md#delivery-report-pagination), leave **With failures** selected and choose **Next**. Page two has four incidents and no failures. Choose **Next** again, then **All incidents** to see INC-2049 on the final page. **Previous** returns to page two, where INC-2046 shows a successful fallback after a retry. The demo uses four incidents per full page so you can see the boundaries quickly. The owner report allows 50.
 
 These examples are independent of the INC-1048 retry timer. They make no delivery or owner API requests. Sample event IDs are local to this example.
 

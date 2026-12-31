@@ -44,7 +44,7 @@ export type Delivery = Outcome & {
   webhook?: Outcome;
   webhook_only?: boolean;
 };
-export type Report = { items: Delivery[]; more: boolean };
+export type Report = { items: Delivery[]; more: boolean; next?: string };
 
 const reasons = {
   unavailable: "Relay unavailable",
@@ -267,6 +267,11 @@ export function DeliveryReport({
   const [linked, openCase] = useState<CaseLink | null>(null);
   const restore = useRef("");
   const [report, setReport] = useState<Report | null>(null);
+  const [pages, setPages] = useState<string[]>([]);
+  const page = pages.length + 1;
+  const cursor = pages.at(-1);
+  const heading = useRef<HTMLDivElement>(null);
+  const focusPage = useRef(false);
   const [failuresOnly, setFailuresOnly] = useState(false);
   const [refresh, reload] = useState(0);
   const [error, setError] = useState("");
@@ -274,6 +279,19 @@ export function DeliveryReport({
   const [notice, announce] = useState("");
   const saving = useRef<AbortController | null>(null);
   useEffect(() => () => saving.current?.abort(), []);
+  function navigate(to: string[]) {
+    if (saving.current) return;
+    focusPage.current = true;
+    restore.current = "";
+    announce("");
+    setError("");
+    setReport(null);
+    setPages(to);
+    reload((n) => n + 1);
+  }
+  function previous() {
+    navigate(pages.slice(0, -1));
+  }
   async function acknowledge(item: Delivery) {
     if (saving.current || !item.version || item.state !== "open") return;
     const controller = new AbortController();
@@ -322,37 +340,64 @@ export function DeliveryReport({
     }
   }
   useEffect(() => {
-    if (!report || linked || !restore.current) return;
+    if (linked || (!report && !error)) return;
+    if (focusPage.current) {
+      heading.current?.focus();
+      focusPage.current = false;
+    }
+    if (!report || !restore.current) return;
     const row = document.getElementById("delivery-" + restore.current);
     (row ?? document.getElementById("delivery-refresh"))?.focus();
     restore.current = "";
-  }, [report, linked]);
+  }, [report, error, linked]);
+  const onExpiry = useRef(expired);
+  useEffect(() => {
+    onExpiry.current = expired;
+  }, [expired]);
   useEffect(() => {
     if (linked) return;
     const request = new AbortController();
     async function load() {
       try {
-        const res = await fetch("/v1/notifications", {
+        const query = cursor ? "?" + new URLSearchParams({ cursor }) : "";
+        const res = await fetch("/v1/notifications" + query, {
           cache: "no-store",
           signal: request.signal,
         });
         if (request.signal.aborted) return;
         if (res.status === 403) {
-          expired();
+          onExpiry.current();
+          return;
+        }
+        if (cursor && res.status === 400) {
+          setError(
+            "This page is unavailable. Refresh to start from the first page.",
+          );
           return;
         }
         if (!res.ok) throw Error();
-        const data = await res.json();
-        if (!Array.isArray(data.items)) throw Error();
+        const data: Report = await res.json();
+        if (
+          !Array.isArray(data.items) ||
+          data.items.length > 50 ||
+          typeof data.more !== "boolean" ||
+          (data.more && data.items.length !== 50) ||
+          (data.next !== undefined &&
+            (!data.more ||
+              typeof data.next !== "string" ||
+              !/^[A-Za-z0-9_-]{1,1017}$/.test(data.next) ||
+              data.next === cursor))
+        )
+          throw Error();
         if (!request.signal.aborted) setReport(data);
       } catch {
         if (!request.signal.aborted)
-          setError("Couldn’t load delivery status. Try again.");
+          setError("Couldn’t load delivery status. Refresh to try again.");
       }
     }
     void load();
     return () => request.abort();
-  }, [refresh, expired, linked]);
+  }, [refresh, cursor, linked]);
   if (linked)
     return (
       <Review
@@ -361,6 +406,7 @@ export function DeliveryReport({
           target: linked,
           back() {
             restore.current = linked.id;
+            setError("");
             setReport(null);
             openCase(null);
           },
@@ -368,35 +414,50 @@ export function DeliveryReport({
       />
     );
   const loading = !report && !error;
+  const next = report?.next;
   return (
     <div className="delivery-report">
-      <div className="delivery-tools">
+      <div
+        className="delivery-tools"
+        ref={heading}
+        tabIndex={-1}
+        role="group"
+        aria-label={"Active incidents, page " + page}
+      >
         Active incidents
         <button
           id="delivery-refresh"
-          disabled={loading || busy}
-          onClick={() => {
-            announce("");
-            setError("");
-            setReport(null);
-            reload(refresh + 1);
-          }}
+          disabled={(loading && !cursor) || busy}
+          onClick={() => navigate([])}
         >
           <RefreshCw size={16} />
           Refresh
         </button>
       </div>
-      {loading && <p role="status">Loading delivery status…</p>}
+      {loading && <p role="status">Loading delivery status for page {page}…</p>}
       {notice && (
         <p role="status" className="success">
           {notice}
         </p>
       )}
       {error && <p role="alert">{error}</p>}
+      {error && !report && cursor && (
+        <div className="delivery-tools">
+          <button type="button" onClick={previous}>
+            Previous page
+          </button>
+          <button type="button" onClick={() => navigate(pages)}>
+            Retry page
+          </button>
+        </div>
+      )}
       {report && (
         <>
           <DeliveryList
             report={report}
+            page={page}
+            previous={previous}
+            next={next ? () => navigate([...pages, next]) : undefined}
             failuresOnly={failuresOnly}
             setFailuresOnly={setFailuresOnly}
             busy={busy}
@@ -465,7 +526,7 @@ export function DeliveryReport({
 
 // Fixed examples stay independent of the interactive retry timer below.
 const sampleFailures: Report = {
-  more: false,
+  more: true,
   items: [
     {
       incident: "2041",
@@ -511,14 +572,45 @@ const sampleFailures: Report = {
     },
   ],
 };
+const samplePages: Report[] = [
+  sampleFailures,
+  {
+    more: true,
+    items: [
+      { incident: "2045", status: "accepted", attempts: 1, webhook_only: true },
+      { incident: "2046", status: "accepted", attempts: 2 },
+      {
+        incident: "2047",
+        status: "accepted",
+        attempts: 1,
+        webhook: { status: "accepted", attempts: 1 },
+      },
+      { incident: "2048", status: "accepted", attempts: 1 },
+    ],
+  },
+  {
+    more: false,
+    items: [{ incident: "2049", status: "accepted", attempts: 1 }],
+  },
+];
 
 export function DeliveryExamples({ preview = false }: { preview?: boolean }) {
   const [failuresOnly, setFailuresOnly] = useState(false);
+  const [index, setIndex] = useState(0);
+  const report = samplePages[index];
+  const heading = useRef<HTMLElement>(null);
+  function navigate(to: number) {
+    setIndex(to);
+    heading.current?.focus();
+  }
   return (
     <details className="delivery-report delivery-examples" open={preview}>
-      <summary>Delivery failure examples</summary>
+      <summary ref={heading}>Delivery failure examples</summary>
       <DeliveryList
-        report={sampleFailures}
+        report={report}
+        page={index + 1}
+        previous={() => navigate(index - 1)}
+        next={report.more ? () => navigate(index + 1) : undefined}
         failuresOnly={failuresOnly}
         setFailuresOnly={setFailuresOnly}
       >
@@ -532,7 +624,7 @@ export function DeliveryExamples({ preview = false }: { preview?: boolean }) {
               {failures.total ? (
                 <FailureLabel failures={failures} />
               ) : (
-                <StatusLabel status={item.status} />
+                <StatusLabel status={item.status} webhook={item.webhook_only} />
               )}
             </summary>
             <DeliveryHistory

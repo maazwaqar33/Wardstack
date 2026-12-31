@@ -66,6 +66,42 @@
 .delivery-tools button:hover {
   border-color: currentColor;
 }
+.delivery-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.delivery-pager button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 44px;
+  padding: 0 6px;
+  color: var(--delivery-accent);
+  font-weight: 600;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.delivery-pager button:enabled:hover {
+  background: var(--soft);
+}
+.delivery-pager button:disabled {
+  color: var(--muted);
+  opacity: 0.6;
+  cursor: default;
+}
+.delivery-pager button:focus-visible,
+.delivery-tools[tabindex]:focus-visible {
+  outline: 2px solid var(--delivery-accent);
+  outline-offset: 2px;
+}
+.delivery-report .delivery-pager + .delivery-limit {
+  margin-top: 0;
+}
 .delivery-filters {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
