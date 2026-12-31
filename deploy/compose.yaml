@@ -111,6 +111,24 @@ services:
         source: ${WARDSTACK_ALERT_STATE:-/var/lib/wardstack-delivery-alert}
         target: /var/lib/wardstack-delivery-alert
         bind: { create_host_path: false }
+  delivery-alert-status:
+    <<: *runtime
+    profiles: [alert-status]
+    user: "65008:65008"
+    network_mode: none
+    entrypoint: ["/usr/lib/wardstack/bin/delivery-alert", "-status"]
+    command: []
+    restart: "no"
+    environment:
+      WARDSTACK_ALERT_STATE: /var/lib/wardstack-delivery-alert
+      WARDSTACK_ALERT_ADDR: "${WARDSTACK_ALERT_ADDR:-}"
+      WARDSTACK_WORKSPACE: "${WARDSTACK_WORKSPACE:-0}"
+      WARDSTACK_LOCATION: "${WARDSTACK_LOCATION:-0}"
+      WARDSTACK_DELIVERY_FAILURE_MINUTES: "${WARDSTACK_DELIVERY_FAILURE_MINUTES-60}"
+    volumes:
+      - <<: *private
+        source: ${WARDSTACK_ALERT_STATE:-/var/lib/wardstack-delivery-alert}
+        target: /var/lib/wardstack-delivery-alert
   agent:
     <<: *runtime
     profiles: [agent]

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/netip"
 	"time"
 
 	"github.com/maazwaqar33/Wardstack/internal/secure"
@@ -24,6 +25,12 @@ var (
 type Receiver struct {
 	endpoint  string
 	transport *http.Transport
+}
+
+// EndpointURL also lets offline readers reproduce a destination binding
+// from a validated address without opening any certificate or key files.
+func EndpointURL(address netip.AddrPort, path string) string {
+	return "https://" + address.String() + path
 }
 
 // New pins one private HTTPS endpoint. Callers supply a fixed path.
@@ -75,7 +82,7 @@ func New(addr, ca, cert, key, path string) (*Receiver, error) {
 			return conn, nil
 		},
 	}
-	return &Receiver{endpoint: "https://" + address.String() + path, transport: transport}, nil
+	return &Receiver{endpoint: EndpointURL(address, path), transport: transport}, nil
 }
 
 func (r *Receiver) Endpoint() string { return r.endpoint }

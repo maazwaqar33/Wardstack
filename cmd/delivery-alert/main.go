@@ -1,5 +1,5 @@
-// Command delivery-alert consumes one notify -check observation from a
-// trusted supervisor. It never connects to MySQL or invokes the worker.
+// Command delivery-alert consumes a supervisor observation or inspects
+// local alert state. It never connects to MySQL or invokes the worker.
 package main
 
 import (
@@ -20,6 +20,8 @@ import (
 	"github.com/maazwaqar33/Wardstack/internal/notification"
 	"github.com/maazwaqar33/Wardstack/internal/receiver"
 )
+
+const alertPath = "/v1/wardstack/delivery-alerts"
 
 var (
 	errInvalid     = errors.New("invalid check output, scope or exit status")
@@ -103,11 +105,11 @@ func run(ctx context.Context, in io.Reader, code int) error {
 		return errUnavailable
 	}
 	client, err := receiver.New(os.Getenv("WARDSTACK_ALERT_ADDR"), os.Getenv("WARDSTACK_ALERT_CA"),
-		os.Getenv("WARDSTACK_ALERT_CERT"), os.Getenv("WARDSTACK_ALERT_KEY"), "/v1/wardstack/delivery-alerts")
+		os.Getenv("WARDSTACK_ALERT_CERT"), os.Getenv("WARDSTACK_ALERT_KEY"), alertPath)
 	if err != nil {
 		return errConfig
 	}
-	db, err := openState(os.Getenv("WARDSTACK_ALERT_STATE"))
+	db, err := openState(os.Getenv("WARDSTACK_ALERT_STATE"), false)
 	if err != nil {
 		return errState
 	}
@@ -116,11 +118,30 @@ func run(ctx context.Context, in io.Reader, code int) error {
 }
 
 func main() {
+	status := flag.Bool("status", false, "inspect local alert state as JSON without sending")
 	send := flag.Bool("send", false, "enable independent delivery alerts for this observation")
 	code := flag.Int("check-exit", -1, "exit code of the notify -check command that supplied stdin")
 	flag.Parse()
+	// Explicit false values still select a mode and must never fall through
+	// to a send or allow a check input flag during inspection.
+	var statusSet, inputSet bool
+	flag.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "status":
+			statusSet = true
+		case "send", "check-exit":
+			inputSet = true
+		}
+	})
+	if statusSet {
+		if !*status || inputSet || flag.NArg() != 0 {
+			os.Exit(writeStatus(os.Stdout, statusResult{Status: "invalid_options"}, 2))
+		}
+		result, exit := inspectStatus()
+		os.Exit(writeStatus(os.Stdout, result, exit))
+	}
 	if !*send || flag.NArg() != 0 || *code < 0 || *code > notification.ExitUnavailable {
-		fmt.Fprintln(os.Stderr, "use delivery-alert -send -check-exit CODE with notify -check output on stdin")
+		fmt.Fprintln(os.Stderr, "use delivery-alert -status or -send -check-exit CODE with notify -check output on stdin")
 		os.Exit(2)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

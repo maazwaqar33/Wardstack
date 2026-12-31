@@ -422,6 +422,7 @@ Commands are in `/usr/lib/wardstack/bin`. Each daemon runs as `wardstack-<role>`
 | migrate | maintenance | 65006 | 128 MiB, half a CPU in Compose | Dedicated migration role. Run explicitly, never as a daemon. |
 | notify-check | monitoring | 65007 | 128 MiB, half a CPU in Compose | [Reader settings](notifications.md#provision-the-monitoring-reader), scope IDs and threshold. Runs once. |
 | delivery-alert | delivery-alerts | 65008 | 128 MiB, half a CPU in Compose | Optional [alert sender](notifications.md#independent-failure-alerts) with a separate receiver identity and private writable state. Runs once. |
+| delivery-alert-status | alert-status | 65008 | 128 MiB, half a CPU in Compose | [Offline inspection](#inspect-alert-state-in-compose) under the sender identity with only a read-only state mount. |
 
 The native package provides the `wardstack-notify-check` system user through the sysusers step above. Configure your supervisor to run [the delivery check](notifications.md#read-only-delivery-check) as that user with only `/etc/wardstack/notify-check/service.env` and its files. Use the installed binary at `/usr/lib/wardstack/bin/notify`. The package installs no schedule for the check. Capture its JSON and exit status together.
 
@@ -435,7 +436,7 @@ Native service units and Compose profiles set a 64-task limit, 1,024 file descri
 
 ### Compose services
 
-For Compose, extract the same verified package into a new directory. Use a private, trusted Docker host. Each service uses a numeric non-root identity, read-only root, dropped capabilities, bounded logs and one private configuration mount. The agent also mounts writable state. Verify that the listed IDs are suitable on the host and adapt ownership to any user namespace mapping. Host networking preserves private listener addresses and the source networks used by Wardstack. It shares the host network namespace. Restrict host interfaces and egress independently. See [Compose service settings](https://docs.docker.com/reference/compose-file/services/).
+For Compose, extract the same verified package into a new directory. Use a private, trusted Docker host. Each service uses a numeric non-root identity, read-only root, dropped capabilities and bounded logs. The agent and alert sender each mount private writable state. Verify that the listed IDs are suitable on the host and adapt ownership to any user namespace mapping. Networked services use host networking to preserve private listener addresses and the source networks used by Wardstack. Restrict host interfaces and egress independently. The alert status profile disables networking. See [Compose service settings](https://docs.docker.com/reference/compose-file/services/).
 
 ```sh
 bash deploy/release.sh extract "$version" "$deb" "$TRUSTED_PUBLIC_KEY"
@@ -474,6 +475,18 @@ Preserve the sender exit status. Give each invocation time to finish before star
 Start the core services first. Verify the owner HTTPS endpoint and check the controller logs before starting the agent. If the controller is unavailable at startup, the agent can keep the first sample pending until its next minute tick. Confirm delivery with the coverage reader or owner inventory. A running container alone does not confirm that the sample arrived.
 
 The `mail` profile runs the notification worker for both SMTP and private webhooks. Use `--profile mail` only with approved destinations. For webhooks, set the matching workspace and location IDs in `notify/service.env` as well as in the Compose environment. Mount the issuer, client certificate and private key under `/etc/wardstack/notify` for the worker. Avoid starting all profiles at once. Build solely from the extracted application directory. The image starts from scratch and contains the packaged output. The repository root is excluded from Docker builds. Protect the local image store and record the built image ID.
+
+#### Inspect alert state in Compose
+
+Use the packaged `alert-status` profile to [inspect the last local episode](notifications.md#inspect-local-alert-status). It runs as the sender UID with networking disabled and only the state directory mounted read-only. It skips the sender's environment file and credential mount.
+
+Set `WARDSTACK_WORKSPACE`, `WARDSTACK_LOCATION` and `WARDSTACK_ALERT_ADDR` in the invoking environment. Match the sender's `WARDSTACK_DELIVERY_FAILURE_MINUTES` if it differs from 60. Use the sender's host path for `WARDSTACK_ALERT_STATE` if it differs from `/var/lib/wardstack-delivery-alert`.
+
+```sh
+docker compose --profile alert-status run --rm --no-deps -T delivery-alert-status
+```
+
+The host directory must already exist. A failed mount can prevent the command from producing JSON. For native installations, set the same values including the absolute state path and run `/usr/lib/wardstack/bin/delivery-alert -status` as `wardstack-delivery-alert`.
 
 ### Verify, upgrade and roll back
 

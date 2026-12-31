@@ -205,9 +205,34 @@ Store each `Idempotency-Key` with its authenticated installation and return 2xx 
 
 The sender records the transition and attempt before sending. A transient [receiver result](#receiver-contract) allows up to two retries, after one minute and then five minutes. Each requires a new, timely reading confirming the same state. Retries preserve the original body, observation time and key. No background retry runs. A permanent rejection or the third failed attempt stops retries for that transition. A new opposite transition supersedes the pending one.
 
+#### Inspect local alert status
+
+Run `bin/delivery-alert -status` under the sender identity or use the [isolated Compose profile](integrations.md#inspect-alert-state-in-compose). Supply the sender's `WARDSTACK_ALERT_STATE`, `WARDSTACK_ALERT_ADDR`, `WARDSTACK_WORKSPACE`, `WARDSTACK_LOCATION` and matching `WARDSTACK_DELIVERY_FAILURE_MINUTES` (60 when absent). The address is used only to verify the saved destination. The command needs no certificates, keys, check output or database credentials.
+
+Use `-status` alone. The command opens the existing [bbolt state read-only](https://github.com/etcd-io/bbolt/blob/v1.5.1/db.go) with a one-second lock timeout. It never schedules a retry, contacts the receiver, creates state or advances the last processed time.
+
+| Exit | JSON `status` | Operator action |
+| --- | --- | --- |
+| 0 | `current` | Inspect the episode and any pending transition. The last observation is at most two minutes old. |
+| 1 | `invalid` | Check permissions, file integrity, scope, threshold, endpoint and clock. An observation over five seconds ahead is invalid. |
+| 2 | `invalid_config` or `invalid_options` | Check settings and remove extra arguments, including `-send` and `-check-exit`. |
+| 3 | `missing` | Confirm the state path and whether the sender has processed its first observation. |
+| 4 | `busy` | Retry inspection after the sender releases its lock. |
+| 5 | `stale` | Use the snapshot as history only. Check the schedule and obtain a fresh delivery check. |
+
+Read one JSON line from stdout. Only `current` and `stale` include an `episode`. Treat missing output, malformed JSON and command startup errors as unavailable. A current snapshot can include an active failure or exhausted retries. It describes local processing and cannot confirm receipt.
+
+```json
+{"status":"current","episode":{"workspace":"1","location":"2","threshold_minutes":60,"last_observed_at":"2027-01-01T12:00:00Z","active":true,"pending":{"transition":"persistent","observed_at":"2027-01-01T12:00:00Z","state":"waiting","attempts_remaining":2,"retry_at":"2027-01-01T12:01:00Z"}}}
+```
+
+- `active` stays true from the first persistent failure until confirmed clear. Recent and incomplete checks can advance `last_observed_at` without changing this flag. Unavailable checks leave it unchanged.
+- An absent `pending` means no transition is outstanding locally. Otherwise `persistent` indicates the opening and `clear` indicates recovery. The transition's `observed_at` belongs to the original payload.
+- `waiting` and `due` compare the local clock with `retry_at` in UTC. A retry still requires a fresh confirming reading. `exhausted` has zero attempts remaining and omits `retry_at`. A permanent rejection also ends retries. Reconcile before taking any further action.
+
 #### Operational recovery
 
-Keep `delivery-alert.bolt` on a private persistent volume. The command locks it across the request. Allow one invocation per scope at a time. After a crash, supply a fresh reading. The reserved attempt counts even when the acknowledgement is lost. On exhaustion, compare the owner report and receiver records, then notify the operator through an approved fallback. Continue checking for recovery.
+Keep `delivery-alert.bolt` on a private persistent volume. The sender locks it across the request. Allow one invocation per scope at a time. After a crash, [inspect local status](#inspect-local-alert-status) and supply a fresh reading. The reserved attempt counts even when the acknowledgement is lost. On exhaustion, compare the owner report and receiver records, then notify the operator through an approved fallback. Continue checking for recovery.
 
 Pause the schedule before changing the destination, scope or threshold. Reconcile any open alert first. Preserve the old directory and start a separate directory for the new configuration. A fresh directory loses duplicate suppression and the previous recovery context. Never delete the state file to force a retry. Certificate rotation at the same endpoint preserves the binding. Disable the sender by removing the scheduled handoff. The reader can continue independently.
 

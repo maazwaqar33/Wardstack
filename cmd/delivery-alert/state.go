@@ -16,7 +16,11 @@ import (
 	"github.com/maazwaqar33/Wardstack/internal/receiver"
 )
 
-const maxAttempts = 3
+const (
+	maxAttempts = 3
+	maxAge      = 2 * time.Minute
+	maxSkew     = 5 * time.Second
+)
 
 var (
 	bucket       = []byte("delivery-alert-v1")
@@ -40,26 +44,35 @@ type attempt struct {
 	Next    time.Time
 }
 
-func openState(dir string) (*bolt.DB, error) {
+func openState(dir string, readOnly bool) (*bolt.DB, error) {
+	if !filepath.IsAbs(dir) || filepath.Clean(dir) != dir {
+		return nil, errConfig
+	}
 	st, err := os.Lstat(dir)
-	if err != nil || !filepath.IsAbs(dir) || filepath.Clean(dir) != dir || !st.IsDir() || st.Mode().Perm() != 0700 {
+	if err != nil {
+		return nil, err
+	}
+	if !st.IsDir() || st.Mode().Perm() != 0700 {
 		return nil, errState
 	}
 	path := filepath.Join(dir, "delivery-alert.bolt")
 	st, err = os.Lstat(path)
-	if !os.IsNotExist(err) && (err != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0077 != 0 || st.Size() == 0) {
+	if err != nil && (readOnly || !os.IsNotExist(err)) {
+		return nil, err
+	}
+	if err == nil && (!st.Mode().IsRegular() || st.Mode().Perm()&0077 != 0 || st.Size() == 0) {
 		return nil, errState
 	}
-	// Hold the exclusive lock across the request, but never a write transaction.
-	return bolt.Open(path, 0600, &bolt.Options{Timeout: time.Second, MaxSize: 8 << 20})
+	// A status reader takes a shared lock. Only the sender can create the file.
+	return bolt.Open(path, 0600, &bolt.Options{ReadOnly: readOnly, Timeout: time.Second, MaxSize: 8 << 20})
 }
 
-func binding(client *receiver.Receiver, r notification.CheckResult) [32]byte {
-	return sha256.Sum256([]byte(fmt.Sprintf("%s/%d/%d/%d", client.Endpoint(), r.Workspace, r.Location, r.Threshold)))
+func binding(endpoint string, r notification.CheckResult) [32]byte {
+	return sha256.Sum256([]byte(fmt.Sprintf("%s/%d/%d/%d", endpoint, r.Workspace, r.Location, r.Threshold)))
 }
 
-func (s *episode) load(db *bolt.DB, client *receiver.Receiver, r notification.CheckResult) error {
-	want := binding(client, r)
+func (s *episode) load(db *bolt.DB, endpoint string, r notification.CheckResult) error {
+	want := binding(endpoint, r)
 	return db.View(func(tx *bolt.Tx) error {
 		b := tx.Bucket(bucket)
 		if b == nil {
@@ -75,7 +88,7 @@ func (s *episode) load(db *bolt.DB, client *receiver.Receiver, r notification.Ch
 		if p := s.Pending; p != nil {
 			status, code := p.Reading.Classify()
 			if p.Count < 1 || p.Count > maxAttempts || p.Next.IsZero() || p.Reading.Observed.IsZero() ||
-				p.Reading.Observed.After(s.Last) || binding(client, p.Reading) != want || status != p.Reading.Status ||
+				p.Reading.Observed.After(s.Last) || binding(endpoint, p.Reading) != want || status != p.Reading.Status ||
 				(s.Active && code != notification.ExitPersistent) || (!s.Active && code != notification.ExitClear) {
 				return errState
 			}
@@ -104,14 +117,14 @@ func (s *episode) save(db *bolt.DB) error {
 
 func process(ctx context.Context, db *bolt.DB, client *receiver.Receiver, r notification.CheckResult) error {
 	var s episode
-	if s.load(db, client, r) != nil {
+	if s.load(db, client.Endpoint(), r) != nil {
 		return errState
 	}
 	if ctx.Err() != nil {
 		return errUnavailable
 	}
 	now := time.Now().UTC()
-	if !r.Observed.After(s.Last) || now.Sub(r.Observed) > 2*time.Minute || r.Observed.Sub(now) > 5*time.Second {
+	if !r.Observed.After(s.Last) || now.Sub(r.Observed) > maxAge || r.Observed.Sub(now) > maxSkew {
 		return errStale
 	}
 	s.Last = r.Observed
