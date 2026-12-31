@@ -25,6 +25,8 @@ Use the search field in a list header to narrow the current results. On phones, 
 
 In **Assets**, open **db-replica-02** for an open gap older than 24 hours. **queue-04** shows why a late receipt can leave a gap open. Expand **Earlier gaps** on **edge-gw-02** for previous recoveries. Compare **auth-srv-01** (certificate rotation) with **web-node-126** (access revoked). **cache-node-008** shows the ten-row limit. **prod-api-01** has no recorded gaps and **cache-node-128** has unavailable history. These examples make no requests to the [owner reporting history](integrations.md#source-reporting-history).
 
+Select **Gap opened** on **db-replica-02** to see the last report and detection rule. On **edge-gw-02**, expand **Gap closed** to see the recovery, then compare it with **auth-srv-01** for rotation. Use **Earlier gaps** for another opening and closure. The sample [event records](integrations.md#reporting-gap-evidence) are generated locally. Their IDs are for illustration only.
+
 ### Review agent access
 
 Open **Access reviews** in the sidebar or phone menu. The sample starts with two due agents. Source 12 has no captured heartbeat. Flag it for missing evidence and open **Flagged → History** to see the recorded decision. **Review again** captures a new example without waiting for the next interval. In **All agents**, choose a schedule for source 24 and select **Start review**.

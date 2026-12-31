@@ -298,6 +298,7 @@ export function Inventory({
   history,
   sample = false,
   owner = false,
+  onExpiry,
   findings,
   children,
 }: {
@@ -306,6 +307,7 @@ export function Inventory({
   findings?: Assessment;
   sample?: boolean;
   owner?: boolean;
+  onExpiry?: () => void;
 }) {
   const { versions, assessment } = history;
   const [latest] = versions;
@@ -321,6 +323,9 @@ export function Inventory({
         <ReportingHistory
           history={history.reporting}
           assessedAt={assessment.assessed_at}
+          sample={sample}
+          source={history.source}
+          onExpiry={onExpiry}
         />
       )}
       <ReadingCoverage

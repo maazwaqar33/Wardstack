@@ -4,7 +4,7 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 
 ## Contributor handoff
 
-**Current module · Source inventory.** The latest implementation is [1.37a](#source-reporting-history--31-december-2026). **Next proposed implementation · 1.37b, reporting gap evidence.** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Source inventory.** The latest implementation is [1.37b](#reporting-gap-evidence--31-december-2026). **Next proposed implementation · 1.38a, notification delivery failures.** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -29,21 +29,22 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 | 1.36b · [Reading coverage](integrations.md#reading-coverage) | Implemented, acceptance pending | Compare current approval with CPU, memory and queue disk readings in the existing inventory view. Deploy matching access and web builds. |
 | 1.36c · Inventory acceptance | Deferred | Verify [counter and evidence boundaries](#collector-health--31-december-2026), role isolation, late receipts, [reading permission changes](#reading-coverage--31-december-2026) and mobile use. |
 | 1.37a · [Source reporting history](integrations.md#source-reporting-history) | Implemented, acceptance pending | Owners can review an open gap and recent closures in inventory. Deploy matching access and web builds. |
-| 1.37b · Reporting gap evidence | Proposed next | Let owners inspect retained opening and closure events directly from each gap. |
-| 1.37c · Reporting history acceptance | Deferred | Exercise [window limits and access](#source-reporting-history--31-december-2026), expired events and keyboard navigation. |
+| 1.37b · [Reporting gap evidence](integrations.md#reporting-gap-evidence) | Implemented, acceptance pending | Open the retained detection or closure record directly in owner inventory. Deploy matching access and web builds. |
+| 1.37c · Reporting history acceptance | Deferred | Exercise [window limits and access](#source-reporting-history--31-december-2026), [expired events](#reporting-gap-evidence--31-december-2026) and keyboard navigation. |
+| 1.38a · Notification delivery failures | Proposed next | Show which delivery routes failed and let owners narrow the existing delivery list to affected incidents. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 1.37b
+### Pick up 1.38a
 
-1. Use the existing event references in [incident evidence](../internal/access/incidents.go) as a guide. Attach scoped opening and closure references to [owner reporting history](../internal/access/reporting.go) when available.
-2. Reuse [EventReference](../apps/web/src/EventTimeline.tsx) inside [Reporting history](../apps/web/src/ReportingHistory.tsx). Load evidence on demand and leave the owner on the selected source.
-3. Check owner authorization on each read. Handle expired evidence, session expiry, source changes and a gap closing during a recheck. Keep operators and the sample dashboard isolated from owner event data.
-4. Use existing records only. Document the data boundaries, sample examples, rollout and remaining checks in this handoff and the integration guide.
+1. Review the [delivery query](../internal/access/notifications.go) and [owner delivery list](../apps/web/src/Delivery.tsx). Distinguish failed email recipients, webhooks and active escalation attempts.
+2. Add a compact summary and a failure filter in the existing list. Count affected incidents once even if several routes failed. Keep partial failures visible while other recipients are retrying.
+3. Explain when the visible list is limited. Keep stopped escalations separate and avoid exposing destinations, relay replies or worker settings.
+4. Use existing owner reads and isolated examples. Keep delivery behavior unchanged. Document rollout and remaining checks in this handoff and the [notification guide](notifications.md).
 
-For acceptance later, cover open and closed events, expiry, incorrect source or location, clock changes, keyboard navigation and narrow screens.
+For acceptance later, include mixed outcomes, stopped escalations, legacy email, webhook-only delivery, the 50-incident boundary, session expiry, keyboard use and narrow screens.
 
 | Area | Entry point |
 | --- | --- |
@@ -58,7 +59,7 @@ For acceptance later, cover open and closed events, expiry, incorrect source or 
 | Delivery and recovery | [Worker](../cmd/notify/queue.go), [delivery report](../internal/access/notifications.go), [restore summary](../cmd/archive/delivery.go) and [incident pages](../cmd/archive/delivery_page.go) |
 | Response preview | [Server policy](../internal/access/response.go), [client checks](../apps/web/src/responseSafeguards.ts), [shared preview](../apps/web/src/ResponsePreview.tsx) and [owner workflow](incidents.md#preview-a-response) |
 | Source inventory | [Inventory query](../internal/access/inventory.go), [reading permissions](../apps/web/src/readingPermissions.ts), [coverage table](../apps/web/src/Inventory.tsx) and [owner counters](../apps/web/src/CollectorHealth.tsx) |
-| Reporting history | [Gap reconciliation](../internal/store/gaps.go), [heartbeat recovery](../internal/store/heartbeat.go), [owner query](../internal/access/reporting.go) and [gap list](../apps/web/src/ReportingHistory.tsx) |
+| Reporting history | [Gap reconciliation](../internal/store/gaps.go), [heartbeat recovery](../internal/store/heartbeat.go), [owner query](../internal/access/reporting.go), [gap list](../apps/web/src/ReportingHistory.tsx) and [event lookup](../internal/access/normalized.go) |
 
 With each milestone push, update this handoff and the relevant module guide in the same commit. Record the next task, migration and permission changes, remaining checks and any rollout limits. Add verification evidence to the phase checklist only after the checks run. Keep local working notes and private fixtures out of Git.
 
@@ -80,7 +81,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [reporting gap evidence](#pick-up-137b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [notification delivery failures](#pick-up-138a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -363,6 +364,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Reporting gap evidence · 31 December 2026
+
+Milestone 1.37b adds [opening and closure records](integrations.md#reporting-gap-evidence) to the existing owner inventory view. Each expansion reads a single retained event through the owner API. Refreshing inventory rechecks expanded records. [Sample assets](preview.md#review-reporting-history) use local examples. Deploy matching access and web builds. No migration, permission, collector or retention change is needed.
+
+Acceptance remains deferred under 1.37c. Verify matching source, scope, event type, gap ID, timestamps and closure reason. Cover stale and expired references, older services, session expiry, source changes during a read, nested disclosures, closure during a recheck, operator exclusion and sample isolation. Check keyboard and mobile behavior. Verified totals are unchanged.
 
 ## Source reporting history · 31 December 2026
 

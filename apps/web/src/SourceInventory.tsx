@@ -299,6 +299,10 @@ export function SourceInventory({
               history={result.history}
               findings={result.assessment}
               owner={owner}
+              onExpiry={() => {
+                clear();
+                expired();
+              }}
             >
               <InventoryDecisions
                 readOnly={readOnly}

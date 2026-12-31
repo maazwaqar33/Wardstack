@@ -282,6 +282,16 @@ An empty list cannot establish continuous coverage. A source may lack a baseline
 
 Deploy the access service and web bundle together. The lookup uses the existing [incident grants](incidents.md#run-detection-in-an-isolated-installation) for `signal_gaps` and the source indexes from migration 032. No new migration, permission, agent change or retention change is required. Rolling back the view leaves stored gaps untouched.
 
+#### Reporting gap evidence
+
+Select **Gap opened** or **Gap closed** in [Reporting history](#source-reporting-history) to inspect that event without leaving inventory. The opening includes the last report before detection. A closure shows the recorded reason. Use **Copy event ID** to look up the same record in the [event timeline](#event-timeline). An open gap has only an opening record.
+
+The owner inventory response supplies `opening_event_id` and, for closed gaps, `closure_event_id`. Both reference the same retained gap. Expanding a row requests only that event through `GET /v1/events/normalized?id=…`. The service checks the owner session and installation scope on every read. The console checks the source, transition, timestamp and evidence reference before showing the result. No event copy is stored.
+
+Refreshing inventory also refreshes expanded evidence. A gap that closes gains a closure row on the next lookup. Collapsing the record or switching sources cancels the pending read. If retention removed a gap after the inventory lookup, refresh inventory to see the remaining records. A session expiry clears the selection and requires sign-in.
+
+Deploy matching access and web builds. An older service can supply gap times without event references. The console then keeps the timestamps visible and marks the records unavailable. No new migration, grant, collection or retention setting is needed.
+
 ### Collector health
 
 In **Inventory history**, choose a source and select **View inventory**. The owner sees **Collector health** alongside capacity readings. Use **Refresh inventory** or the existing minute recheck to update the snapshot. No new polling or agent settings are required. Inventory viewer and reviewer sessions omit the collector fields.

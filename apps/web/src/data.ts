@@ -167,6 +167,7 @@ const previewTime = Date.now();
 function sampleHistory(index: number, gap: boolean, age: number): History {
   const at = (seconds: number) =>
     new Date(previewTime - seconds * 1000).toISOString();
+  const source = String(index + 1);
   function reporting(): History["reporting"] {
     const opened = (seconds: number) => ({
       last_seen: at(seconds + 120),
@@ -260,6 +261,12 @@ function sampleHistory(index: number, gap: boolean, age: number): History {
     } else versions.push(snapshot(age, 60, arch, cpus));
   }
   const latest = versions[0];
+  const history = reporting();
+  history?.gaps.forEach((gap, i) => {
+    const key = (index + 1) * 100 + i;
+    gap.opening_event_id = "ws1:1:1:gap.opened:" + key;
+    if (gap.closed_at) gap.closure_event_id = "ws1:1:1:gap.closed:" + key;
+  });
   function queueCounts(previous: boolean) {
     if (index === 3 && !previous) return {};
     if (index === 1)
@@ -280,7 +287,8 @@ function sampleHistory(index: number, gap: boolean, age: number): History {
   }
   return {
     versions,
-    reporting: reporting(),
+    source,
+    reporting: history,
     readings: gap ? undefined : index === 2 ? 0 : 7,
     coverage: latest?.latest_revision
       ? {

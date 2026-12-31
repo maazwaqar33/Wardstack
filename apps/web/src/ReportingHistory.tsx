@@ -1,5 +1,7 @@
 import { ChevronDown, RadioTower } from "lucide-react";
+import { useState } from "react";
 import { Timestamp, duration } from "./CollectorHealth";
+import { EventReference, type TimelineEvent } from "./EventTimeline";
 
 const reasons = {
   reporting: "Reporting resumed",
@@ -8,6 +10,8 @@ const reasons = {
 };
 
 type Gap = {
+  opening_event_id?: string;
+  closure_event_id?: string;
   last_seen: string;
   opened_at: string;
   closed_at?: string;
@@ -23,6 +27,20 @@ function validTime(value: string) {
   return typeof value === "string" && Number.isFinite(Date.parse(value));
 }
 
+function validReferences(gap: Gap) {
+  const opening = gap.opening_event_id;
+  if (opening === undefined) return gap.closure_event_id === undefined;
+  return (
+    typeof opening === "string" &&
+    /^ws1:[1-9]\d{0,19}:[1-9]\d{0,19}:gap\.opened:[1-9]\d{0,19}$/.test(
+      opening,
+    ) &&
+    (gap.closure_event_id === undefined ||
+      (!!gap.closed_at &&
+        gap.closure_event_id === opening.replace("gap.opened", "gap.closed")))
+  );
+}
+
 function validHistory({ gaps, limited }: ReportingWindow) {
   return (
     Array.isArray(gaps) &&
@@ -33,6 +51,7 @@ function validHistory({ gaps, limited }: ReportingWindow) {
       (gap, i) =>
         validTime(gap?.last_seen) &&
         validTime(gap.opened_at) &&
+        validReferences(gap) &&
         (gap.closed_at === undefined
           ? i === 0 && gap.resolution === undefined
           : validTime(gap.closed_at) &&
@@ -43,13 +62,103 @@ function validHistory({ gaps, limited }: ReportingWindow) {
   );
 }
 
-function GapRecord({ gap, assessedAt }: { gap: Gap; assessedAt: string }) {
+type Lookup = {
+  assessedAt: string;
+  source?: string;
+  sample: boolean;
+  onExpiry?: () => void;
+};
+
+function GapTransition({
+  gap,
+  lookup,
+  closed = false,
+}: {
+  gap: Gap;
+  lookup: Lookup;
+  closed?: boolean;
+}) {
+  const { source, sample, onExpiry, assessedAt } = lookup;
+  const at = closed ? gap.closed_at : gap.opened_at;
+  if (!at) return null;
+  const type = closed ? "gap.closed" : "gap.opened";
+  const label = closed ? "Gap closed" : "Gap opened";
+  const id = closed ? gap.closure_event_id : gap.opening_event_id;
+  const summary = (
+    <>
+      <span>{label}</span>
+      <Timestamp iso={at} />
+      <ChevronDown size={15} aria-hidden="true" />
+    </>
+  );
+  if (source && id) {
+    if (sample) {
+      const recovered = gap.resolution === "reporting";
+      const event: TimelineEvent = {
+        version: 1,
+        id,
+        type,
+        source,
+        workspace: "1",
+        location: "1",
+        recorded_at: at,
+        action: closed ? (gap.resolution ?? "unknown") : "missing",
+        outcome: !closed ? "attention" : recovered ? "success" : "recorded",
+        risk: !closed ? "high" : recovered ? "low" : "unknown",
+        evidence: {
+          collection: "signal_gaps",
+          key: id.slice(id.lastIndexOf(":") + 1),
+          rule_version: 1,
+          last_seen: closed ? undefined : gap.last_seen,
+        },
+      };
+      return <EventReference sample={event}>{summary}</EventReference>;
+    }
+    if (onExpiry) {
+      const matches = (event: TimelineEvent) =>
+        event.type === type &&
+        event.source === source &&
+        event.recorded_at === at &&
+        event.evidence.collection === "signal_gaps" &&
+        id ===
+          [
+            "ws1",
+            event.workspace,
+            event.location,
+            type,
+            event.evidence.key,
+          ].join(":") &&
+        (closed
+          ? !gap.resolution || event.action === gap.resolution
+          : event.evidence.last_seen === gap.last_seen);
+      return (
+        <EventReference
+          id={id}
+          expired={onExpiry}
+          matches={matches}
+          refreshKey={assessedAt}
+        >
+          {summary}
+        </EventReference>
+      );
+    }
+  }
+  return (
+    <div className="gap-heading">
+      <span>{label}</span>
+      <Timestamp iso={at} />
+      <span>Record unavailable</span>
+    </div>
+  );
+}
+
+function GapRecord({ gap, lookup }: { gap: Gap; lookup: Lookup }) {
   const open = !gap.closed_at;
   const reason = gap.resolution
     ? reasons[gap.resolution]
     : "Closure reason unavailable";
   const elapsed =
-    Date.parse(gap.closed_at ?? assessedAt) - Date.parse(gap.opened_at);
+    Date.parse(gap.closed_at ?? lookup.assessedAt) - Date.parse(gap.opened_at);
   const skew =
     Date.parse(gap.last_seen) > Date.parse(gap.opened_at) || elapsed < 0;
   return (
@@ -70,19 +179,9 @@ function GapRecord({ gap, assessedAt }: { gap: Gap; assessedAt: string }) {
         <dd>
           <Timestamp iso={gap.last_seen} />
         </dd>
-        <dt>Gap opened</dt>
-        <dd>
-          <Timestamp iso={gap.opened_at} />
-        </dd>
-        {gap.closed_at && (
-          <>
-            <dt>Gap closed</dt>
-            <dd>
-              <Timestamp iso={gap.closed_at} />
-            </dd>
-          </>
-        )}
       </dl>
+      <GapTransition gap={gap} lookup={lookup} />
+      <GapTransition gap={gap} lookup={lookup} closed />
       {!open && gap.resolution !== "reporting" && (
         <p className="inventory-note">
           This closure does not confirm that reporting resumed.
@@ -94,11 +193,11 @@ function GapRecord({ gap, assessedAt }: { gap: Gap; assessedAt: string }) {
 
 export function ReportingHistory({
   history,
-  assessedAt,
-}: {
+  ...lookup
+}: Lookup & {
   history?: ReportingWindow;
-  assessedAt: string;
 }) {
+  const [showOlder, setShowOlder] = useState(false);
   if (!history || !validHistory(history)) {
     return (
       <div className="inventory-note">
@@ -124,19 +223,28 @@ export function ReportingHistory({
         <RadioTower size={16} aria-hidden="true" />
         Reporting history
       </div>
-      <GapRecord gap={latest} assessedAt={assessedAt} />
+      <GapRecord
+        key={latest.opening_event_id ?? latest.opened_at}
+        gap={latest}
+        lookup={lookup}
+      />
       {older.length > 0 && (
-        <details>
+        <details
+          open={showOlder}
+          onToggle={(e) => setShowOlder(e.currentTarget.open)}
+        >
           <summary>
             Earlier gaps ({older.length})<ChevronDown size={16} />
           </summary>
-          <ol>
-            {older.map((gap, i) => (
-              <li key={i}>
-                <GapRecord gap={gap} assessedAt={assessedAt} />
-              </li>
-            ))}
-          </ol>
+          {showOlder && (
+            <ol>
+              {older.map((gap) => (
+                <li key={gap.opening_event_id ?? gap.opened_at}>
+                  <GapRecord gap={gap} lookup={lookup} />
+                </li>
+              ))}
+            </ol>
+          )}
         </details>
       )}
       {history.limited && (

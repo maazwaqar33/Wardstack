@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
   Bell,
@@ -337,19 +337,26 @@ function LinkedEvent({
   id,
   expired,
   fallback,
+  matches,
 }: {
   id: string;
   expired: () => void;
   fallback?: TimelineEvent;
+  matches?: (event: TimelineEvent) => boolean;
 }) {
   const [refresh, retry] = useState(0);
-  const { page, error } = useEvents(
-    new URLSearchParams({ id, related: "1" }).toString(),
-    expired,
-    refresh,
-  );
+  // A scoped disclosure needs only the selected record. The incident and
+  // timeline views also show related events.
+  const query = new URLSearchParams({ id });
+  if (!matches) query.set("related", "1");
+  const { page, error } = useEvents(query.toString(), expired, refresh);
   const event = page?.events[0];
-  if (page && event?.id !== id) return <small>Evidence unavailable</small>;
+  if (page && (!event || event.id !== id || (matches && !matches(event))))
+    return (
+      <small role="alert">
+        Evidence does not match this record. Refresh the view.
+      </small>
+    );
   return (
     <>
       {event ? (
@@ -365,8 +372,10 @@ function LinkedEvent({
           </button>
         </div>
       ) : !page ? (
-        <small role="status">Loading related events…</small>
-      ) : page.related ? (
+        <small role="status">
+          {matches ? "Loading event…" : "Loading related events…"}
+        </small>
+      ) : matches ? null : page.related ? (
         <Connections links={page.related} />
       ) : (
         <small>Related events unavailable.</small>
@@ -375,21 +384,35 @@ function LinkedEvent({
   );
 }
 
-export function EventReference({
-  id,
-  expired,
-}: {
-  id: string;
-  expired: () => void;
-}) {
+type ReferenceProps = { children?: ReactNode } & (
+  | { sample: TimelineEvent }
+  | {
+      id: string;
+      expired: () => void;
+      matches?: (event: TimelineEvent) => boolean;
+      refreshKey?: string;
+    }
+);
+
+export function EventReference(props: ReferenceProps) {
   const [open, expand] = useState(false);
   return (
     <details
       className="linked-event"
       onToggle={(e) => expand(e.currentTarget.open)}
     >
-      <summary>Event record</summary>
-      {open && <LinkedEvent id={id} expired={expired} />}
+      <summary>{props.children ?? "Event record"}</summary>
+      {open &&
+        ("sample" in props ? (
+          <Evidence event={props.sample} />
+        ) : (
+          <LinkedEvent
+            key={props.refreshKey ?? props.id}
+            id={props.id}
+            expired={props.expired}
+            matches={props.matches}
+          />
+        ))}
     </details>
   );
 }

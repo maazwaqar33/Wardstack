@@ -128,9 +128,60 @@
   margin: 4px 0 10px;
 }
 .reporting-history li .collector-times {
-  margin-bottom: 0;
+  margin-bottom: 6px;
+}
+.gap-record .linked-event > summary {
+  display: grid;
+  grid-template-columns: auto 1fr 15px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 0;
+  border-top: 1px solid var(--rule);
+}
+.gap-record .linked-event > summary time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 450;
+  color: var(--muted);
+  text-align: right;
+}
+.gap-record .linked-event > summary:hover span {
+  text-decoration: underline;
+}
+.gap-record .event-evidence {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 12px;
+}
+.gap-record .linked-event [role="alert"] {
+  color: var(--error, #b02245);
+  margin-bottom: 8px;
+}
+.gap-record .linked-event [role="alert"] button {
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 600;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
 }
 @container (max-width: 330px) {
+  .gap-record .linked-event > summary {
+    grid-template-columns: 1fr 15px;
+    gap: 0 6px;
+  }
+  .gap-record .linked-event > summary time {
+    grid-column: 1;
+    text-align: left;
+  }
+  .gap-record .linked-event > summary svg {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .gap-record .linked-event .event-evidence dl {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
   .reporting-history .collector-times {
     grid-template-columns: 1fr;
     gap: 0;
@@ -185,7 +236,7 @@
 .inventory summary svg {
   margin-left: auto;
 }
-.inventory details[open] summary svg {
+.inventory details[open] > summary svg {
   transform: rotate(180deg);
 }
 .inventory ol {
