@@ -28,7 +28,7 @@ Section: admin
 Priority: optional
 Description: Wardstack owner console, Linux agent and local operators
 EOF
-for cmd in access agent archive control-plane coverage detect enroll migrate notify; do
+for cmd in access agent archive control-plane coverage delivery-alert detect enroll migrate notify; do
   src=$stage/bin/$cmd
   [[ -f $src && ! -L $src ]] || exit 1
   readelf -h "$src" | grep 'Machine:.*X86-64' >/dev/null
@@ -99,5 +99,6 @@ for worker in detect notify; do
 done
 # A local supervisor runs the check on demand and collects its JSON and exit code.
 echo 'u wardstack-notify-check - "Wardstack delivery monitor"' >> "$users"
+echo 'u wardstack-delivery-alert - "Wardstack delivery alerts"' >> "$users"
 chmod 0755 "$root"
 dpkg-deb --root-owner-group -Zgzip -z6 --build "$root" "$deb"

@@ -14,29 +14,13 @@ import (
 	"github.com/maazwaqar33/Wardstack/internal/store"
 )
 
-const (
-	exitClear       = 0
-	exitRecent      = 1
-	exitPersistent  = 2
-	exitIncomplete  = 3
-	exitUnavailable = 4
-)
-
-type checkResult struct {
-	Status    string `json:"status"`
-	Workspace uint64 `json:"workspace,string"`
-	Location  uint64 `json:"location,string"`
-	Threshold int    `json:"threshold_minutes"`
-	notification.FailureReading
-}
-
 // Never report zero counts on a failed read or include underlying driver errors.
 func unavailable(out io.Writer, reason string) int {
 	_ = json.NewEncoder(out).Encode(struct {
 		Status string `json:"status"`
 		Reason string `json:"reason"`
 	}{"unavailable", reason})
-	return exitUnavailable
+	return notification.ExitUnavailable
 }
 
 func checkID(raw, setting string) (uint64, bool) {
@@ -68,24 +52,14 @@ func checkDelivery(parent context.Context, out io.Writer, workspace, location st
 		return unavailable(out, "read_failed")
 	}
 
-	result := checkResult{Workspace: ws, Location: loc, Threshold: threshold, FailureReading: reading}
-	var code int
-	// Categories overlap. Never mask a confirmed persistent failure with
-	// another destination's unknown age, or call an unknown age recent.
-	switch {
-	case reading.Persistent > 0:
-		result.Status, code = "persistent", exitPersistent
-	case reading.Unknown > 0:
-		result.Status, code = "incomplete", exitIncomplete
-	case reading.Recent > 0:
-		result.Status, code = "recent", exitRecent
-	case reading.Unresolved == 0:
-		result.Status, code = "clear", exitClear
-	default:
+	result := notification.CheckResult{Workspace: ws, Location: loc, Threshold: threshold, FailureReading: reading}
+	status, code := reading.Classify()
+	if code == notification.ExitUnavailable {
 		return unavailable(out, "read_failed")
 	}
+	result.Status = status
 	if err := json.NewEncoder(out).Encode(result); err != nil {
-		return exitUnavailable
+		return notification.ExitUnavailable
 	}
 	return code
 }

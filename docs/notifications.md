@@ -170,6 +170,47 @@ An unavailable reading contains only `status` and `reason`. Possible reasons are
 
 A clear result can also occur for an unused scope or a queue with only pending deliveries and scheduled retries. Monitor worker liveness separately.
 
+### Independent failure alerts
+
+The optional `delivery-alert` command sends one alert when a scope enters `persistent` and one recovery when it returns to `clear`. The first clear reading is silent. A change in incident count alone does not begin another episode. This covers failed routes in the selected scope. Monitor worker liveness, supervisor outages and failed checks separately.
+
+**Disabled by default.** No scheduler is installed. Run the [read-only check](#read-only-delivery-check) as the reader first. A trusted supervisor captures its standard output and actual process exit code together, including nonzero codes. Pass the original JSON on standard input to the [separate sender identity](integrations.md#native-services) and close the pipe promptly. Under the sender identity the invocation is `bin/delivery-alert -send -check-exit "$check_exit"`. See the [Compose example](integrations.md#compose-services) for the complete handoff. Never interpolate JSON into a shell command or accept readings from an unauthenticated caller.
+
+Use an independent private receiver with its own client identity. Keep its configuration, state and credentials inaccessible to the worker and reader. The sender rejects settings beginning with `WARDSTACK_DB_`, `WARDSTACK_NOTIFY_READER_`, `WARDSTACK_WEBHOOK_` or `WARDSTACK_SMTP_`.
+
+| Sender variable | Value |
+| --- | --- |
+| `WARDSTACK_WORKSPACE`, `WARDSTACK_LOCATION` | Required positive decimal IDs matching the check. |
+| `WARDSTACK_DELIVERY_FAILURE_MINUTES` | Same threshold as the reader. Defaults to 60 when absent. |
+| `WARDSTACK_ALERT_ADDR` | Private or loopback IP and port for the independent receiver. |
+| `WARDSTACK_ALERT_CA`, `WARDSTACK_ALERT_CERT`, `WARDSTACK_ALERT_KEY` | Trusted issuer, client certificate chain and matching private key. Use absolute paths and a private regular key file with mode 0600. The server certificate must cover its IP. |
+| `WARDSTACK_ALERT_STATE` | Dedicated absolute path to a persistent local directory owned by the sender with mode 0700. Use one directory per scope, threshold and endpoint. |
+
+Forward the unmodified check output, at most 4 KiB. The sender verifies the JSON shape, count consistency, scope, threshold, status and exit code. Keep clocks aligned. The UTC database time must be newer than the last processed observation, at most two minutes old and at most five seconds ahead. A valid recent or incomplete observation advances the last processed time without authorizing any send. Unavailable readings have no observation time and leave state unchanged.
+
+| Sender exit | Supervisor action |
+| --- | --- |
+| 0 | No action needed or receiver accepted the transition. Keep checking. |
+| 1 | Read the local error. Check state access, allow a pending retry or reconcile a stopped delivery. |
+| 2 | Correct malformed input, configuration or usage. Capture stdout separately from diagnostics. |
+| 3 | Check unknown failure ages. The existing episode stays open if active. |
+| 4 | Investigate an unavailable check or interrupted run. Never infer recovery. |
+| 5 | Discard stale, repeated or future readings. Inspect clocks and scheduling. |
+
+#### Receiver and retry behavior
+
+The sender posts JSON to `/v1/wardstack/delivery-alerts` with the [private webhook transport](#private-webhook) and a ten-second timeout. Require mutual TLS and authorize the client for its scope. The payload is the original transition reading with `status` of `persistent` or `clear`, workspace, location, threshold, observation time and the four incident counts. It contains no incident IDs or route details.
+
+Store each `Idempotency-Key` with its authenticated installation and return 2xx for accepted duplicates. Apply only newer observations for each scope. A clear transition can supersede an unacknowledged opening, so accept a clear reading even if no opening arrived. A subsequent persistent reading starts a new episode. The sender cannot guarantee exactly-once delivery if a receiver ignores keys.
+
+The sender records the transition and attempt before sending. A transient [receiver result](#receiver-contract) allows up to two retries, after one minute and then five minutes. Each requires a new, timely reading confirming the same state. Retries preserve the original body, observation time and key. No background retry runs. A permanent rejection or the third failed attempt stops retries for that transition. A new opposite transition supersedes the pending one.
+
+#### Operational recovery
+
+Keep `delivery-alert.bolt` on a private persistent volume. The command locks it across the request. Allow one invocation per scope at a time. After a crash, supply a fresh reading. The reserved attempt counts even when the acknowledgement is lost. On exhaustion, compare the owner report and receiver records, then notify the operator through an approved fallback. Continue checking for recovery.
+
+Pause the schedule before changing the destination, scope or threshold. Reconcile any open alert first. Preserve the old directory and start a separate directory for the new configuration. A fresh directory loses duplicate suppression and the previous recovery context. Never delete the state file to force a retry. Certificate rotation at the same endpoint preserves the binding. Disable the sender by removing the scheduled handoff. The reader can continue independently.
+
 ### Local failure reminders
 
 The worker checks for unresolved delivery failures after its first batch, including after a restart, and every 15 minutes in watch mode. Each worker writes at most one local reminder per check. It stays silent when no active incident has a failed destination. A failed read produces an inspection error. A reminder needs no working mail relay or webhook.

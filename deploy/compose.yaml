@@ -92,6 +92,25 @@ services:
       - <<: *private
         source: ${WARDSTACK_CONFIG:-/etc/wardstack}/notify-check
         target: /etc/wardstack/notify-check
+  delivery-alert:
+    <<: *runtime
+    profiles: [delivery-alerts]
+    user: "65008:65008"
+    entrypoint: ["/usr/lib/wardstack/bin/delivery-alert"]
+    command: ["-help"]
+    restart: "no"
+    environment:
+      WARDSTACK_ALERT_STATE: /var/lib/wardstack-delivery-alert
+    env_file:
+      - { path: "${WARDSTACK_CONFIG:-/etc/wardstack}/delivery-alert/service.env", required: false, format: raw }
+    volumes:
+      - <<: *private
+        source: ${WARDSTACK_CONFIG:-/etc/wardstack}/delivery-alert
+        target: /etc/wardstack/delivery-alert
+      - type: bind
+        source: ${WARDSTACK_ALERT_STATE:-/var/lib/wardstack-delivery-alert}
+        target: /var/lib/wardstack-delivery-alert
+        bind: { create_host_path: false }
   agent:
     <<: *runtime
     profiles: [agent]

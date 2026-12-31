@@ -234,3 +234,5 @@ jest.config.*
 /access
 /enroll
 /notify
+/delivery-alert
+*.bolt

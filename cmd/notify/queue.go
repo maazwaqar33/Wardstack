@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"time"
+
+	"github.com/maazwaqar33/Wardstack/internal/receiver"
 )
 
 type queue struct {
@@ -228,7 +230,7 @@ func outcome(attempt int, sendErr error) (string, any, any) {
 	if sendErr == nil {
 		return "accepted", nil, nil
 	}
-	if errors.Is(sendErr, errWebhookRejected) || permanent(sendErr) {
+	if errors.Is(sendErr, receiver.ErrRejected) || permanent(sendErr) {
 		return "failed", "rejected", nil
 	}
 	if attempt >= maxAttempts {

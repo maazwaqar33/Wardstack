@@ -113,7 +113,7 @@ func (p policy) destination(j job, digest []byte) string {
 		if p.hook == nil || p.hook.binding(j) != [32]byte(digest) {
 			return ""
 		}
-		return p.hook.endpoint
+		return p.hook.Endpoint()
 	}
 	if len(p.recipients) == 0 {
 		return ""

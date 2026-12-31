@@ -5,6 +5,7 @@
 !bin/control-plane
 !bin/detect
 !bin/notify
+!bin/delivery-alert
 !bin/migrate
 !bin/coverage
 !bin/enroll

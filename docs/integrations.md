@@ -373,7 +373,7 @@ See [local notification delivery](notifications.md) for the optional worker, own
 
 ## Package and install on Linux
 
-This experimental amd64 package targets Debian-family systems with systemd or Linux Docker Engine and Compose. It includes the nine commands, owner web assets, notices, five service units and a versioned Compose file. MySQL Community 8.4, DNS, certificates, system accounts and private configuration are managed separately. Use an isolated installation. The package contains no customer data, signing key or dashboard entry point. Installation does not initialize MySQL, start services or enable response execution.
+This experimental amd64 package targets Debian-family systems with systemd or Linux Docker Engine and Compose. It includes ten commands, owner web assets, notices, five service units and a versioned Compose file. MySQL Community 8.4, DNS, certificates, system accounts and private configuration are managed separately. Use an isolated installation. The package contains no customer data, signing key or dashboard entry point. Installation does not initialize MySQL, start services or enable response execution.
 
 ### Build and sign
 
@@ -421,8 +421,11 @@ Commands are in `/usr/lib/wardstack/bin`. Each daemon runs as `wardstack-<role>`
 | agent | agent | 65005 | 128 MiB, quarter CPU | [Enrolled agent](#enroll-an-agent), controller address and [queue settings](#buffer-samples-on-linux) |
 | migrate | maintenance | 65006 | 128 MiB, half a CPU in Compose | Dedicated migration role. Run explicitly, never as a daemon. |
 | notify-check | monitoring | 65007 | 128 MiB, half a CPU in Compose | [Reader settings](notifications.md#provision-the-monitoring-reader), scope IDs and threshold. Runs once. |
+| delivery-alert | delivery-alerts | 65008 | 128 MiB, half a CPU in Compose | Optional [alert sender](notifications.md#independent-failure-alerts) with a separate receiver identity and private writable state. Runs once. |
 
 The native package provides the `wardstack-notify-check` system user through the sysusers step above. Configure your supervisor to run [the delivery check](notifications.md#read-only-delivery-check) as that user with only `/etc/wardstack/notify-check/service.env` and its files. Use the installed binary at `/usr/lib/wardstack/bin/notify`. The package installs no schedule for the check. Capture its JSON and exit status together.
+
+For independent alerts, use the separate `wardstack-delivery-alert` system user with its own `/etc/wardstack/delivery-alert/service.env`. Give it a private persistent state directory such as `/var/lib/wardstack-delivery-alert` with mode 0700. Have the trusted supervisor pass the check result to `/usr/lib/wardstack/bin/delivery-alert` under that identity. Keep database credentials, worker files and access to the container runtime out of the sender environment.
 
 Native service units and Compose profiles set a 64-task limit, 1,024 file descriptors and no core dumps per service. These are initial limits for rehearsal. Measure CPU, queue growth, memory pressure, latencies and restart counts before selecting production values. Budget for MySQL separately.
 
@@ -456,6 +459,17 @@ For an optional [delivery check](notifications.md#read-only-delivery-check), pre
 ```sh
 docker compose --profile monitoring run --rm --no-deps -T notify-check
 ```
+
+To opt into [independent alerts](notifications.md#independent-failure-alerts), prepare `delivery-alert/service.env` and the receiver files under the configuration root. Prepare the writable host state directory at `/var/lib/wardstack-delivery-alert` or override the host path with `WARDSTACK_ALERT_STATE`. Inside the container the path stays fixed. Use an isolated receiver for rehearsal. The following example **can send a real alert**. Run it only from an approved supervisor. The default sender command displays help.
+
+```sh
+check_exit=0
+reading=$(docker compose --profile monitoring run --rm --no-deps -T notify-check) || check_exit=$?
+printf '%s\n' "$reading" | docker compose --profile delivery-alerts run --rm --no-deps -T \
+  delivery-alert -send -check-exit "$check_exit"
+```
+
+Preserve the sender exit status. Give each invocation time to finish before starting another. Neither profile starts the notification worker.
 
 Start the core services first. Verify the owner HTTPS endpoint and check the controller logs before starting the agent. If the controller is unavailable at startup, the agent can keep the first sample pending until its next minute tick. Confirm delivery with the coverage reader or owner inventory. A running container alone does not confirm that the sample arrived.
 

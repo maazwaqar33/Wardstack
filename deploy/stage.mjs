@@ -39,6 +39,7 @@ const targets = [
   "agent",
   "detect",
   "notify",
+  "delivery-alert",
   "archive",
   "migrate",
   "coverage",
