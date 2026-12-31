@@ -29,12 +29,18 @@ const labels = {
   failed: "Delivery failed",
 };
 type Status = keyof typeof labels;
+type FailureAge = {
+  minutes: number;
+  threshold_minutes: number;
+  persistent: boolean;
+};
 type Outcome = {
   status: Status;
   attempts: number;
   reason?: keyof typeof reasons;
   next_at?: string;
   updated_at?: string;
+  failure_age?: FailureAge;
 };
 type Recipient = Outcome & { number: number };
 type Escalation = Outcome & { due_at: string; stopped_at?: string };
@@ -181,6 +187,55 @@ function when(value: string) {
     timeStyle: "short",
   });
 }
+
+function formatFailureMinutes(minutes: number) {
+  if (!minutes) return "<1m";
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  return [
+    days && days + "d",
+    hours && hours + "h",
+    minutes % 60 && (minutes % 60) + "m",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+function RouteAge({ age }: { age?: FailureAge }) {
+  const meetsThreshold = age && age.minutes >= age.threshold_minutes;
+  if (
+    !age ||
+    !Number.isSafeInteger(age.minutes) ||
+    age.minutes < 0 ||
+    !Number.isSafeInteger(age.threshold_minutes) ||
+    age.threshold_minutes < 1 ||
+    age.persistent !== meetsThreshold
+  )
+    return (
+      <span
+        className="delivery-age"
+        title="No reliable start time for this failure"
+      >
+        Failure age unknown
+      </span>
+    );
+  return (
+    <span
+      className="delivery-age"
+      data-persistent={age.persistent}
+      title={
+        "Measured at last read. Persistent at " +
+        formatFailureMinutes(age.threshold_minutes) +
+        " or longer."
+      }
+    >
+      <Clock3 size={13} aria-hidden="true" />
+      {age.persistent ? "Persistent failure · " : "Failed for "}
+      {formatFailureMinutes(age.minutes)}
+    </span>
+  );
+}
+
 function OutcomeDetails({
   item,
   webhook = false,
@@ -191,6 +246,7 @@ function OutcomeDetails({
   const descriptions = webhook ? webhookReasons : reasons;
   return (
     <>
+      {item.status === "failed" && <RouteAge age={item.failure_age} />}
       <small>
         {item.attempts} {item.attempts === 1 ? "attempt" : "attempts"}
         {item.reason && " · " + descriptions[item.reason]}
@@ -650,7 +706,16 @@ export function DeliveryReport({
   );
 }
 
-// Fixed examples stay independent of the interactive retry timer below.
+// Fixed examples stay independent of the browser clock and live service.
+function sampleFailureTiming(updated_at: string) {
+  const observed = Date.parse("2026-12-31T10:30:02Z");
+  const minutes = Math.floor((observed - Date.parse(updated_at)) / 60000);
+  return {
+    updated_at,
+    failure_age: { minutes, threshold_minutes: 60, persistent: minutes >= 60 },
+  };
+}
+
 const sampleDeliveries: Delivery[] = [
   {
     incident: "2041",
@@ -658,7 +723,13 @@ const sampleDeliveries: Delivery[] = [
     attempts: 1,
     recipients: [
       { number: 1, status: "accepted", attempts: 1 },
-      { number: 2, status: "failed", attempts: 1, reason: "rejected" },
+      {
+        number: 2,
+        status: "failed",
+        attempts: 1,
+        reason: "rejected",
+        ...sampleFailureTiming("2026-12-31T09:59:02Z"),
+      },
       { number: 3, status: "retrying", attempts: 2, reason: "unavailable" },
     ],
   },
@@ -667,12 +738,18 @@ const sampleDeliveries: Delivery[] = [
     state: "open",
     status: "accepted",
     attempts: 1,
-    webhook: { status: "failed", attempts: 5, reason: "unavailable" },
+    webhook: {
+      status: "failed",
+      attempts: 5,
+      reason: "unavailable",
+      ...sampleFailureTiming("2026-12-31T10:16:02Z"),
+    },
     escalation: {
       status: "failed",
       attempts: 1,
       reason: "rejected",
       due_at: "2026-12-31T09:00:00Z",
+      ...sampleFailureTiming("2026-12-31T09:00:02Z"),
     },
   },
   {

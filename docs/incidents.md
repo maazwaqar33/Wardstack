@@ -41,7 +41,9 @@ After you inspect an incident, returning to the list loads the page again and fo
 
 Open an incident in the owner console. For an **Open**, **In review** or **Blocked** incident, **Current delivery** shows the latest email, webhook and escalation outcomes below the decision and assignment controls. Select **Delivery failed** beside a destination to open **Delivery history** for that route. Expand the recipients to compare individual email outcomes. The existing decision menu remains the place to start or change review.
 
-Use **Refresh** in Current delivery to recheck the routes without closing history. If the incident changed or left the active list, select **Reload incident** to read its latest state. Resolved and dismissed incidents retain access to [attempt history](notifications.md#delivery-history-by-route). A failed status lookup leaves history and review controls available. See [how current status is matched](notifications.md#current-delivery-in-incident-details).
+Each failed destination shows its [failure age](notifications.md#persistent-delivery-failures) when known. **Persistent failure** means that route reached the configured threshold at the last read. Use **Refresh** in Current delivery to recheck the routes without closing history.
+
+If the incident changed or left the active list, select **Reload incident** to read its latest state. Resolved and dismissed incidents retain access to [attempt history](notifications.md#delivery-history-by-route). A failed status lookup leaves history and review controls available. See [how current status is matched](notifications.md#current-delivery-in-incident-details).
 
 ## Blocked review
 

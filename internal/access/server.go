@@ -23,6 +23,7 @@ import (
 )
 
 type Config struct {
+	FailureMinutes      int
 	AccountFiles        *os.Root
 	StorageFiles        *os.Root
 	DB                  *sql.DB
@@ -36,6 +37,7 @@ type Config struct {
 }
 
 type Server struct {
+	failureMinutes        int
 	accountFiles          *os.Root
 	storageFiles          *os.Root
 	db                    *sql.DB
@@ -59,6 +61,12 @@ var throttled = errors.New("too many attempts")
 var domain = regexp.MustCompile("^[a-z0-9][a-z0-9.-]*[a-z0-9]$")
 
 func New(c Config) (*Server, error) {
+	if c.FailureMinutes == 0 {
+		c.FailureMinutes = 60
+	}
+	if c.FailureMinutes < 1 || c.FailureMinutes > 7*24*60 {
+		return nil, errors.New("delivery failure threshold must be between 1 and 10080 minutes")
+	}
 	u, err := url.Parse(c.Origin)
 	if err != nil || u.Scheme != "https" || u.User != nil || c.Origin != "https://"+u.Host || !domain.MatchString(u.Hostname()) || c.Location == 0 || c.Workspace == 0 || !c.Network.IsValid() || !c.Agents.IsValid() {
 		return nil, errors.New("invalid management origin or scope")
@@ -80,6 +88,7 @@ func New(c Config) (*Server, error) {
 	s := &Server{db: c.DB, web: web, origin: c.Origin, host: u.Host, workspace: c.Workspace, location: c.Location, network: c.Network, agents: c.Agents,
 		vault: vault, page: c.Page, requests: rate.NewLimiter(10, 30), enrollments: rate.NewLimiter(5, 10), streams: make(chan struct{}, 8), capacity: make(chan struct{}, 2), flows: make(map[string]*flow)}
 	s.seed = maphash.MakeSeed()
+	s.failureMinutes = c.FailureMinutes
 	s.accountFiles = c.AccountFiles
 	s.storageFiles = c.StorageFiles
 	for i := range s.buckets {

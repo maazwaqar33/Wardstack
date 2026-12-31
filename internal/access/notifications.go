@@ -33,11 +33,32 @@ type recipientOutcome struct {
 }
 
 type deliveryOutcome struct {
-	Status   string     `json:"status"`
-	Attempts int        `json:"attempts"`
-	Reason   *string    `json:"reason,omitempty"`
-	Next     *time.Time `json:"next_at,omitempty"`
-	Updated  *time.Time `json:"updated_at,omitempty"`
+	Status     string              `json:"status"`
+	Attempts   int                 `json:"attempts"`
+	Reason     *string             `json:"reason,omitempty"`
+	Next       *time.Time          `json:"next_at,omitempty"`
+	Updated    *time.Time          `json:"updated_at,omitempty"`
+	FailureAge *deliveryFailureAge `json:"failure_age,omitempty"`
+}
+
+type deliveryFailureAge struct {
+	Minutes          int  `json:"minutes"`
+	ThresholdMinutes int  `json:"threshold_minutes"`
+	Persistent       bool `json:"persistent"`
+}
+
+// Only a current route row records when that route entered the failed state.
+// The incident mirror may have advanced when another recipient changed.
+func (o *deliveryOutcome) measureFailure(now time.Time, threshold int) {
+	if o.Status != "failed" || o.Updated == nil || o.Updated.IsZero() || o.Updated.After(now) {
+		return
+	}
+	elapsed := now.Sub(*o.Updated)
+	if !o.Updated.Add(elapsed).Equal(now) {
+		return // The interval was outside the range of time.Duration.
+	}
+	minutes := int(elapsed / time.Minute)
+	o.FailureAge = &deliveryFailureAge{Minutes: minutes, ThresholdMinutes: threshold, Persistent: minutes >= threshold}
 }
 
 // Use the incident's sort keys, never the displayed recipient or webhook
@@ -168,7 +189,8 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
  COALESCE(r.attempts,p.notify_attempts),IF(r.recipient IS NULL,p.notify_error,r.failure),
  IF(r.recipient IS NULL,p.notify_next_at,r.next_at),IF(r.recipient IS NULL,p.notify_updated_at,r.updated_at),
  e.due_at,e.stopped_at,COALESCE(e.delivery_state,''),COALESCE(e.attempts,0),e.failure,e.next_at,e.updated_at,
- COALESCE(h.webhook_only,0),COALESCE(h.delivery_state,''),COALESCE(h.attempts,0),h.failure,h.next_at,h.updated_at
+ COALESCE(h.webhook_only,0),COALESCE(h.delivery_state,''),COALESCE(h.attempts,0),h.failure,h.next_at,h.updated_at,
+ r.recipient IS NOT NULL,UTC_TIMESTAMP(6)
  FROM page p LEFT JOIN notification_recipients r
  ON r.workspace_id=p.workspace_id AND r.location_id=p.location_id AND r.incident_id=p.id
  LEFT JOIN notification_escalations e
@@ -195,12 +217,18 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 		var route recipientOutcome
 		var e escalationOutcome
 		var hook deliveryOutcome
+		var recordedRecipient bool
+		var observed time.Time
 		if err := rows.Scan(&d.ID, &d.Version, &d.State, &key.Failed, &key.State, &key.Updated,
 			&route.Number, &route.Status, &route.Attempts, &route.Reason, &route.Next, &route.Updated,
 			&e.Due, &e.Stopped, &e.Status, &e.Attempts, &e.Reason, &e.Next, &e.Updated,
-			&d.WebhookOnly, &hook.Status, &hook.Attempts, &hook.Reason, &hook.Next, &hook.Updated); err != nil {
+			&d.WebhookOnly, &hook.Status, &hook.Attempts, &hook.Reason, &hook.Next, &hook.Updated,
+			&recordedRecipient, &observed); err != nil {
 			reply(w, nil, err)
 			return
+		}
+		if recordedRecipient && !d.WebhookOnly {
+			route.measureFailure(observed, s.failureMinutes)
 		}
 		n := len(result.Items)
 		if n == 0 || result.Items[n-1].ID != d.ID {
@@ -219,9 +247,13 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 			last = key
 			d.deliveryOutcome = route.deliveryOutcome
 			if e.Due != nil {
+				if d.State == "open" && e.Stopped == nil {
+					e.measureFailure(observed, s.failureMinutes)
+				}
 				d.Escalation = &e
 			}
 			if hook.Status != "" {
+				hook.measureFailure(observed, s.failureMinutes)
 				d.Webhook = &hook
 			}
 			if d.WebhookOnly {
@@ -241,6 +273,9 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 	for i := range result.Items {
 		if len(result.Items[i].Recipients) == 1 {
 			result.Items[i].Recipients = nil
+		} else if len(result.Items[i].Recipients) > 1 {
+			// The rollup is not a destination and has no single start time.
+			result.Items[i].FailureAge = nil
 		}
 	}
 	reply(w, result, rows.Err())

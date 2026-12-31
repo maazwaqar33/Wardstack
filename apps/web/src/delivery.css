@@ -287,6 +287,24 @@
 .delivery-report small {
   font-size: 12px;
 }
+.delivery-report .delivery-age {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  max-width: 100%;
+  margin-block: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.delivery-report .delivery-age[data-persistent="true"] {
+  color: var(--error, var(--dismiss, #a62643));
+  background: color-mix(in srgb, currentColor 8%, var(--surface));
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-weight: 650;
+}
 .delivery-history {
   font-size: 13px;
   line-height: 1.5;

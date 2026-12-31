@@ -42,6 +42,7 @@ Set the following environment variables for the access command. Address values u
 | WARDSTACK_ENROLL_ADDR, WARDSTACK_AGENT_NETWORK | Separate enrollment listener and permitted agent network |
 | WARDSTACK_WORKSPACE, WARDSTACK_LOCATION | Fixed positive numeric scope IDs |
 | WARDSTACK_WEB_DIR | Absolute path to the built apps/web/dist directory |
+| WARDSTACK_DELIVERY_FAILURE_MINUTES | Optional [persistent failure threshold](notifications.md#persistent-delivery-failures) for the owner console. Default 60 minutes. Accepts 1 through 10080 whole minutes. |
 | WARDSTACK_ACCOUNT_DIR | Optional absolute directory for prepared WSA1 exports, private to the access service. Leave unset to disable scheduled reads. |
 | WARDSTACK_STORAGE_DIR | Optional private local directory containing [database and archive capacity readings](recovery.md#storage-pressure) for this workspace and location. Give access a read-only mount. Leave unset to disable host readings. |
 | WARDSTACK_CERT, WARDSTACK_KEY, WARDSTACK_AGENT_CA | Server certificate, private key and trusted agent CA |

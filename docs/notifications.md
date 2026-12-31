@@ -146,6 +146,20 @@ The incident list preserves priority order. The delivery report puts affected in
 
 To narrow failures to one incident state, source, type or priority, use [Incident review → With failures](incidents.md#filter-by-delivery-failure). Both views apply the same current route rule before pagination.
 
+### Persistent delivery failures
+
+In **Notification delivery** or **Current delivery**, check the age beside each failed destination. **Persistent failure** appears when the route reaches the configured threshold. Select **Delivery failed** to inspect that route's history. Use **Refresh** for a new reading. The age is a snapshot and does not advance while the page sits open.
+
+Set `WARDSTACK_DELIVERY_FAILURE_MINUTES` on the access service and restart it to change the threshold. The default is 60 minutes when unset. Use a decimal integer from 1 through 10080 (seven days) without signs, leading zeroes or spaces. Empty and invalid settings prevent startup. Use the same value on every access instance. This setting only changes how the owner views classify failures. It sends no alerts and leaves retries and escalation schedules unchanged.
+
+The worker writes each route's `updated_at` when it enters the failed state. The report measures whole minutes against the database UTC clock in the same read. A successful sibling can change the incident timestamp without changing this age. **Failure age unknown** means the route timestamp is missing, unusable, in the future or available only as an incident summary. Attempt history alone cannot establish the start of the current failure.
+
+Requeuing clears the current age. A later terminal failure starts a new interval. Scheduled retries and recovered routes have no failure age. A failed escalation qualifies only while the incident is open and its timer has not stopped. Closing hides the incident. Reopening can reveal a retained email or webhook failure whose age includes the closed interval. A stopped escalation stays stopped.
+
+The owner report and direct lookup include `failure_age` for a failed route with known timing. It contains `minutes`, `threshold_minutes` and `persistent`. Equality qualifies. Read individual recipients for multi-recipient email. The combined email status has no age. A webhook-only incident mirrors the webhook at the top level and counts once. An absent age on a failure means unknown, even for older access services.
+
+Deploy access before web. No migration, additional database grants or worker changes are required. The [local examples](preview.md#review-delivery-failures) use a fixed observation time.
+
 ### Delivery report pagination
 
 Use **Next** and **Previous** to browse up to 50 matching incidents per page. Longer lists repeat the controls at the bottom. **Refresh** returns to page one and keeps your filter. If no active incident has a failed route, select **All incidents** to see other outcomes.

@@ -87,6 +87,12 @@ func run() error {
 		return err
 	}
 	var c access.Config
+	if value, ok := os.LookupEnv("WARDSTACK_DELIVERY_FAILURE_MINUTES"); ok {
+		c.FailureMinutes, err = strconv.Atoi(value)
+		if err != nil || c.FailureMinutes < 1 || strconv.Itoa(c.FailureMinutes) != value {
+			return errors.New("WARDSTACK_DELIVERY_FAILURE_MINUTES must be a positive whole number of minutes")
+		}
+	}
 	c.Origin = get("WARDSTACK_ORIGIN")
 	c.Network, err = secure.Network(get("WARDSTACK_MANAGEMENT_NETWORK"))
 	if err != nil {

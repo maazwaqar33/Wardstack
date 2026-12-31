@@ -52,6 +52,8 @@ Open **Notifications** and expand **Delivery failure examples**. Page one shows 
 | INC-2043 | Only a webhook failed. No email was configured. |
 | INC-2044 | Switch to **All incidents** to see the stopped escalation. Its prior failure is excluded. |
 
+Compare [failure ages](notifications.md#persistent-delivery-failures) at the fixed sample time of 10:30:02 UTC on 31 December 2026. In INC-2042 the webhook has failed for 14 minutes and the escalation for 1 hour 30 minutes. Only the escalation meets the one-hour threshold. INC-2043 has attempt history but no current route timestamp, so its age is unknown. The stopped escalation in INC-2044 has no age label.
+
 Expand **Private webhook · Attempt 5** in INC-2042 to see its [event record](notifications.md#delivery-attempt-evidence). In INC-2044, expand **Delivery history** and select **Primary and fallback**. Compare the two first attempts after numbering restarted. Their event IDs differ. The interrupted fallback has a recorded finish and an unknown delivery outcome.
 
 Under **Incident evidence**, expand the reporting gap for source 42. **Other delivery attempts** includes the failed escalation even with the webhook filter selected. INC-2042 has more than four other attempts, so the view flags the limit. Compare the [matching rules](notifications.md#related-incident-evidence) with the backlog in INC-2041 and the denial in INC-2043. INC-2044 has other deliveries but no retained incident event. These examples use local data only.
