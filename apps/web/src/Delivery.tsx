@@ -9,7 +9,12 @@ import {
 } from "lucide-react";
 import type { CaseLink, OwnerResponses } from "./OwnerResponses";
 import { DeliveryHistory, RouteHistoryLink } from "./DeliveryHistory";
-import { DeliveryLookup } from "./DeliveryLookup";
+import {
+  DeliveryLookup,
+  formatFailureMinutes,
+  type Lookup,
+  type Persistence,
+} from "./DeliveryLookup";
 import { sampleAttempts } from "./sampleAttempts";
 import {
   DeliveryFilters,
@@ -58,6 +63,7 @@ export type Report = {
   more: boolean;
   next?: string;
   failures_only?: boolean;
+  persistence?: Persistence;
 };
 
 const reasons = {
@@ -186,19 +192,6 @@ function when(value: string) {
     dateStyle: "medium",
     timeStyle: "short",
   });
-}
-
-function formatFailureMinutes(minutes: number) {
-  if (!minutes) return "<1m";
-  const days = Math.floor(minutes / 1440);
-  const hours = Math.floor((minutes % 1440) / 60);
-  return [
-    days && days + "d",
-    hours && hours + "h",
-    minutes % 60 && (minutes % 60) + "m",
-  ]
-    .filter(Boolean)
-    .join(" ");
 }
 
 function RouteAge({ age }: { age?: FailureAge }) {
@@ -418,7 +411,8 @@ export function DeliveryReport({
   const restore = useRef("");
   const [report, setReport] = useState<Report | null>(null);
   const [pages, setPages] = useState<string[]>([]);
-  const [incident, setIncident] = useState("");
+  const [lookup, setLookup] = useState<Lookup>("");
+  const incident = typeof lookup === "string" ? lookup : lookup.incident;
   const page = pages.length + 1;
   // A lookup temporarily replaces the list, leaving its position and filter intact.
   const cursor = incident ? undefined : pages.at(-1);
@@ -431,14 +425,14 @@ export function DeliveryReport({
   const [notice, announce] = useState("");
   const saving = useRef<AbortController | null>(null);
   useEffect(() => () => saving.current?.abort(), []);
-  function navigate(to: string[], lookup?: string) {
+  function navigate(to: string[], lookup?: Lookup) {
     if (saving.current) return;
     focusPage.current = lookup === undefined;
     restore.current = "";
     announce("");
     setError("");
     setReport(null);
-    setIncident(lookup ?? "");
+    setLookup(lookup ?? "");
     setPages(to);
     reload((n) => n + 1);
   }
@@ -536,7 +530,7 @@ export function DeliveryReport({
         if (data === 400) {
           setError(
             incident
-              ? "Incident lookup is unavailable. Clear the search to return to the report."
+              ? "Incident lookup is unavailable. Return to the report and refresh."
               : failuresOnly && !cursor
                 ? "Failure filtering is unavailable. Choose All incidents or update the access service."
                 : "This page is unavailable. Refresh to start from the first page.",
@@ -548,7 +542,7 @@ export function DeliveryReport({
         if (!request.signal.aborted)
           setError(
             incident
-              ? "Couldn’t load this incident. Select Find to try again."
+              ? "Couldn’t load this incident. Refresh to try again."
               : "Couldn’t load delivery status. Refresh to try again.",
           );
       }
@@ -588,16 +582,18 @@ export function DeliveryReport({
         <button
           id="delivery-refresh"
           disabled={(loading && !cursor) || busy}
-          onClick={() => (incident ? navigate(pages, incident) : navigate([]))}
+          onClick={() => (incident ? navigate(pages, lookup) : navigate([]))}
         >
           <RefreshCw size={16} />
           Refresh
         </button>
       </div>
       <DeliveryLookup
-        incident={incident}
+        value={lookup}
+        report={report}
+        loading={loading}
         busy={busy}
-        lookup={(id) => navigate(pages, id)}
+        change={(value) => navigate(pages, value)}
       />
       {!incident && (
         <DeliveryFilters
@@ -707,8 +703,9 @@ export function DeliveryReport({
 }
 
 // Fixed examples stay independent of the browser clock and live service.
+const sampleObserved = "2026-12-31T10:30:02Z";
 function sampleFailureTiming(updated_at: string) {
-  const observed = Date.parse("2026-12-31T10:30:02Z");
+  const observed = Date.parse(sampleObserved);
   const minutes = Math.floor((observed - Date.parse(updated_at)) / 60000);
   return {
     updated_at,
@@ -716,6 +713,19 @@ function sampleFailureTiming(updated_at: string) {
   };
 }
 
+const sampleEscalation = sampleFailureTiming("2026-12-31T09:00:02Z");
+const samplePersistence: Persistence = {
+  observed_at: sampleObserved,
+  threshold_minutes: sampleEscalation.failure_age.threshold_minutes,
+  incidents: 1,
+  unknown_incidents: 1,
+  oldest: {
+    incident: "2042",
+    recipient: 9,
+    updated_at: sampleEscalation.updated_at,
+    minutes: sampleEscalation.failure_age.minutes,
+  },
+};
 const sampleDeliveries: Delivery[] = [
   {
     incident: "2041",
@@ -749,7 +759,7 @@ const sampleDeliveries: Delivery[] = [
       attempts: 1,
       reason: "rejected",
       due_at: "2026-12-31T09:00:00Z",
-      ...sampleFailureTiming("2026-12-31T09:00:02Z"),
+      ...sampleEscalation,
     },
   },
   {
@@ -787,7 +797,8 @@ const samplePageSize = 4;
 export function DeliveryExamples({ preview = false }: { preview?: boolean }) {
   const [failuresOnly, setFailuresOnly] = useState(false);
   const [index, setIndex] = useState(0);
-  const [incident, lookup] = useState("");
+  const [lookup, setLookup] = useState<Lookup>("");
+  const incident = typeof lookup === "string" ? lookup : lookup.incident;
   const matches = incident
     ? sampleDeliveries.filter((item) => item.incident === incident)
     : failuresOnly
@@ -797,6 +808,7 @@ export function DeliveryExamples({ preview = false }: { preview?: boolean }) {
   const report = {
     items: matches.slice(start, start + samplePageSize),
     more: matches.length > start + samplePageSize,
+    persistence: incident ? undefined : samplePersistence,
   };
   const heading = useRef<HTMLElement>(null);
   function navigate(to: number) {
@@ -806,7 +818,7 @@ export function DeliveryExamples({ preview = false }: { preview?: boolean }) {
   return (
     <details className="delivery-report delivery-examples" open={preview}>
       <summary ref={heading}>Delivery failure examples</summary>
-      <DeliveryLookup incident={incident} lookup={lookup} />
+      <DeliveryLookup value={lookup} change={setLookup} report={report} />
       {!incident && (
         <DeliveryFilters
           failuresOnly={failuresOnly}

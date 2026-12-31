@@ -2,6 +2,7 @@ package access
 
 import (
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
@@ -156,9 +157,27 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 	// Narrow the same active, scoped report before joining any recipients.
 	// Absence, closure and records in another scope all yield an empty list.
 	filter := ""
+	query := s.db.QueryContext
+	var tx *sql.Tx
+	var summary *deliveryPersistence
 	if q.incident != 0 {
 		filter = " AND i.id=?"
 		args = append(args, q.incident)
+	} else {
+		// Keep a single snapshot even for empty pages. An exact lookup never
+		// reads unrelated incidents or exposes report-wide counts.
+		tx, err = s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
+		if err != nil {
+			reply(w, nil, err)
+			return
+		}
+		defer tx.Rollback()
+		summary, err = s.deliverySummary(ctx, tx)
+		if err != nil {
+			reply(w, nil, err)
+			return
+		}
+		query = tx.QueryContext
 	}
 	// Apply the report filter to both the visible keys and the lookahead.
 	// The seek condition must stay grouped under it across all sort keys.
@@ -178,7 +197,7 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 	}
 	// Limit incidents before joining recipient rows, so a page never splits
 	// a partially failed incident. The scheduler can still be retrying a sibling.
-	rows, err := s.db.QueryContext(ctx, `WITH scoped_incidents AS (
+	rows, err := query(ctx, `WITH scoped_incidents AS (
  SELECT id,workspace_id,location_id,version,state,notify_state,notify_state+0 AS state_order,notify_attempts,notify_error,notify_next_at,notify_updated_at,
  `+deliveryFailureSQL+` AS has_failure
  FROM incidents i WHERE workspace_id=? AND location_id=? AND state IN ('open','investigating','blocked')`+filter+`
@@ -204,11 +223,12 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 	result := struct {
-		Items        []delivery `json:"items"`
-		More         bool       `json:"more"`
-		Next         string     `json:"next,omitempty"`
-		FailuresOnly bool       `json:"failures_only,omitempty"`
-	}{Items: []delivery{}, FailuresOnly: q.after.FailuresOnly}
+		Items        []delivery           `json:"items"`
+		More         bool                 `json:"more"`
+		Next         string               `json:"next,omitempty"`
+		FailuresOnly bool                 `json:"failures_only,omitempty"`
+		Persistence  *deliveryPersistence `json:"persistence,omitempty"`
+	}{Items: []delivery{}, FailuresOnly: q.after.FailuresOnly, Persistence: summary}
 	var last deliveryCursor
 	rank := map[string]int{"failed": 0, "retrying": 1, "sending": 2, "pending": 3, "accepted": 4}
 	for rows.Next() {
@@ -226,6 +246,9 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 			&recordedRecipient, &observed); err != nil {
 			reply(w, nil, err)
 			return
+		}
+		if summary != nil {
+			observed = summary.Observed
 		}
 		if recordedRecipient && !d.WebhookOnly {
 			route.measureFailure(observed, s.failureMinutes)
@@ -278,5 +301,12 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 			result.Items[i].FailureAge = nil
 		}
 	}
-	reply(w, result, rows.Err())
+	err = rows.Close()
+	if err == nil {
+		err = rows.Err()
+	}
+	if err == nil && tx != nil {
+		err = tx.Commit()
+	}
+	reply(w, result, err)
 }

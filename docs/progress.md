@@ -1,12 +1,12 @@
 # Wardstack development checklist
 
-Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module testing is deferred by owner request. Release decisions remain in phase order.
+Last reviewed 1 January 2027. **Phases 1 and 2 are in development.** Module testing is deferred by owner request. Release decisions remain in phase order.
 
 ## Contributor handoff
 
 See the [integration history](#integration-history) for incoming branch changes and follow-up work on `main`.
 
-**Current module · Notification delivery.** The latest implementation is [1.44a](#persistent-delivery-failures--31-december-2026). **Next proposed implementation · [1.44b, summarize persistent failures across pages](#pick-up-144b).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Notification delivery.** The latest implementation is [1.44b](#persistent-failure-summary--1-january-2027). **Next proposed implementation · [1.45a, alert owners on the management home screen](#pick-up-145a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -49,18 +49,20 @@ See the [integration history](#integration-history) for incoming branch changes 
 | 1.43b · [Delivery report failure filter](notifications.md#delivery-report-pagination) | Implemented, acceptance pending | Filter across active states before pagination. Counts describe the current page. Update access before web. |
 | 1.43c · Failure filter acceptance | Deferred | Verify both lists across page boundaries, recovery, lookup, cursor isolation and keyboard return. |
 | 1.44a · [Persistent delivery failures](notifications.md#persistent-delivery-failures) | Implemented, acceptance pending | Show each failed route's age when known. Flag persistent failures at the configured threshold. Update access before web. |
-| 1.44b · Persistent failure summary | Proposed next | Count affected incidents across pages and link owners directly to the oldest known persistent failure. |
+| 1.44b · [Persistent failure summary](notifications.md#persistent-failures-across-pages) | Implemented, acceptance pending | Count incidents across pages and open the oldest known persistent route's incident. Update access before web. |
+| 1.44c · Persistence acceptance | Deferred | Check age boundaries, counts, scope, lookup after recovery, keyboard return and query cost. |
+| 1.45a · Owner home alert | Proposed next | Show persistent failures on the authenticated management home screen and link to delivery review. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 1.44b
+### Pick up 1.45a
 
-1. Start with the [owner report](../internal/access/notifications.go) and [route age rules](notifications.md#persistent-delivery-failures). Summarize active incidents across the owner's workspace and location before pagination. Count each affected incident once, retain unknown timing separately and choose the oldest qualifying route with a deterministic tie break.
-2. Use the same database clock and threshold for the summary and the page. Keep work bounded and independent of page length. Avoid one request per route and preserve direct lookup, sort order and cursor scope.
-3. Add a compact notice to [Notification delivery](../apps/web/src/Delivery.tsx). Distinguish report totals from page counts. Reuse direct lookup to inspect the oldest match and preserve the page, filter and keyboard focus on return. Handle recovery between reads. Keep the sample local.
-4. Update the guide and integration history. When testing resumes, check mixed routes, a match beyond page one, ties, incomplete timing, no matches, clock changes and query cost. External alert delivery remains separate.
+1. Reuse the [persistence summary](../internal/access/delivery_summary.go) for a summary-only read in the owner console. Preserve session and location checks. Avoid fetching all the page details on sign-in.
+2. In the [management home screen](../apps/web/src/access.tsx), show a compact alert with the number of affected incidents and a direct path to **Notification delivery**. Keep unknown timing and unavailable data distinct. Leave operator views and dashboard examples independent.
+3. Recheck when returning from delivery review. Preserve keyboard focus, avoid repeated background requests and handle expiry, recovery and interrupted reads. External alert delivery remains separate.
+4. Update the guide and integration history. When testing resumes, check owner isolation, changes during navigation, failed reads, empty results, keyboard access, small screens and query cost.
 
 | Area | Entry point |
 | --- | --- |
@@ -87,7 +89,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 31 December 2026 | `main` | [`076b1fd`](https://github.com/maazwaqar33/Wardstack/commit/076b1fd4fe4905036d7b1f0b8b1b452e54a4f350) → [`c28670e`](https://github.com/maazwaqar33/Wardstack/commit/c28670e96cda310137631eace7b8774744b7533e) | [1.42b](#delivery-failures-in-the-incident-list--31-december-2026) adds the owner list indicator and aligns report ordering with current route outcomes. | Deploy access and web together. Acceptance deferred under 1.42c. Follow-up in [1.43a](#owner-incident-failure-filter--31-december-2026). |
 | 31 December 2026 | `main` | [`0116da1`](https://github.com/maazwaqar33/Wardstack/commit/0116da12e19a4e443982c0bab3906d5156703e91) → [`2d54ab4`](https://github.com/maazwaqar33/Wardstack/commit/2d54ab425de17a39a6675eb239bb9ace5a7daa9f) | [1.43a](#owner-incident-failure-filter--31-december-2026) filters the owner incident list across pages. No additional incoming commits since the previous handoff. | Update access before web. Acceptance deferred. Follow-up in [1.43b](#delivery-report-failure-filter--31-december-2026). |
 | 31 December 2026 | `main` | [`e924356`](https://github.com/maazwaqar33/Wardstack/commit/e924356279a40500c540d4e59c78a8e2b3e5b33f) → [`25a66b8`](https://github.com/maazwaqar33/Wardstack/commit/25a66b8856f4683f7b5997101b853a90a7d4f339) | [1.43b](#delivery-report-failure-filter--31-december-2026) filters the delivery report across pages and keeps direct lookup independent. No incoming branch changes. | Update access before web. Acceptance deferred under 1.43c. Follow-up in [1.44a](#persistent-delivery-failures--31-december-2026). |
-| 31 December 2026 | `main` | [`d4457db`](https://github.com/maazwaqar33/Wardstack/commit/d4457db4d38eae55ab31b1b586d6773e7135afe5) → [`d6fc42a`](https://github.com/maazwaqar33/Wardstack/commit/d6fc42a8a149c7b5ee231db59ba5030ab44daed6) | [1.44a](#persistent-delivery-failures--31-december-2026) adds per-route failure ages and a configurable persistence threshold. No incoming branch changes. | Update access before web. Acceptance deferred. Next proposal is [1.44b](#pick-up-144b) for the cross-page summary. |
+| 31 December 2026 | `main` | [`d4457db`](https://github.com/maazwaqar33/Wardstack/commit/d4457db4d38eae55ab31b1b586d6773e7135afe5) → [`d6fc42a`](https://github.com/maazwaqar33/Wardstack/commit/d6fc42a8a149c7b5ee231db59ba5030ab44daed6) | [1.44a](#persistent-delivery-failures--31-december-2026) adds per-route failure ages and a configurable persistence threshold. No incoming branch changes. | Update access before web. Acceptance deferred. Follow-up in [1.44b](#persistent-failure-summary--1-january-2027). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -109,7 +111,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [the persistent failure summary](#pick-up-144b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [the owner home alert](#pick-up-145a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -205,7 +207,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 
 - [x] Deliver scoped queued notifications through a local TLS receiver with competing workers and bounded retries.
 - [x] Verify outage recovery, accepted-message suppression and delivery status reporting.
-- [ ] Configure approved recipients, escalation schedules, quiet periods and persistent failure alerts. Verify the [incident list indicator](incidents.md#delivery-failures-in-the-incident-list) under 1.42c and cross-page filtering in [Incident review](#owner-incident-failure-filter--31-december-2026) and [Notification delivery](#delivery-report-failure-filter--31-december-2026) under 1.43c. [Failure ages](#persistent-delivery-failures--31-december-2026) are read-only. Persistent alert delivery remains open.
+- [ ] Configure approved recipients, escalation schedules, quiet periods and persistent failure alerts. Verify the [incident list indicator](incidents.md#delivery-failures-in-the-incident-list) under 1.42c and cross-page filtering in [Incident review](#owner-incident-failure-filter--31-december-2026) and [Notification delivery](#delivery-report-failure-filter--31-december-2026) under 1.43c. Verify [route ages](#persistent-delivery-failures--31-december-2026) and the [report summary](#persistent-failure-summary--1-january-2027) under 1.44c. Persistent alert delivery remains open.
 - [ ] Verify the relay and private webhook and document ambiguous deliveries and post-restore reconciliation. Include the [1.34e delivery checks](#delivery-review-after-restore--31-december-2026).
 - [x] Preview case responses with protected-owner checks, impact, cancellation and rollback guidance.
 - [ ] Validate policy restrictions for the last administrator, service dependencies and emergency access. Include the [1.35a evidence checks](#response-preview-safeguards--31-december-2026).
@@ -393,9 +395,17 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
 
+## Persistent failure summary · 1 January 2027
+
+Milestone 1.44b adds an [All pages summary](notifications.md#persistent-failures-across-pages) to the owner report. The [aggregate](../internal/access/delivery_summary.go) counts distinct active incidents with persistent failures and with unknown ages separately. An incident can appear in both counts. The summary and page share a read-only snapshot and the database observation time. Direct lookup skips the aggregate.
+
+The [Oldest shortcut](../apps/web/src/DeliveryLookup.tsx) opens a fresh incident lookup and compares the destination, failure timestamp and persistence status. **Back to report** preserves the page and filter and restores focus. The [local example](preview.md#review-delivery-failures) lets reviewers open INC-2042 from page two. Roll out access before web. No new grants, migrations, worker changes or external alerts are involved.
+
+Acceptance is deferred under 1.44c. Check tied timestamps, mixed known and unknown ages, multiple destinations, webhook-only and legacy routes, stopped escalations, threshold equality, empty and later pages, isolation and simultaneous recovery. Include requeue followed by another failure, keyboard return, narrow screens and query plans at scale. No build, tests or deployment ran. Verified totals are unchanged.
+
 ## Persistent delivery failures · 31 December 2026
 
-Milestone 1.44a shows [failure ages](notifications.md#persistent-delivery-failures) on current recipient, webhook and active escalation outcomes in the report and incident details. The worker records a route's transition to failed in its own update timestamp. The incident summary can move when a sibling changes. The report compares each recorded route against the same database UTC clock in the page query. Missing, future and ambiguous times remain unknown. Refresh for a new reading.
+Milestone 1.44a shows [failure ages](notifications.md#persistent-delivery-failures) on current recipient, webhook and active escalation outcomes in the report and incident details. The worker records a route's transition to failed in its own update timestamp. The incident summary can move when a sibling changes. The report compares each recorded route against a shared database UTC reading. Missing, future and ambiguous times remain unknown. Refresh for a new reading.
 
 Update access before web. The optional [access setting](integrations.md) `WARDSTACK_DELIVERY_FAILURE_MINUTES` defaults to 60 and accepts 1 through 10080. The label is read-only. No alert is sent, and no schema, grant, worker, retry or routing change is needed. The [sample](preview.md#review-delivery-failures) uses a fixed clock.
 

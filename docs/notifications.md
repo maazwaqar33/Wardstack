@@ -160,6 +160,18 @@ The owner report and direct lookup include `failure_age` for a failed route with
 
 Deploy access before web. No migration, additional database grants or worker changes are required. The [local examples](preview.md#review-delivery-failures) use a fixed observation time.
 
+### Persistent failures across pages
+
+In **Notification delivery**, **All pages** shows how many active incidents have at least one persistent failure anywhere in this workspace and location. **This page** still counts the displayed results. Switching between **All incidents** and **With failures** leaves the scope of the summary unchanged. The notice appears when at least one incident has a persistent failure or an unknown failure age.
+
+The summary counts an incident once per category. Two failed recipients past the threshold count as one affected incident. If another destination on that incident has unknown timing, it also counts in the unknown group. These counts can overlap. An unknown age never qualifies a route for the oldest shortcut.
+
+Select **Oldest** to inspect all current routes for the incident with the earliest known persistent failure. Equal timestamps use the lowest incident ID and then the lowest recipient number. The lookup checks the selected destination and failure timestamp again. If the route recovered, was requeued or failed again, review the new outcomes. An incident that closed may no longer appear. **Back to report** reloads the previous page with its filter and returns focus to the shortcut or, if unavailable, to the search field.
+
+Report pages include `persistence` with `observed_at`, `threshold_minutes`, `incidents` and `unknown_incidents`. When a persistent route exists, `oldest` includes the decimal string `incident`, numeric `recipient` (1–8 for email, 9 for escalation, 10 for webhook), `updated_at` and elapsed whole `minutes`. Direct ID lookup omits the summary. The owner service reads one aggregate and one page in a read-only transaction. Both use the same snapshot and database observation time. Refresh to see changes.
+
+Deploy access before web. An older service omits the notice. No new grants, migrations, worker settings or outbound alerts are involved.
+
 ### Delivery report pagination
 
 Use **Next** and **Previous** to browse up to 50 matching incidents per page. Longer lists repeat the controls at the bottom. **Refresh** returns to page one and keeps your filter. If no active incident has a failed route, select **All incidents** to see other outcomes.

@@ -100,6 +100,40 @@
 .delivery-lookup {
   margin-bottom: 10px;
 }
+.delivery-persistence {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--delivery-rule);
+  border-radius: 10px;
+  background: var(--soft);
+}
+.delivery-persistence small {
+  display: block;
+  color: var(--muted);
+}
+.delivery-persistence button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  max-width: 100%;
+  text-align: left;
+  color: var(--delivery-accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.delivery-persistence button:hover {
+  text-decoration: underline;
+}
+.delivery-persistence button:focus-visible {
+  outline: 2px solid var(--delivery-accent);
+  outline-offset: 2px;
+}
 .delivery-search {
   display: flex;
   align-items: center;
