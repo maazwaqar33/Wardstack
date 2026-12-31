@@ -91,7 +91,21 @@ On the sample overview select **Preview response** on a critical row. Other acti
 
 In the owner console, open **Incident review**. Search by type or filter by state, priority, rule and source. Select an incident. **Response preview** shows the policy result and any missing or incomplete evidence before expansion. Expand it to check the scope, protection checks, retained record count, case and policy versions, check time, impact, rollback limits and verification steps. **Cancel preview** or Escape discards the preview and returns focus to the originating control. Changing cases also cancels a pending read. Refresh the list if the incident changes.
 
-For an eligible source with complete evidence, **Rehearse approvals** opens a local exercise. Two fictional reviewers have five minutes. Try the safety checks, simulate a result, then choose a successful check or work through rollback. Leaving the detail discards the exercise. It cannot grant approval or execute a command.
+### Approval rehearsal
+
+For an eligible agent preview, select **Rehearse approvals**. Review as **Ari** and **Sam**, then select **Simulate outcome** and choose **Check passed** or **Check failed**. Both reviewers are fictional. The five-minute window starts once per exercise. The displayed end time uses the browser clock. Reviews stay in memory and cannot authorize or execute a response.
+
+The owner console reads `GET /v1/incidents?id=…` before each vote, simulation and verification result. Each check uses the current owner session and bypasses the browser cache. The case, source, rule, priority, policy, protection checks, proposal and ordered evidence must still match. A new `checked_at` alone is expected. Checks run on those actions, so the open card can still show the last snapshot between interactions. The sample dashboard makes no requests for this exercise.
+
+| What happens | How to continue |
+| --- | --- |
+| A read is pending | Wait for the evidence check or select **Cancel exercise**. Another vote cannot enter while the read is pending. |
+| The evidence changes, the policy becomes incompatible or the read fails or exceeds ten seconds | The exercise clears both votes and explains why. Use **Reload case** to review the latest details before starting over. Expired access returns to the sign-in flow. |
+| The original deadline is reached or the clock moves backwards between checks | The votes expire. **Start again** creates a new window. |
+| Verification fails or the exercise stops after simulation | While the case remains open, use **Verify simulated rollback** before restarting. This step stays local even if the last read failed. |
+| You cancel the preview or leave the case | The exercise and pending read are discarded. Nothing is stored or sent for execution. |
+
+**Test safety checks** simulates conflicts and access restrictions locally. These controls leave the case untouched.
 
 The owner decision menu updates stored incidents. Review **Evidence** and **Owner history** before making a decision. Refresh the list if a version changes. If the reply is lost, check the history before repeating a decision.
 

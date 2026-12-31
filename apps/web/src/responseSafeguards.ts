@@ -56,6 +56,10 @@ export function canRehearse(plan: Plan) {
 
 type Context = {
   incident: {
+    id: string;
+    version: string;
+    priority: number;
+    last_at: string;
     state: string;
     hits: number;
     source?: string;
@@ -70,10 +74,53 @@ type Context = {
     revision?: string;
     last_seen?: string;
     closed_at?: string;
+    resolution?: string;
   }[];
   evidence_partial: boolean;
   response_preview?: OwnerPlan;
 };
+
+// Only fields that describe the selected case, policy and retained evidence
+// bind a rehearsal. checked_at changes on every read. Keep decimal IDs and
+// original timestamps intact, including any sub-millisecond precision.
+export function rehearsalVersion(data: Context): string | null {
+  const { incident: c, response_preview: p } = data;
+  if (!p || !validOwnerPlan(data) || !canRehearse(p)) return null;
+  const g = p.safeguards;
+  return JSON.stringify([
+    c.id,
+    c.version,
+    c.state,
+    c.source,
+    c.rule,
+    c.rule_version,
+    c.priority,
+    c.hits,
+    c.last_at,
+    p.policy_version,
+    p.execution_enabled,
+    p.status,
+    p.proposal,
+    p.reason,
+    p.impact,
+    p.rollback,
+    p.verify,
+    g.last_administrator,
+    g.emergency_access,
+    g.service_dependencies,
+    g.evidence,
+    data.evidence.map((e) => [
+      e.event_id,
+      e.kind,
+      e.at,
+      e.revision,
+      e.pending,
+      e.last_seen,
+      e.closed_at,
+      e.resolution,
+    ]),
+  ]);
+}
 
 // Validate the owner response independently of fictional sample plans. A
 // mismatched build can still show the case without enabling an exercise.
@@ -84,6 +131,13 @@ export function validOwnerPlan(data: Context) {
   if (
     !p ||
     !g ||
+    typeof c.id !== "string" ||
+    !/^[1-9][0-9]*$/.test(c.id) ||
+    typeof c.version !== "string" ||
+    !/^[1-9][0-9]*$/.test(c.version) ||
+    typeof c.last_at !== "string" ||
+    !Number.isFinite(Date.parse(c.last_at)) ||
+    (c.priority !== 1 && c.priority !== 2) ||
     p.policy_version !== 2 ||
     p.execution_enabled !== false ||
     typeof p.checked_at !== "string" ||

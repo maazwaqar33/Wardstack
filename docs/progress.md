@@ -4,7 +4,7 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 
 ## Contributor handoff
 
-**Current module · Response previews.** The latest implementation is [1.35a](#response-preview-safeguards--31-december-2026). **Module acceptance remains deferred.** Continue with 1.35b, keeping the approval exercise local. The table tracks implementation separately from release checks. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Response previews.** The latest implementation is [1.35b](#approval-rehearsal--31-december-2026). **Next proposed implementation · 1.36a, collector health.** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -23,20 +23,22 @@ Last reviewed 31 December 2026. **Phases 1 and 2 are in development.** Module te
 | 1.34d · [Recovery timing](recovery.md#recovery-timing) | Implemented, acceptance pending | Report verified snapshot time, age, elapsed command time and clock warnings. Record the full service recovery during a drill. |
 | 1.34e · [Delivery review after restore](recovery.md#delivery-review-after-restore) | Implemented, acceptance pending | Summarize routes, uncertain attempts and overdue escalations after expiry. Inspect a location in read-only pages before restarting the worker. |
 | 1.35a · [Response preview safeguards](incidents.md#response-safeguards) | Implemented, acceptance pending | Show the three access and service checks alongside evidence quality. Deploy matching access and web builds for policy v2. |
-| 1.35b · Approval rehearsal | Next | Recheck the owner case during the existing local exercise. Clear fictional approvals on changed evidence, stale access or policy conflicts. |
+| 1.35b · [Approval rehearsal](incidents.md#approval-rehearsal) | Implemented, acceptance pending | The owner console rechecks the case before each simulated decision. Votes remain local. No migration or permission change. |
+| 1.35c · Rehearsal acceptance | Deferred | Verify the [failure and timing cases](#approval-rehearsal--31-december-2026) and confirm that the exercise never writes to the installation. |
+| 1.36a · Collector health | Proposed next | Show missing, delayed, refused and quarantined readings for a selected source using existing authorized evidence. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 1.35b
+### Pick up 1.36a
 
-1. Start with [Rehearsal](../apps/web/src/Rehearsal.tsx) and its [local state transitions](../apps/web/src/approvalExercise.ts). The exercise already has two fictional reviewers, a five-minute limit, cancellation, simulated verification and rollback. Its **Change evidence** button simulates a conflict. Today the exercise has no independent check for changes while an owner leaves a case open.
-2. Reuse the owner-only [incident detail read](../apps/web/src/OwnerResponses.tsx) and [policy validation](../apps/web/src/responseSafeguards.ts) before accepting a fictional review or simulated outcome. Compare incident ID, version, state, source, policy version, safeguards and supporting event references. A fresh `checked_at` value alone is expected on every read. Keep the original five-minute deadline.
-3. Clear approvals on changed or unavailable evidence, expired sessions, incompatible policies or a failed recheck. Discard late replies after navigation or cancellation. Keep the reason visible, offer a fresh start and preserve the rollback exercise if a simulated result was already shown.
-4. Keep the sample dashboard entirely local. Do not add stored approvals, command dispatch or execution. The owner decision menu changes actual case records and must remain separate. Update this handoff and the incident guide in the milestone commit.
+1. Review the [heartbeat fields](../internal/access/telemetry.go) and [source inventory](../apps/web/src/SourceInventory.tsx). Reuse the current source and workspace boundaries. Keep owner-only readings out of operator views.
+2. In the existing source view, distinguish missing counters from zero. Show when the last observation was taken and received, and explain pending, refused and quarantined readings separately.
+3. Use retained evidence only. Keep the dashboard on isolated examples. Document data limits, rollout and remaining acceptance checks in this handoff and the integration guide.
+4. Keep deployment and acceptance separate. Record which readings come directly from the agent and where independent evidence is missing.
 
-For acceptance later, exercise duplicate votes, the exact expiry boundary, clock reversal, changed evidence with an unchanged case version, revoked access, delayed replies, cancellation, keyboard focus and simulated rollback. Confirm the only rehearsal traffic is owner-scoped reads. Record results once testing resumes.
+For acceptance later, cover first reports, missing fields, counter resets, delayed receipt, stale data, scope and operator role boundaries.
 
 | Area | Entry point |
 | --- | --- |
@@ -71,7 +73,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [the approval rehearsal](#pick-up-135b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [collector health](#pick-up-136a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -89,7 +91,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 1 | 1A · Owner and operator access | Guided setup, source permissions, operator invitations, device registration, inventory roles and scheduled account review | Verify scope and role limits, recovery, expiry, source permissions, revocation, account export approvals, evidence gaps and re-enrollment after restore |
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
 | 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, blocking, resuming review, scoped assignments, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
-| 4 | 1D · Delivery and response | Recipient history, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks and response safeguards | Use isolated receivers. Verify scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
+| 4 | 1D · Delivery and response | Recipient history, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, timing, delivery review, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
 | 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, release codebooks, occurrence trends, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
@@ -171,7 +173,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 - [ ] Verify the relay and private webhook and document ambiguous deliveries and post-restore reconciliation. Include the [1.34e delivery checks](#delivery-review-after-restore--31-december-2026).
 - [x] Preview case responses with protected-owner checks, impact, cancellation and rollback guidance.
 - [ ] Validate policy restrictions for the last administrator, service dependencies and emergency access. Include the [1.35a evidence checks](#response-preview-safeguards--31-december-2026).
-- [ ] Simulate two distinct approvers, expiry, conflict, cancellation, rollback and post-action verification without executing changes.
+- [ ] Simulate two distinct approvers, expiry, conflict, cancellation, rollback and post-action verification without executing changes. Include the [1.35b rechecks](#approval-rehearsal--31-december-2026).
 - [x] Exercise scoped retention preview, holds, bounded expiry and encrypted event and audit exports.
 - [x] Restore an encrypted backup into an empty database and compare ownership, holds, cases, review and delivery state.
 - [x] Refuse corrupted archives and occupied targets and roll back interrupted imports.
@@ -355,11 +357,19 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
 
+## Approval rehearsal · 31 December 2026
+
+Milestone 1.35b adds a fresh, read-only owner [case lookup](../apps/web/src/OwnerResponses.tsx) before either fictional vote, simulation or verification. The [comparison](../apps/web/src/responseSafeguards.ts) includes the policy and individual observations and ignores the changing check timestamp. The [exercise](../apps/web/src/Rehearsal.tsx) cancels abandoned reads. Its [local transitions](../apps/web/src/approvalExercise.ts) preserve the original deadline, clear stale votes and retain the rollback step after a simulated result. See the [operator guide](incidents.md#approval-rehearsal).
+
+Deploy the web bundle with the policy v2 access service from 1.35a. No new schema, privileges, persistent approvals or execution paths. Rolling back the web bundle to 1.35a removes the fresh reads. Live rollout and functional acceptance remain pending.
+
+For 1.35c, check duplicate votes, exact expiry, clock reversal, changes during a slow read, a ten-second timeout and a changed event reference with the same case version. Include a changed check timestamp alone, incompatible policy, expired session, cancellation, case navigation, late replies, keyboard focus and rollback after simulation. Confirm the sample stays offline and owner rehearsal actions only read the selected case. Verify real decisions separately.
+
 ## Response preview safeguards · 31 December 2026
 
 Milestone 1.35a adds [policy v2](incidents.md#response-safeguards) to the owner incident detail and matching checks to the local examples. Denials identify a location only. The policy preserves sole-owner and recovery access and reports unknown service dependencies. Agent proposals leave account and service settings outside their scope. Only complete, confirmed evidence can open an agent rehearsal. The policy adds no new queries, permissions, migration or execution path.
 
-Deploy or roll back the access service and web bundle together. The previous console requires v1. The new console can still display a case when the preview is incompatible. A displayed result describes the last lookup. Rechecking during a rehearsal is the [next task](#pick-up-135b).
+Deploy or roll back the access service and web bundle together. The previous console requires v1. The new console can still display a case when the preview is incompatible. A displayed result describes the last lookup. Rechecks during a rehearsal are covered by [1.35b](#approval-rehearsal--31-december-2026).
 
 Acceptance remains deferred. Verify protected denials with full and expired evidence, missing sources, 25 and 26 matches, missing revisions, stale and future observations, closed gaps, enrollment rotation, blocked and reopened cases, operator denial, mismatched builds, narrow layouts and keyboard navigation. Confirm no writes during preview or cancellation. No build, tests or deployment ran. Verified totals are unchanged.
 

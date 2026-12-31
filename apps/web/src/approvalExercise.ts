@@ -25,15 +25,28 @@ type Step =
 export type Run = {
   version: string;
   started: number;
+  last: number;
+  stale?: boolean;
   stage: Step;
   approvals: Reviewer[];
   notes: string[];
 };
 export function begin(version: string, now: number): Run {
-  return { version, started: now, stage: "review", approvals: [], notes: [] };
+  return {
+    version,
+    started: now,
+    last: now,
+    stage: "review",
+    approvals: [],
+    notes: [],
+  };
 }
 export type Action =
   | { kind: "approve"; who: Reviewer }
+  | {
+      kind: "invalid";
+      reason: "changed" | "unavailable" | "failed" | "timeout" | "expired";
+    }
   | {
       kind:
         | "cancel"
@@ -49,6 +62,14 @@ export function active(run: Run) {
   return ["review", "ready", "verify"].includes(run.stage);
 }
 
+const issues = {
+  changed: "The incident, evidence or policy changed.",
+  unavailable: "The evidence or policy no longer supports this exercise.",
+  failed: "The case could not be checked.",
+  timeout: "The evidence check timed out.",
+  expired: "Owner access expired. Sign in again.",
+};
+
 export function advance(
   run: Run,
   action: Action,
@@ -57,7 +78,7 @@ export function advance(
   guard: Guard,
 ): Run {
   function next(stage: Step, note: string, approvals: Reviewer[] = []): Run {
-    return { ...run, stage, approvals, notes: [...run.notes, note] };
+    return { ...run, last: now, stage, approvals, notes: [...run.notes, note] };
   }
   if (run.stage === "rollback" && action.kind === "restore")
     return next("restored", "Original state verified in the exercise.");
@@ -82,11 +103,23 @@ export function advance(
     );
   if (
     !Number.isFinite(now - run.started) ||
-    now < run.started ||
+    now < run.last ||
     now - run.started >= lifetime ||
     action.kind === "advance"
   )
-    return invalidate("expired", "The five-minute review window ended.");
+    return invalidate(
+      "expired",
+      now < run.last
+        ? "The clock moved backwards. Reviews cleared."
+        : "The five-minute review window ended. Reviews cleared.",
+    );
+  if (action.kind === "invalid") {
+    return {
+      ...invalidate("conflict", issues[action.reason] + " Reviews cleared."),
+      stale: true,
+    };
+  }
+  if (action.kind === "tick") return { ...run, last: now };
   if (action.kind === "cancel")
     return invalidate("cancelled", "Exercise cancelled.");
   if (action.kind === "approve" && run.stage === "review") {

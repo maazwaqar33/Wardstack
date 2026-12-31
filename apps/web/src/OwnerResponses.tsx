@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronRight, RefreshCw, ArrowLeft } from "lucide-react";
 import { PreviewCard } from "./ResponsePreview";
 import {
+  rehearsalVersion,
   statusLabels,
   validOwnerPlan,
   type OwnerPlan,
@@ -574,6 +575,7 @@ export function OwnerResponses({
   const all = rows.length > 0 && chosen.length === rows.length;
   const c = detail?.incident;
   const p = detail?.response_preview;
+  const rehearsal = detail && p ? rehearsalVersion(detail) : null;
   return (
     <div
       className="response-list"
@@ -882,7 +884,10 @@ export function OwnerResponses({
           {!error &&
             !saving &&
             (p ? (
-              <details key={p.checked_at} className="owner-case-preview">
+              <details
+                key={c.id + ":" + c.version}
+                className="owner-case-preview"
+              >
                 <summary>
                   Response preview · {statusLabels[p.status]}
                   {p.safeguards.evidence === "partial"
@@ -893,12 +898,25 @@ export function OwnerResponses({
                 </summary>
                 <PreviewCard
                   plan={p}
-                  version={[
-                    c.id,
-                    c.version,
-                    p.policy_version,
-                    p.checked_at,
-                  ].join("/")}
+                  version={rehearsal}
+                  owner={{
+                    async check(signal) {
+                      let expired = false;
+                      try {
+                        const current = await readDetail(c.id, signal, () => {
+                          expired = true;
+                          expiredRef.current();
+                        });
+                        const latest = rehearsalVersion(current);
+                        if (!latest) return "unavailable";
+                        return latest === rehearsal ? "current" : "changed";
+                      } catch (error) {
+                        if (expired) return "expired";
+                        throw error;
+                      }
+                    },
+                    reload: () => openCase({ id: c.id }),
+                  }}
                   scope={
                     scope(c) +
                     " · Case v" +
@@ -925,8 +943,7 @@ export function OwnerResponses({
                   type="button"
                   title="Read the latest case and response policy"
                   onClick={() => {
-                    refresh();
-                    heading.current?.focus();
+                    openCase({ id: c.id });
                   }}
                 >
                   Reload case

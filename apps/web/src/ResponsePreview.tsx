@@ -9,7 +9,7 @@ import {
   ListChecks,
 } from "lucide-react";
 import type { Incident } from "./data";
-import { Rehearsal } from "./Rehearsal";
+import { Rehearsal, type OwnerRecheck } from "./Rehearsal";
 import {
   boundaryLabels,
   canRehearse,
@@ -62,11 +62,13 @@ export function PreviewCard({
   scope,
   cancel,
   version,
+  owner,
 }: {
   plan: Plan;
   scope: string;
   cancel: () => void;
-  version: string;
+  version: string | null;
+  owner?: OwnerRecheck;
 }) {
   const StatusIcon =
     plan.status === "protected"
@@ -110,14 +112,17 @@ export function PreviewCard({
           </div>
         </div>
       </div>
-      {canRehearse(plan) && (
-        <Rehearsal
-          key={version}
-          version={version}
-          verify={plan.verify}
-          rollback={plan.rollback}
-        />
-      )}
+      {version &&
+        (owner || !("policy_version" in plan)) &&
+        canRehearse(plan) && (
+          <Rehearsal
+            key={version}
+            version={version}
+            owner={owner}
+            verify={plan.verify}
+            rollback={plan.rollback}
+          />
+        )}
       <div className="response-end">
         <span>No changes applied</span>
         <button type="button" onClick={cancel}>
