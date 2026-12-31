@@ -174,12 +174,26 @@ const stamp = (v: string) =>
 const clean = {
   state: "open" as State,
   failuresOnly: false,
+  dismissalReason: "",
   q: "",
   rule: "",
   priority: "",
   source: "",
 };
 type Filter = typeof clean;
+
+function emptyListMessage(filter: Filter, laterPage: boolean) {
+  if (filter.dismissalReason)
+    return laterPage
+      ? "No more dismissals match this reason. Go back or refresh."
+      : "No matching dismissals. Choose All reasons to widen the search.";
+  if (filter.failuresOnly)
+    return laterPage
+      ? "No more matching delivery failures. Go back or refresh."
+      : "No delivery failures match these filters.";
+  return "No matching incidents.";
+}
+
 type Choice =
   | LinkChoice
   | { action: string; reason: Reason }
@@ -423,6 +437,7 @@ export function OwnerResponses({
   const expiredRef = useRef(expired);
   const heading = useRef<HTMLDivElement>(null);
   const failureFilter = useRef<HTMLInputElement>(null);
+  const dismissalFilter = useRef<HTMLSelectElement>(null);
   const restore = useRef("");
   const delay = useRef(false);
   const after = cursor.at(-1);
@@ -455,10 +470,12 @@ export function OwnerResponses({
     requestAnimationFrame(() => heading.current?.focus());
   }
   function change(patch: Partial<Filter>, typing = false) {
+    restore.current = "";
     delay.current = typing;
     setCursor([]);
     const next = { ...filter, ...patch };
     if (!hasCurrentDelivery(next.state)) next.failuresOnly = false;
+    if (next.state !== "dismissed") next.dismissalReason = "";
     setFilter(next);
     refresh();
   }
@@ -472,14 +489,15 @@ export function OwnerResponses({
     announce("");
   }
   useEffect(() => {
-    if (target || !page || !restore.current) return;
+    if (target || (!page && !error) || !restore.current) return;
     const element =
       document.getElementById("owner-incident-" + restore.current) ??
+      dismissalFilter.current ??
       (filter.failuresOnly ? failureFilter.current : null) ??
       heading.current;
     restore.current = "";
     element?.focus();
-  }, [target, page, filter.failuresOnly]);
+  }, [target, page, error, filter.failuresOnly]);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -508,6 +526,8 @@ export function OwnerResponses({
             if (filter[key].trim()) params.set(key, filter[key].trim());
           }
           if (filter.failuresOnly) params.set("delivery", "failed");
+          if (filter.dismissalReason)
+            params.set("dismissal_reason", filter.dismissalReason);
           const data = await readCases<Page>(
             after ? "cursor=" + encodeURIComponent(after) : params.toString(),
             signal,
@@ -515,6 +535,17 @@ export function OwnerResponses({
           );
           if (signal.aborted) return;
           if (!Array.isArray(data.incidents)) throw Error();
+          if (
+            filter.dismissalReason &&
+            data.incidents.some(
+              (row) =>
+                row.state !== "dismissed" ||
+                row.dismissal_reason !== filter.dismissalReason,
+            )
+          )
+            throw new PreviewError(
+              "Couldn’t verify dismissal reasons. Refresh or choose All reasons.",
+            );
           if (
             filter.failuresOnly &&
             data.incidents.some(
@@ -748,6 +779,22 @@ export function OwnerResponses({
                   With failures
                 </label>
               )}
+              {filter.state === "dismissed" && (
+                <select
+                  ref={dismissalFilter}
+                  aria-label="Dismissal reason"
+                  title="Filter dismissed incidents by reason across all pages"
+                  value={filter.dismissalReason}
+                  onChange={(e) => change({ dismissalReason: e.target.value })}
+                >
+                  <option value="">All reasons</option>
+                  {reasonsByState.Dismissed.map((reason) => (
+                    <option key={reason} value={reason}>
+                      {decisionReasons[reason]}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           </fieldset>
           <div className="response-hint">
@@ -879,16 +926,11 @@ export function OwnerResponses({
             </div>
           ))}
           {page?.incidents.length === 0 && (
-            <div role="status">
-              {filter.failuresOnly
-                ? after
-                  ? "No more matching delivery failures. Go back or refresh."
-                  : "No delivery failures match these filters."
-                : "No matching incidents."}
-            </div>
+            <div role="status">{emptyListMessage(filter, !!after)}</div>
           )}
           {(!page?.incidents.length ||
             filter.failuresOnly ||
+            filter.dismissalReason ||
             filter.q ||
             filter.source ||
             filter.rule ||

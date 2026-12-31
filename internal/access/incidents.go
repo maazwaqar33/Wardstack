@@ -115,7 +115,12 @@ type casePage struct {
 	State, Rule, Summary  string
 	Limit, Priority, Risk int
 	ID, Source            uint64
-	FailuresOnly          bool `json:",omitempty"`
+	FailuresOnly          bool   `json:",omitempty"`
+	DismissalReason       string `json:",omitempty"`
+}
+
+func validDismissalReason(reason string) bool {
+	return reason == "duplicate" || reason == "expected" || reason == "false_positive"
 }
 
 func (s *Server) incidents(w http.ResponseWriter, r *http.Request) {
@@ -196,6 +201,8 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 			p.State = v[0]
 		case "rule":
 			p.Rule = v[0]
+		case "dismissal_reason":
+			p.DismissalReason = v[0]
 		case "delivery":
 			if v[0] != "failed" {
 				return nil, badCase
@@ -241,6 +248,9 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 	default:
 		return nil, badCase
 	}
+	if p.DismissalReason != "" && (p.State != "dismissed" || !validDismissalReason(p.DismissalReason)) {
+		return nil, badCase
+	}
 	if p.Limit < 1 || p.Limit > 100 {
 		return nil, badCase
 	}
@@ -279,11 +289,21 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 		query += " AND " + deliveryFailureSQL
 		failureColumn = "TRUE"
 	}
+	// Apply the current decision before the page boundary, including the
+	// lookahead. Reuse the matched value instead of reading history twice.
+	columns := ownerCaseColumns
+	if p.DismissalReason != "" {
+		query += " AND (" + dismissalReasonSQL + ")=?"
+		columns = caseColumns + ",? AS dismissal_reason"
+		args = append(args, p.DismissalReason, p.Limit+1, p.DismissalReason)
+	} else {
+		args = append(args, p.Limit+1)
+	}
 	query = `WITH selected_cases AS (` + query + ` ORDER BY priority,id DESC LIMIT ?)
- SELECT ` + ownerCaseColumns + `,` + failureColumn + ` AS delivery_failed
+ SELECT ` + columns + `,` + failureColumn + ` AS delivery_failed
  FROM selected_cases k JOIN incidents i ON i.workspace_id=k.workspace_id AND i.location_id=k.location_id AND i.id=k.id
  ORDER BY i.priority,i.id DESC`
-	rows, err := s.db.QueryContext(ctx, query, append(args, p.Limit+1)...)
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -448,7 +468,7 @@ func nextState(current, action, reason string) string {
 			return "resolved"
 		}
 	case "dismiss":
-		if (current == "open" || current == "investigating") && (reason == "duplicate" || reason == "expected" || reason == "false_positive") {
+		if (current == "open" || current == "investigating") && validDismissalReason(reason) {
 			return "dismissed"
 		}
 	case "reopen":
