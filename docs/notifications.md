@@ -142,6 +142,16 @@ The buttons count incidents once each. **Failed routes** counts the failed desti
 
 The summary covers at most 50 active incidents. A notice appears when more exist. Deploy the updated web bundle with the existing notification API. The [dashboard examples](preview.md#review-delivery-failures) stay local. No new grant, migration, worker setting or change to sending behavior is required.
 
+### Delivery history by route
+
+In **Notification delivery**, select **With failures**. Choose **Delivery failed** beside an individual email recipient, the private webhook or an active escalation. The history opens on that incident with the selected route already applied. For a single email route, use the failed status beside the incident number. A **Partial failure** label summarizes the incident. Use the failed status on the individual route below it.
+
+Choose **All recipients** to compare routes. Selecting a different route starts at the newest attempt. Primary and fallback email share recipient 1. Closing the history returns focus to the failed status that opened it. Selecting **Delivery history** directly still opens all recipients.
+
+The existing owner endpoint reads up to 20 attempts at a time. The list filter stays in place. Refreshing the delivery report closes the history and cancels pending reads. A route can have no retained attempts, including when its current outcome predates the history feature. A missing record cannot establish successful delivery.
+
+Deploy the updated web bundle against the existing delivery history API. No worker, database, permission or retry policy changes are required. These controls read history only. The [local preview](preview.md#review-delivery-failures) uses fixed sample attempts.
+
 ## Recovery limits
 
 The queue stores email and webhook outcomes, attempt history and escalation deadlines. Incident expiry removes these rows. Worker restarts reuse that state. The email message ID stays stable for the incident, recipient number and sender domain. Recipient 1 retains the original ID. Delivery can repeat if a destination accepted a message before a connection loss, database write failure or restore from an earlier backup. Check the relay or receiver log before retrying uncertain outcomes. Keep the worker stopped during [restoration](recovery.md#back-up-and-recover) and reconcile each restored recipient against the private routing record, relay logs and receiver idempotency records before reconnecting it.

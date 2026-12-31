@@ -41,6 +41,8 @@ Open the bell or **System health**. Expand **1 of 2 accepted** on INC-1048 to se
 
 ### Review delivery failures
 
+[Open the route history example](http://127.0.0.1:5173/#delivery) to start with **INC-2042** expanded. Click **Delivery failed** beside **Private webhook** to see five attempts, newest first. Choose **Escalation** in the history filter to see the rejected escalation. Choose **All recipients** to compare both with the accepted email. Closing the Notifications panel returns to the dashboard.
+
 Open **Notifications** and expand **Delivery failure examples**. Choose **With failures** to see three affected incidents out of four. The [summary](notifications.md#review-delivery-failures) counts one failed email recipient, two webhooks and one escalation. Expand a row for its outcomes.
 
 | Example | What to look for |

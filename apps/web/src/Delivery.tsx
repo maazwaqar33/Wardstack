@@ -8,7 +8,8 @@ import {
   Webhook,
 } from "lucide-react";
 import type { CaseLink, OwnerResponses } from "./OwnerResponses";
-import { DeliveryHistory } from "./DeliveryHistory";
+import { DeliveryHistory, RouteHistoryLink } from "./DeliveryHistory";
+import { sampleAttempts } from "./sampleAttempts";
 import {
   DeliveryList,
   FailureLabel,
@@ -60,9 +61,11 @@ const webhookReasons = {
 function StatusLabel({
   status,
   webhook = false,
+  recipient,
 }: {
   status: Status;
   webhook?: boolean;
+  recipient?: number;
 }) {
   const Icon =
     status === "accepted"
@@ -72,11 +75,16 @@ function StatusLabel({
         : status === "sending"
           ? RefreshCw
           : Clock3;
-  return (
+  const label = (
     <span className="delivery-status" data-state={status}>
-      <Icon size={16} />
+      <Icon size={16} aria-hidden="true" />
       {webhook && status === "accepted" ? "Receiver accepted" : labels[status]}
     </span>
+  );
+  return status === "failed" && recipient ? (
+    <RouteHistoryLink recipient={recipient}>{label}</RouteHistoryLink>
+  ) : (
+    label
   );
 }
 function when(value: string) {
@@ -113,9 +121,11 @@ function OutcomeDetails({
 function ChannelStatus({
   status,
   webhook = false,
+  recipient,
 }: {
   status: Status;
   webhook?: boolean;
+  recipient?: number;
 }) {
   const Icon = webhook ? Webhook : Mail;
   return (
@@ -124,7 +134,11 @@ function ChannelStatus({
         <Icon aria-hidden="true" size={15} />
         {webhook ? "Private webhook" : "Email"}
       </strong>
-      <StatusLabel status={status} webhook={webhook} />
+      <StatusLabel
+        status={status}
+        webhook={webhook}
+        recipient={webhook ? 10 : recipient}
+      />
     </div>
   );
 }
@@ -136,7 +150,10 @@ function DeliveryOutcomes({ item }: { item: Delivery }) {
       {!item.webhook_only && (
         <>
           {(webhook || escalationOutcome(item)) && (
-            <ChannelStatus status={item.status} />
+            <ChannelStatus
+              status={item.status}
+              recipient={item.recipients?.length ? undefined : 1}
+            />
           )}
           {item.recipients?.length ? (
             <Recipients rows={item.recipients} />
@@ -170,7 +187,7 @@ function Recipients({ rows }: { rows: Recipient[] }) {
             <strong>
               {row.number === 1 ? "Primary" : "Recipient " + row.number}
             </strong>
-            <StatusLabel status={row.status} />
+            <StatusLabel status={row.status} recipient={row.number} />
           </div>
           <OutcomeDetails item={row} />
         </div>
@@ -231,7 +248,7 @@ function Acknowledgement({
         ) : (
           <>
             <div className="delivery-title">
-              Escalation <StatusLabel status={e.status} />
+              Escalation <StatusLabel status={e.status} recipient={9} />
             </div>
             <OutcomeDetails item={e} />
           </>
@@ -385,7 +402,7 @@ export function DeliveryReport({
             busy={busy}
           >
             {(item, failures) => (
-              <>
+              <DeliveryHistory id={item.incident} expired={expired}>
                 <div className="delivery-title">
                   {item.version && item.state ? (
                     <button
@@ -416,7 +433,10 @@ export function DeliveryReport({
                   ) : (
                     !webhookOutcome(item) &&
                     !escalationOutcome(item) && (
-                      <StatusLabel status={item.status} />
+                      <StatusLabel
+                        status={item.status}
+                        recipient={item.recipients?.length ? undefined : 1}
+                      />
                     )
                   )}
                 </div>
@@ -428,8 +448,7 @@ export function DeliveryReport({
                     busy={busy || Boolean(error)}
                   />
                 )}
-                <DeliveryHistory id={item.incident} expired={expired} />
-              </>
+              </DeliveryHistory>
             )}
           </DeliveryList>
           {!!report.items.length && (
@@ -493,10 +512,10 @@ const sampleFailures: Report = {
   ],
 };
 
-export function DeliveryExamples() {
+export function DeliveryExamples({ preview = false }: { preview?: boolean }) {
   const [failuresOnly, setFailuresOnly] = useState(false);
   return (
-    <details className="delivery-report delivery-examples">
+    <details className="delivery-report delivery-examples" open={preview}>
       <summary>Delivery failure examples</summary>
       <DeliveryList
         report={sampleFailures}
@@ -504,7 +523,10 @@ export function DeliveryExamples() {
         setFailuresOnly={setFailuresOnly}
       >
         {(item, failures) => (
-          <details className="delivery-example">
+          <details
+            className="delivery-example"
+            open={preview && item.incident === "2042"}
+          >
             <summary>
               <span>INC-{item.incident}</span>
               {failures.total ? (
@@ -513,8 +535,13 @@ export function DeliveryExamples() {
                 <StatusLabel status={item.status} />
               )}
             </summary>
-            <DeliveryOutcomes item={item} />
-            {item.escalation && <Acknowledgement item={item} busy={false} />}
+            <DeliveryHistory
+              id={item.incident}
+              sample={sampleAttempts[item.incident] ?? []}
+            >
+              <DeliveryOutcomes item={item} />
+              {item.escalation && <Acknowledgement item={item} busy={false} />}
+            </DeliveryHistory>
           </details>
         )}
       </DeliveryList>

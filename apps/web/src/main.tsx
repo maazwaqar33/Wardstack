@@ -124,7 +124,7 @@ function App() {
   useEffect(() => {
     function restore() {
       if (location.hash === "#content") return;
-      setPanel(null);
+      setPanel(location.hash === "#delivery" ? "alerts" : null);
       setPage(currentPage());
     }
     window.addEventListener("popstate", restore);
@@ -197,7 +197,9 @@ function App() {
     if (previewOpen) previewButton.current?.focus();
     setPreviewOpen(!previewOpen);
   }
-  const [panel, setPanel] = useState<Panel>(null);
+  const [panel, setPanel] = useState<Panel>(() =>
+    location.hash === "#delivery" ? "alerts" : null,
+  );
   const [query, setQuery] = useState("");
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -329,6 +331,8 @@ function App() {
     setPanel(next);
   }
   function close() {
+    if (location.hash === "#delivery")
+      history.replaceState(null, "", "#incidents");
     setPanel(null);
     returnFocus.current = requestAnimationFrame(() => {
       const rows = document.querySelectorAll<HTMLButtonElement>(".case-open");
@@ -664,8 +668,9 @@ function App() {
         return (
           <>
             <p>{seen ? "All caught up" : "3 unread"} · Sample data</p>
+            {location.hash === "#delivery" && <DeliveryExamples preview />}
             {delivery.card}
-            <DeliveryExamples />
+            {location.hash !== "#delivery" && <DeliveryExamples />}
             {incidents.slice(0, 2).map(linkedCase)}
             <button className="primary" onClick={() => setSeen(!seen)}>
               {seen ? "Mark unread" : "Mark all read"}

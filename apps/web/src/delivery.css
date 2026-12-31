@@ -264,3 +264,33 @@
 .delivery-report .delivery-title button:hover {
   text-decoration: underline;
 }
+.delivery-report .delivery-title .route-history-link {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--error, var(--dismiss, #a62643));
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  font-size: 13px;
+}
+.route-history-link:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.delivery-history select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 8px;
+  padding: 0 10px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--delivery-rule);
+  border-radius: 8px;
+}
+.delivery-history select:focus-visible,
+.route-history-link:focus-visible {
+  outline: 2px solid var(--delivery-accent);
+  outline-offset: 2px;
+}
