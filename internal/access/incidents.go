@@ -93,6 +93,7 @@ type casePage struct {
 	State, Rule, Summary  string
 	Limit, Priority, Risk int
 	ID, Source            uint64
+	FailuresOnly          bool `json:",omitempty"`
 }
 
 func (s *Server) incidents(w http.ResponseWriter, r *http.Request) {
@@ -173,6 +174,11 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 			p.State = v[0]
 		case "rule":
 			p.Rule = v[0]
+		case "delivery":
+			if v[0] != "failed" {
+				return nil, badCase
+			}
+			p.FailuresOnly = true
 		case "priority":
 			if v[0] != "1" && v[0] != "2" {
 				return nil, badCase
@@ -205,14 +211,18 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 		}
 	}
 	switch p.State {
-	case "open", "investigating", "blocked", "resolved", "dismissed":
+	case "open", "investigating", "blocked":
+	case "resolved", "dismissed":
+		if p.FailuresOnly {
+			return nil, badCase
+		}
 	default:
 		return nil, badCase
 	}
 	if p.Limit < 1 || p.Limit > 100 {
 		return nil, badCase
 	}
-	query := "SELECT workspace_id,location_id,id FROM incidents WHERE workspace_id=? AND location_id=? AND state=?"
+	query := "SELECT workspace_id,location_id,id FROM incidents i WHERE workspace_id=? AND location_id=? AND state=?"
 	args := []any{s.workspace, s.location, p.State}
 	if p.Risk != 0 {
 		query += " AND priority=?"
@@ -239,10 +249,16 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 		query += " AND (priority>? OR (priority=? AND id<?))"
 		args = append(args, p.Priority, p.Priority, p.ID)
 	}
-	// Limit the filtered keys first, including the one-row lookahead.
-	// Route checks use the same statement snapshot and never multiply cases.
+	// Normally only check routes for the selected page. When filtering,
+	// qualify keys before LIMIT so the lookahead also reflects matches.
+	// Every selected row then already has a failure in this snapshot.
+	failureColumn := deliveryFailureSQL
+	if p.FailuresOnly {
+		query += " AND " + deliveryFailureSQL
+		failureColumn = "TRUE"
+	}
 	query = `WITH selected_cases AS (` + query + ` ORDER BY priority,id DESC LIMIT ?)
- SELECT ` + caseColumns + `,` + deliveryFailureSQL + ` AS delivery_failed
+ SELECT ` + caseColumns + `,` + failureColumn + ` AS delivery_failed
  FROM selected_cases k JOIN incidents i ON i.workspace_id=k.workspace_id AND i.location_id=k.location_id AND i.id=k.id
  ORDER BY i.priority,i.id DESC`
 	rows, err := s.db.QueryContext(ctx, query, append(args, p.Limit+1)...)

@@ -32,6 +32,9 @@ const states = {
   dismissed: "Dismissed",
 } as const;
 type State = keyof typeof states;
+function hasCurrentDelivery(state: State) {
+  return state === "open" || state === "investigating" || state === "blocked";
+}
 const rules = {
   signal_gap: "Reporting gap",
   queue_backlog: "Queue backlog",
@@ -168,6 +171,7 @@ const stamp = (v: string) =>
   });
 const clean = {
   state: "open" as State,
+  failuresOnly: false,
   q: "",
   rule: "",
   priority: "",
@@ -392,6 +396,7 @@ export function OwnerResponses({
   const sending = useRef<AbortController | null>(null);
   const expiredRef = useRef(expired);
   const heading = useRef<HTMLDivElement>(null);
+  const failureFilter = useRef<HTMLInputElement>(null);
   const restore = useRef("");
   const delay = useRef(false);
   const after = cursor.at(-1);
@@ -426,7 +431,9 @@ export function OwnerResponses({
   function change(patch: Partial<Filter>, typing = false) {
     delay.current = typing;
     setCursor([]);
-    setFilter({ ...filter, ...patch });
+    const next = { ...filter, ...patch };
+    if (!hasCurrentDelivery(next.state)) next.failuresOnly = false;
+    setFilter(next);
     refresh();
   }
   function back() {
@@ -442,10 +449,11 @@ export function OwnerResponses({
     if (target || !page || !restore.current) return;
     const element =
       document.getElementById("owner-incident-" + restore.current) ??
+      (filter.failuresOnly ? failureFilter.current : null) ??
       heading.current;
     restore.current = "";
     element?.focus();
-  }, [target, page]);
+  }, [target, page, filter.failuresOnly]);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -473,6 +481,7 @@ export function OwnerResponses({
           for (const key of ["priority", "rule", "source", "q"] as const) {
             if (filter[key].trim()) params.set(key, filter[key].trim());
           }
+          if (filter.failuresOnly) params.set("delivery", "failed");
           const data = await readCases<Page>(
             after ? "cursor=" + encodeURIComponent(after) : params.toString(),
             signal,
@@ -480,6 +489,16 @@ export function OwnerResponses({
           );
           if (signal.aborted) return;
           if (!Array.isArray(data.incidents)) throw Error();
+          if (
+            filter.failuresOnly &&
+            data.incidents.some(
+              (row) =>
+                row.delivery_failed !== true || row.state !== filter.state,
+            )
+          )
+            throw new PreviewError(
+              "Couldn’t verify delivery failures. Refresh the list or clear the filter.",
+            );
           setPage(data);
         }
       } catch (err) {
@@ -682,14 +701,28 @@ export function OwnerResponses({
                 }}
               />
             </div>
-            <input
-              type="search"
-              aria-label="Search incident summaries"
-              placeholder="Search incident types"
-              value={filter.q}
-              maxLength={48}
-              onChange={(e) => change({ q: e.target.value }, true)}
-            />
+            <div className="owner-case-search">
+              <input
+                type="search"
+                aria-label="Search incident summaries"
+                placeholder="Search incident types"
+                value={filter.q}
+                maxLength={48}
+                onChange={(e) => change({ q: e.target.value }, true)}
+              />
+              {hasCurrentDelivery(filter.state) && (
+                <label title="Show incidents with failed notification deliveries across all pages">
+                  <input
+                    ref={failureFilter}
+                    type="checkbox"
+                    aria-label="With failures in notification delivery"
+                    checked={filter.failuresOnly}
+                    onChange={(e) => change({ failuresOnly: e.target.checked })}
+                  />
+                  With failures
+                </label>
+              )}
+            </div>
           </fieldset>
           <div className="response-hint">
             Review changes affect case records only.
@@ -784,9 +817,7 @@ export function OwnerResponses({
                 <span>
                   {rules[row.rule]}
                   {row.delivery_failed === true &&
-                    (row.state === "open" ||
-                      row.state === "investigating" ||
-                      row.state === "blocked") && (
+                    hasCurrentDelivery(row.state) && (
                       <small
                         className="case-delivery-failed"
                         title="Open the incident to check current delivery and attempt history"
@@ -822,9 +853,16 @@ export function OwnerResponses({
             </div>
           ))}
           {page?.incidents.length === 0 && (
-            <div role="status">No matching incidents.</div>
+            <div role="status">
+              {filter.failuresOnly
+                ? after
+                  ? "No more matching delivery failures. Go back or refresh."
+                  : "No delivery failures match these filters."
+                : "No matching incidents."}
+            </div>
           )}
           {(!page?.incidents.length ||
+            filter.failuresOnly ||
             filter.q ||
             filter.source ||
             filter.rule ||

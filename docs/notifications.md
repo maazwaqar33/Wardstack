@@ -144,6 +144,10 @@ The [owner incident list](incidents.md#delivery-failures-in-the-incident-list) u
 
 The incident list preserves priority order. The delivery report puts affected incidents first. Compare fresh reads when reconciling the two views. Deploy the matching access service and web bundle for 1.42b. An older service omits the indicator. Existing notification grants suffice. No migration or worker change is required.
 
+For failures across pages in one incident state, use [Incident review → With failures](incidents.md#filter-by-delivery-failure). The owner service applies that filter before pagination. The **Notification delivery** control filters the current report page across active states. Both views use the same current route outcomes.
+
+For 1.43a, update the access service before enabling the new web bundle. An older service rejects the new `delivery=failed` query. Clear the checkbox to use the default list during rollout. No new grants, migration or worker settings are needed.
+
 ### Delivery report pagination
 
 Use **Next** and **Previous** to browse active incidents. Longer lists repeat the controls at the bottom. Counts and **With failures** apply only to the current page. When no deliveries on that page failed, you can still change pages or select **All incidents**. **Refresh** returns to page one and keeps your filter.
