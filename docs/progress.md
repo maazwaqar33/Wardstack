@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development. Phases 3 and 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Advanced diagnostics.** The latest implementation is [4.09a](#interaction-timing-and-diagnostic-links--1-january-2027). **Next proposed implementation · [4.10a, windows agent packaging](#pick-up-410a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Platform support.** The latest implementation is [4.10a](#windows-agent-packaging--1-january-2027). **Next proposed implementation · [5.01a, single-node capacity review](#pick-up-501a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -125,18 +125,19 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 4.07a · [Bounded request profiling](application-health.md#bounded-request-profiling) | Local helper and sample implemented, acceptance pending | Bound approved numeric samples, label unique HTTP matches and select frames in either profile view. |
 | 4.08a · [Restricted action replay](application-health.md#restricted-action-replay) | Local helper and sample implemented, acceptance pending | Require scoped consent, preapproved action aliases and per-frame authorization. Bound memory and retention. |
 | 4.09a · [Interaction timing and diagnostic links](application-health.md#interaction-timing-and-diagnostic-links) | Local helper and sample implemented, acceptance pending | Show scoped desktop and mobile web timings with shortcuts to the matched profile and sample replay. |
-| 4.10a · Windows agent packaging | Proposed next | Prepare a separate Windows agent package with explicit capabilities and limitations. Defer operating system validation. |
+| 4.10a · [Windows agent packaging](integrations.md#windows-agent-packaging) | Unsigned lab package built, platform validation pending | Build a separate unsigned Windows amd64 heartbeat package with local file checks and no background service. |
+| 5.01a · Single-node capacity review | Proposed next | Prepare an offline decision report for measured single-node baselines. Keep benchmarking and distribution deferred. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 4.10a
+### Pick up 5.01a
 
-1. Review platform-specific agent dependencies and package boundaries.
-2. Separate supported Windows components from Linux collectors and installation paths.
-3. Provide a repeatable build with operator guidance and clear deployment limits.
-4. Leave live installation, operating system validation and recovery exercises for the isolated lab.
+1. Read the resource budgets, earlier trials and existing aggregate measurement tools.
+2. Accept only bounded, scoped summaries and explicit operator targets. Surface missing evidence and workload limitations.
+3. Separate baseline pressure from an architecture decision. Require measured justification before distributing work.
+4. Document the later sustained baseline and recovery exercises without running them.
 
 | Area | Entry point |
 | --- | --- |
@@ -230,7 +231,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`b910aaa`](https://github.com/maazwaqar33/Wardstack/commit/b910aaa40f6c11fde480c9de5221e70cb58566dc) → [`a7a749c`](https://github.com/maazwaqar33/Wardstack/commit/a7a749c49945e196811a2a406b59df13efa693bd) | [4.06a](#recovery-verification-criteria--1-january-2027) requires modeled recovery observations and records the isolated exercise requirements. No incoming branch changes. | Web bundle only. Checks under Phase 4 module review. Follow-up in [4.07a](#bounded-request-profiling--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`4fdb494`](https://github.com/maazwaqar33/Wardstack/commit/4fdb4946e7a95cbd93b020619b1557b1b9668610) → [`7fd66cc`](https://github.com/maazwaqar33/Wardstack/commit/7fd66cc8284a243a17d559479534832036edbb0e) | [4.07a](#bounded-request-profiling--1-january-2027) adds a bounded local profile helper, linked request context and keyboard-selectable call trees. No incoming branch changes. | Web and optional local SDK only. Checks under Phase 4 module review. Follow-up in [4.08a](#restricted-action-replay--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`5818f06`](https://github.com/maazwaqar33/Wardstack/commit/5818f06e66e8283019fcb4eacaca643e55f0cca2) → [`f73a281`](https://github.com/maazwaqar33/Wardstack/commit/f73a281b997045cc718e857235cdce1c4f70f9de) | [4.08a](#restricted-action-replay--1-january-2027) limits opt-in action history and reviews to preapproved aliases and individual frames. No incoming branch changes. | Update any external helper consumers with the new policy and review index. Keep recording disabled. Checks under Phase 4 module review. Follow-up in [4.09a](#interaction-timing-and-diagnostic-links--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`ff43bfb`](https://github.com/maazwaqar33/Wardstack/commit/ff43bfb76f29e0c120898e92ce3c70ef96582075) → [`2288375`](https://github.com/maazwaqar33/Wardstack/commit/228837579240d52f5a93e4b0413a2de433920824) | [4.09a](#interaction-timing-and-diagnostic-links--1-january-2027) links scoped interaction timing to the selected issue and sample diagnostics. No incoming branch changes. | Web and offline diagnostics helper only. Checks under Phase 4 module review. Next proposal is [windows agent packaging](#pick-up-410a). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`ff43bfb`](https://github.com/maazwaqar33/Wardstack/commit/ff43bfb76f29e0c120898e92ce3c70ef96582075) → [`2288375`](https://github.com/maazwaqar33/Wardstack/commit/228837579240d52f5a93e4b0413a2de433920824) | [4.09a](#interaction-timing-and-diagnostic-links--1-january-2027) links scoped interaction timing to the selected issue and sample diagnostics. No incoming branch changes. | Web and offline diagnostics helper only. Checks under Phase 4 module review. Follow-up in [4.10a](#windows-agent-packaging--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`1dbb253`](https://github.com/maazwaqar33/Wardstack/commit/1dbb25311e43928f1fed6756298408e5b93e0c82) → [`ad20e5f`](https://github.com/maazwaqar33/Wardstack/commit/ad20e5fcff19c8846ec59b6a23612af8e55e0ae9) | [4.10a](#windows-agent-packaging--1-january-2027) adds a separate Windows heartbeat build and shared bounded delivery. No incoming branch changes. | Build separately for the isolated lab only. No installation or migration. Checks under Phase 4 module review. Next proposal is [single-node capacity review](#pick-up-501a). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -252,7 +254,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [windows agent packaging](#pick-up-410a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phases 3 and 4 isolated pending earlier release decisions.
+1. **Developers** continue with [single-node capacity review](#pick-up-501a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phases 3 and 4 isolated pending earlier release decisions.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -279,7 +281,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 10 | 3B · Identity and access | [Directory comparison](integrations.md#read-only-identity-sources), [ownership history](integrations.md#account-history-and-service-ownership), [role reconciliation](integrations.md#role-reconciliation), [scheduled reviews](integrations.md#scheduled-privilege-reviews), [team and device access](integrations.md#team-roles-and-management-devices) and [permission previews](integrations.md#permission-change-previews) | Verify source approvals, membership history, removal, partial coverage, owner changes and scoped decisions |
 | 11 | 3A · Database and information protection | [Database audit](integrations.md#database-audit-evidence), [table changes](integrations.md#selected-table-change-streams) and [export protection](integrations.md#sensitive-data-and-export-review) | Verify source approvals, attribution, masking, checkpoint continuity and removal |
 | 12 | 3C · Cloud and recovery | [Cloud reports](integrations.md#cloud-account-evidence), [assessment guidance](integrations.md#cloud-assessment-guidance) and [recovery evidence](integrations.md#backup-and-restore-evidence) | Verify scope, freshness, exception handling, backup coverage and recovery exercises |
-| 13 | 4 · Investigation and resilience | [Cross-source timeline](incidents.md#cross-source-incident-timeline) and [behavior](incidents.md#behavior-and-reviewed-context), [endpoint evidence](incidents.md#endpoint-evidence-review), [preservation](incidents.md#evidence-preservation-and-custody) and [playbooks](incidents.md#versioned-response-playbooks) with [recovery criteria](incidents.md#recovery-verification-criteria), [profiling](application-health.md#bounded-request-profiling) and [action replay](application-health.md#restricted-action-replay) with [interaction timing](application-health.md#interaction-timing-and-diagnostic-links) | Verify evidence scope, missing and contradictory reports, handling and recovery before integration |
+| 13 | 4 · Investigation and resilience | [Cross-source timeline](incidents.md#cross-source-incident-timeline) and [behavior](incidents.md#behavior-and-reviewed-context), [endpoint evidence](incidents.md#endpoint-evidence-review), [preservation](incidents.md#evidence-preservation-and-custody) and [playbooks](incidents.md#versioned-response-playbooks) with [recovery criteria](incidents.md#recovery-verification-criteria), [profiling](application-health.md#bounded-request-profiling) and [action replay](application-health.md#restricted-action-replay) with [interaction timing](application-health.md#interaction-timing-and-diagnostic-links), [Windows lab package](integrations.md#windows-agent-packaging) | Verify evidence scope, missing and contradictory reports, handling and recovery before integration |
 
 ### Evidence recorded before testing was deferred
 
@@ -539,6 +541,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Isolated samples awaiting acceptance | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Windows agent packaging · 1 January 2027
+
+Milestone 4.10a adds a [Windows lab package](integrations.md#windows-agent-packaging) for one authenticated heartbeat. The build excludes credentials, installation, local inventory and durable queues. Linux retains its existing queue path.
+
+Acceptance remains deferred under Phase 4 module review. Review credential permissions, signing, platform coverage, delivery and recovery independently before release. Verified totals are unchanged.
 
 ## Interaction timing and diagnostic links · 1 January 2027
 
