@@ -987,6 +987,60 @@ function groupVitals(
   );
 }
 
+export type PageBudget = {
+  minimum: number;
+  limits: Record<VitalReading["metric"], number>;
+};
+
+// Use one page summary so both releases share a window and environment.
+// Compare unrounded readings. A missing baseline can still leave a valid
+// current budget result, but can never establish a change.
+export function compareVitalBudget(
+  readings: ReturnType<typeof webVitals>,
+  baseline: string,
+  candidate: string,
+  rule: PageBudget,
+) {
+  const metrics = ["LCP", "INP", "CLS"] as const;
+  if (
+    !exact(rule, ["minimum", "limits"]) ||
+    !exact(rule.limits, [...metrics]) ||
+    !Number.isInteger(rule.minimum) ||
+    rule.minimum < 1 ||
+    rule.minimum > 10000 ||
+    !metrics.every((metric) => validVital(metric, rule.limits[metric])) ||
+    ![baseline, candidate].every(
+      (value) =>
+        typeof value === "string" && /^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(value),
+    ) ||
+    baseline === candidate
+  )
+    throw Error("Invalid page comparison");
+  return metrics.map((metric) => {
+    function evaluate(release: string) {
+      const row = readings.get(release)?.[metric];
+      const count = row?.count ?? 0;
+      const value = count >= rule.minimum ? (row?.p75 ?? null) : null;
+      const status =
+        value === null
+          ? count
+            ? "Too few samples"
+            : "No samples"
+          : value > rule.limits[metric]
+            ? "Over budget"
+            : "Within budget";
+      return { release, count, value, status };
+    }
+    const previous = evaluate(baseline);
+    const current = evaluate(candidate);
+    const change =
+      current.value !== null && previous.value !== null
+        ? current.value - previous.value
+        : null;
+    return { metric, previous, current, change };
+  });
+}
+
 export type VitalReview = {
   policy: VitalPolicy;
   from: number;

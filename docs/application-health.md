@@ -510,6 +510,12 @@ Append one approved final reading per line from `finish()`. Use one deployment a
 
 Each selected page and metric has a count and status. Missing and insufficient samples produce a null p75. The local report contains no individual readings. Counts are still visible. Choose an appropriate minimum for interpretation and restrict access to the report. Never combine overlapping batches. The reader has no navigation identifiers for deduplication.
 
+## Page performance budgets
+
+In **App health → Compare releases**, choose a page under **Web Vitals** and expand **Page budgets**. The sample compares v2.7.3 with v2.8.0 over the selected reporting period. Set maximum LCP and INP in milliseconds and maximum CLS as a score. Minimum samples applies separately to every metric in each release. Numbers in parentheses are sample counts. Switch pages to keep independent limits, or choose **Reset page limits** for the current page. Leaving App health discards edits.
+
+The [compareVitalBudget helper](../packages/observability/diagnostics.ts) takes one page summary from [webVitals](#web-vitals-by-release), two distinct release labels, and a rule containing minimum and limits. Equal values pass. Comparisons use unrounded p75 values. The current release can be evaluated when the baseline has no readings, but a change requires adequate data on both sides. Product search shows this case for INP. The defaults are examples. This preview does not block a deployment or send a notification.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

@@ -585,6 +585,17 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+.ah-budget {
+  margin-block: 8px;
+  border-block: 1px solid var(--border);
+}
+.ah-budget .ah-project-fields {
+  margin-block: 10px;
+}
+.ah-budget .ah-project-fields input[aria-invalid="true"] {
+  border-color: currentColor;
+  border-style: dashed;
+}
 .ah-regression .ah-tools {
   flex-wrap: wrap;
 }

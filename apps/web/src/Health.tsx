@@ -34,6 +34,7 @@ import {
   type ServiceObservation,
   type ReplayStep,
 } from "../../../packages/observability/diagnostics";
+import { VitalBudget } from "./VitalBudget";
 import { ProjectSetup } from "./ProjectSetup";
 import { ReleaseInventory } from "./ReleaseInventory";
 import { ReportCoverage } from "./ReportCoverage";
@@ -326,6 +327,12 @@ function ReleaseComparison({
           <option value={2}>Product search</option>
         </select>
       </label>
+      <VitalBudget
+        page={page}
+        readings={vitals}
+        baseline="2.7.3"
+        candidate="2.8.0"
+      />
       <div>
         {data.releases.map((r) => (
           <article key={r.release}>
