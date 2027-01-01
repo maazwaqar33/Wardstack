@@ -361,8 +361,39 @@
   line-height: 1.35;
   margin: 12px 0 4px;
 }
-.owner-case-heading .back {
-  margin: 0 0 8px;
+.incident-navigation,
+.incident-navigation [role="group"] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.incident-navigation {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.incident-navigation .back {
+  margin: 0;
+}
+.incident-navigation [role="group"] {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.incident-navigation [role="group"] button {
+  width: 44px;
+  height: 44px;
+  background: var(--soft);
+  border-radius: 9px;
+  color: var(--response-link);
+}
+.incident-navigation button[aria-disabled="true"] {
+  color: var(--muted);
+  opacity: 0.5;
+  cursor: default;
+}
+.incident-navigation button[aria-disabled="false"]:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
 }
 .owner-case-filters {
   display: grid;

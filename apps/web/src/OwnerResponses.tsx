@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, ChevronRight, RefreshCw, ArrowLeft } from "lucide-react";
+import {
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  ArrowLeft,
+} from "lucide-react";
 import {
   Assignment,
   AssignmentTrigger,
@@ -377,6 +383,7 @@ type CaseTarget = (
   CaseLink | { id: string; version?: undefined; state?: undefined }
 ) & {
   fromSearch?: boolean;
+  siblings?: CaseLink[];
 };
 export function OwnerResponses({
   expired,
@@ -458,19 +465,29 @@ export function OwnerResponses({
     announce("");
     update((n) => n + 1);
   }
-  function openCase(
-    link: CaseLink | { id: string },
-    fromSearch = target?.fromSearch,
-  ) {
+  function openCase(link: CaseTarget, moving = false) {
     setLookup("");
     editAssignment("");
     select([]);
-    pick({ ...link, fromSearch });
+    pick({
+      fromSearch: target?.fromSearch,
+      siblings: target?.siblings,
+      ...link,
+    });
     show(null);
     fail("");
     announce("");
     setPage(null);
-    requestAnimationFrame(() => heading.current?.focus());
+    if (!moving) requestAnimationFrame(() => heading.current?.focus());
+  }
+  function openRow(index: number) {
+    // Keep the order of this page, but never navigate using cached case data.
+    const siblings = rows.map(({ id, state, version }) => ({
+      id,
+      state,
+      version,
+    }));
+    openCase({ ...siblings[index], siblings });
   }
   function finishBulk(items: BulkResult[]) {
     report(items);
@@ -526,6 +543,7 @@ export function OwnerResponses({
       (filter.assignment ? assignmentFilter.current : null) ??
       dismissalFilter.current ??
       (filter.failuresOnly ? failureFilter.current : null) ??
+      searchField.current ??
       heading.current;
     restore.current = "";
     element?.focus();
@@ -683,11 +701,22 @@ export function OwnerResponses({
         editAssignment("");
         restore.current = record.id;
         focusHeading = false;
-      } else if (!target?.fromSearch) setCursor([]);
+      } else if (!target?.fromSearch && !target?.siblings) setCursor([]);
       show(null);
-      if (target)
-        pick({ ...target, version: saved.version, state: saved.state });
-      else {
+      if (target) {
+        const latest = {
+          id: target.id,
+          version: saved.version,
+          state: saved.state,
+        };
+        pick({
+          ...target,
+          ...latest,
+          siblings: target.siblings?.map((item) =>
+            item.id === target.id ? latest : item,
+          ),
+        });
+      } else {
         refreshCounts((n) => n + 1);
         update((n) => n + 1);
       }
@@ -717,6 +746,13 @@ export function OwnerResponses({
   }
 
   const rows = page?.incidents ?? [];
+  const siblings = target?.siblings ?? [];
+  const position = siblings.findIndex((item) => item.id === target?.id);
+  function move(offset: -1 | 1) {
+    const adjacent = siblings[position + offset];
+    if (position < 0 || !adjacent || saving || sending.current) return;
+    openCase(adjacent, true);
+  }
   const canNavigate = !target && !saving && !assigning && !bulk;
   const canFocusResult =
     canNavigate && (lookup ? !!lookupID : !error && rows.length > 0);
@@ -803,20 +839,47 @@ export function OwnerResponses({
     >
       <div tabIndex={-1} ref={heading} className="owner-case-heading">
         {target && (
-          <button
-            type="button"
-            className="back"
-            disabled={saving}
-            onClick={back}
-          >
-            <ArrowLeft size={15} />
-            Back to{" "}
-            {linked
-              ? "delivery"
-              : target.fromSearch
-                ? "search"
-                : states[filter.state].toLowerCase()}
-          </button>
+          <div className="incident-navigation">
+            <button
+              type="button"
+              className="back"
+              disabled={saving}
+              onClick={back}
+            >
+              <ArrowLeft size={15} />
+              Back to{" "}
+              {linked
+                ? "delivery"
+                : target.fromSearch
+                  ? "search"
+                  : states[filter.state].toLowerCase()}
+            </button>
+            {position >= 0 && siblings.length > 1 && (
+              <div role="group" aria-label="Incidents on this page">
+                <button
+                  type="button"
+                  title="Previous incident"
+                  aria-label="Previous incident"
+                  aria-disabled={saving || position === 0}
+                  onClick={() => move(-1)}
+                >
+                  <ChevronLeft size={17} aria-hidden="true" />
+                </button>
+                <span role="status" aria-atomic="true">
+                  {position + 1} of {siblings.length}
+                </span>
+                <button
+                  type="button"
+                  title="Next incident"
+                  aria-label="Next incident"
+                  aria-disabled={saving || position === siblings.length - 1}
+                  onClick={() => move(1)}
+                >
+                  <ChevronRight size={17} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
         )}
         {notice && (
           <div role="status" className="success">
@@ -916,7 +979,7 @@ export function OwnerResponses({
                         actionRef: firstResult,
                         open: () => {
                           if (lookupID && !saving && !bulk)
-                            openCase({ id: lookupID }, true);
+                            openCase({ id: lookupID, fromSearch: true });
                         },
                       }
                     : undefined
@@ -1107,7 +1170,7 @@ export function OwnerResponses({
                   id={"owner-incident-" + row.id}
                   aria-describedby={"incident-reference-" + row.id}
                   className="response-case"
-                  onClick={() => openCase(row)}
+                  onClick={() => openRow(index)}
                 >
                   <span>
                     {rules[row.rule]}

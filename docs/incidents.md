@@ -23,6 +23,14 @@ Search by title, ID, source or asset directly in the list header. Use **Filters*
 
 Reloading resets sample decisions. **Blocked** describes the review only and has no effect on an asset or network traffic. The preview runs separately from the owner API below.
 
+## Navigate incidents in detail
+
+Open a case from a page with multiple incidents in owner **Incident review**. Use **Previous incident** or **Next incident** beside **Back** to move through that page. The position, for example **2 of 10**, follows the order when you opened the list item. Navigation stops at each end. Direct number lookups, delivery links and bulk result links open a single case.
+
+The console reads each case again before displaying its details. If a case has changed elsewhere, return to the list to see the latest version. Saving a decision updates the case in this review sequence. Moving to another incident discards unsaved choices. Navigation pauses while a save is pending.
+
+**Back** or **Escape** reloads your filtered page. Focus returns to the last incident viewed, or to a filter or search if that case has left the page.
+
 ## Copy an incident number
 
 In owner **Incident review**, select the copy icon or number beside the source on a row or in the case details. A check mark confirms the copy. If clipboard access fails, select the reference shown in the message and copy it manually. Keyboard users can focus the number and press **Enter** or **Space**.
