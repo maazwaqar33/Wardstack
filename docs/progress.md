@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development. Phase 3 has i
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Cloud and recovery.** The latest implementation is [3.11a](#backup-and-restore-evidence--1-january-2027). **Next proposed implementation · [3.12a, permission change previews](#pick-up-312a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Identity and access.** The latest implementation is [3.12a](#permission-change-previews--1-january-2027). **Next proposed implementation · [3.13a, release health comparison](#pick-up-313a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -113,18 +113,19 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 3.09a · [Cloud account evidence](integrations.md#cloud-account-evidence) | Implemented, acceptance pending | Compare approved cloud metadata against account, region, resource and expected check boundaries. |
 | 3.10a · [Cloud assessment guidance](integrations.md#cloud-assessment-guidance) | Implemented, acceptance pending | Review ten original checks with evidence requirements, risk ownership, remediation and exception expiry. |
 | 3.11a · [Backup and restore evidence](integrations.md#backup-and-restore-evidence) | Evidence comparison implemented, drill pending | Compare reported backup age, recovered coverage and service reopening with explicit targets. No restore executed. |
-| 3.12a · Permission change previews | Proposed next | Review reversible permission-change proposals against scope, independent approval and recovery safeguards. |
+| 3.12a · [Permission change previews](integrations.md#permission-change-previews) | Implemented, acceptance pending | Review temporary suspension or removal in a single assignment row. Require reported independent review, continuity and recovery checks. |
+| 3.13a · Release health comparison | Proposed next | Compare release health across approved deployment windows with explicit denominators and incomplete evidence. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 3.12a
+### Pick up 3.13a
 
-1. Keep the workflow separate from access grants and operational actions.
-2. Limit each proposal to an approved scope with explicit owner, evidence, expiry and recovery plan.
-3. Identify missing independent approval, last-admin impact, service disruption and conflicting decisions.
-4. Document cancellation and recovery. Keep execution disabled and defer operational testing.
+1. Review the existing App health release comparison, supported adapters and rollout needs.
+2. Show health indicators with their actual coverage. Distinguish unknown outcomes from successful activity.
+3. Keep the dashboard synthetic and maintain the existing deployment and environment filters.
+4. Document health calculations and identify the next language integration based on project demand.
 
 | Area | Entry point |
 | --- | --- |
@@ -206,7 +207,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`eeb17e4`](https://github.com/maazwaqar33/Wardstack/commit/eeb17e4ea8a4b0b20f27502abcf8ac2edfa9c581) → [`ee7e60b`](https://github.com/maazwaqar33/Wardstack/commit/ee7e60be9c2a51b909c995aa6714a91ca6426168) | [3.08a](#sensitive-data-and-export-review--1-january-2027) adds resource and export policy review with separate alert and evidence filters. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Follow-up in [3.09a](#cloud-account-evidence--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`91a2a5d`](https://github.com/maazwaqar33/Wardstack/commit/91a2a5d55d904ef8bc86c466bf63c3261dde07db) → [`3fbdc21`](https://github.com/maazwaqar33/Wardstack/commit/3fbdc21b9cd6232dbc61a5c66cd44e0259d5a034) | [3.09a](#cloud-account-evidence--1-january-2027) adds scoped cloud configuration, identity and backup report review. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Follow-up in [3.10a](#cloud-assessment-guidance--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`bd18e33`](https://github.com/maazwaqar33/Wardstack/commit/bd18e33e16b4d788dd844d969b40b161ee5a0205) → [`4934bf3`](https://github.com/maazwaqar33/Wardstack/commit/4934bf3620955931802d06206f7f40b2f3400878) | [3.10a](#cloud-assessment-guidance--1-january-2027) adds versioned guidance and follow-up for cloud evidence. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Follow-up in [3.11a](#backup-and-restore-evidence--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`42fc18d`](https://github.com/maazwaqar33/Wardstack/commit/42fc18d83c74e5dd3cc43ea786fefe0b1727bd5b) → [`85a6764`](https://github.com/maazwaqar33/Wardstack/commit/85a67647bc488c1a3416710deeb2ba70e6c14561) | [3.11a](#backup-and-restore-evidence--1-january-2027) adds recovery evidence comparison with explicit targets. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Next proposal is [permission change previews](#pick-up-312a). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`42fc18d`](https://github.com/maazwaqar33/Wardstack/commit/42fc18d83c74e5dd3cc43ea786fefe0b1727bd5b) → [`85a6764`](https://github.com/maazwaqar33/Wardstack/commit/85a67647bc488c1a3416710deeb2ba70e6c14561) | [3.11a](#backup-and-restore-evidence--1-january-2027) adds recovery evidence comparison with explicit targets. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Follow-up in [3.12a](#permission-change-previews--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`2373c92`](https://github.com/maazwaqar33/Wardstack/commit/2373c9263ef2296b5422bece3c60c41e8ef486c2) → [`e170169`](https://github.com/maazwaqar33/Wardstack/commit/e170169aae9054db547402943b8a86ffd0f8ef60) | [3.12a](#permission-change-previews--1-january-2027) adds local, expiring permission previews with execution disabled. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Next proposal is [release health comparison](#pick-up-313a). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -228,7 +230,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [permission change previews](#pick-up-312a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phase 3 work isolated pending earlier release decisions.
+1. **Developers** continue with [release health comparison](#pick-up-313a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phase 3 work isolated pending earlier release decisions.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -252,9 +254,9 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, sample cross-release review, release codebooks, Web Vitals, occurrence trends, reported causes, breadcrumbs, service timing, operational metrics, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
 | 8 | 2D · Reliability | Passive deadlines, schedule editor, saved service views, feedback expiry, threshold and routing previews | Verify conflicts, repeated reports and delivery handoff before connecting a route |
 | 9 | 2E · Approved integrations | [Release inventory](application-health.md#application-dependency-inventory), [reviewed reports](application-health.md#reviewed-advisory-records), [remediation evidence](application-health.md#remediation-evidence-and-owner-status), [report coverage](application-health.md#approved-report-coverage), [network summaries](application-health.md#monitor-only-network-summaries), [peak review](application-health.md#traffic-and-availability-review), [mail review](application-health.md#mail-authentication-and-reports) and [quarantine previews](application-health.md#quarantine-review-and-exception-previews) | Implement and review authorized inputs separately before combined acceptance |
-| 10 | 3B · Identity and access | [Directory comparison](integrations.md#read-only-identity-sources), [ownership history](integrations.md#account-history-and-service-ownership), [role reconciliation](integrations.md#role-reconciliation), [scheduled reviews](integrations.md#scheduled-privilege-reviews) and [team and device access](integrations.md#team-roles-and-management-devices) | Verify source approvals, membership history, removal, partial coverage, owner changes and scoped decisions |
+| 10 | 3B · Identity and access | [Directory comparison](integrations.md#read-only-identity-sources), [ownership history](integrations.md#account-history-and-service-ownership), [role reconciliation](integrations.md#role-reconciliation), [scheduled reviews](integrations.md#scheduled-privilege-reviews), [team and device access](integrations.md#team-roles-and-management-devices) and [permission previews](integrations.md#permission-change-previews) | Verify source approvals, membership history, removal, partial coverage, owner changes and scoped decisions |
 | 11 | 3A · Database and information protection | [Database audit](integrations.md#database-audit-evidence), [table changes](integrations.md#selected-table-change-streams) and [export protection](integrations.md#sensitive-data-and-export-review) | Verify source approvals, attribution, masking, checkpoint continuity and removal |
-| 12 | 3C · Cloud and recovery | [Cloud reports](integrations.md#cloud-account-evidence) and [assessment guidance](integrations.md#cloud-assessment-guidance), [recovery evidence](integrations.md#backup-and-restore-evidence) | Verify scope, freshness, exception handling, backup coverage and recovery exercises |
+| 12 | 3C · Cloud and recovery | [Cloud reports](integrations.md#cloud-account-evidence), [assessment guidance](integrations.md#cloud-assessment-guidance) and [recovery evidence](integrations.md#backup-and-restore-evidence) | Verify scope, freshness, exception handling, backup coverage and recovery exercises |
 
 ### Evidence recorded before testing was deferred
 
@@ -514,6 +516,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated comparison awaiting acceptance | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Permission change previews · 1 January 2027
+
+Milestone 3.12a adds [permission change previews](integrations.md#permission-change-previews) to role reconciliation. The checklist identifies unresolved protection, ownership, continuity and recovery evidence. A completed checklist has no operational authority.
+
+Acceptance remains deferred under Phase 3 module review. Check partial records, inherited grants, competing decisions, expiry, cancellation and focus return. Operational approval and recovery exercises remain separate. Verified totals are unchanged.
 
 ## Backup and restore evidence · 1 January 2027
 
