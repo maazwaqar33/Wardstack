@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development. Phase 3 has i
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Cloud and recovery.** The latest implementation is [3.09a](#cloud-account-evidence--1-january-2027). **Next proposed implementation · [3.10a, cloud assessment guidance](#pick-up-310a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Cloud and recovery.** The latest implementation is [3.10a](#cloud-assessment-guidance--1-january-2027). **Next proposed implementation · [3.11a, backup and restore evidence](#pick-up-311a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -111,18 +111,19 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 3.07a · [Selected table change streams](integrations.md#selected-table-change-streams) | Implemented, acceptance pending | Reconcile masked batches for approved tables, identify gaps and expiry, and calculate resume positions for external confirmation. |
 | 3.08a · [Sensitive data and export review](integrations.md#sensitive-data-and-export-review) | Implemented, acceptance pending | Correlate approved resource classifications with export attempts, protection requirements, deadlines and reported alerts. |
 | 3.09a · [Cloud account evidence](integrations.md#cloud-account-evidence) | Implemented, acceptance pending | Compare approved cloud metadata against account, region, resource and expected check boundaries. |
-| 3.10a · Cloud assessment guidance | Proposed next | Map original checks to evidence requirements and guidance, then review ownership, remediation status and exception expiry. |
+| 3.10a · [Cloud assessment guidance](integrations.md#cloud-assessment-guidance) | Implemented, acceptance pending | Review ten original checks with evidence requirements, risk ownership, remediation and exception expiry. |
+| 3.11a · Backup and restore evidence | Proposed next | Compare external backup and isolated restore evidence against agreed recovery targets. Keep the actual drill pending. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 3.10a
+### Pick up 3.11a
 
-1. Use stable versioned guidance identifiers for the existing cloud check profiles.
-2. Associate review status, evidence and owner aliases with the correct account, resource and observation.
-3. Show exceptions and expiry separately from remediation and fresh verification.
-4. Document review limitations. Keep all actions read-only and defer runtime checks.
+1. Reuse existing recovery evidence and distinguish backup freshness from restored data age.
+2. Require explicit recovery targets. Compare reported data loss and elapsed restoration time independently.
+3. Preserve partial or missing evidence and require consistency, scope and copy checks.
+4. Document the exercise handoff. Defer actual external access, restore and acceptance.
 
 | Area | Entry point |
 | --- | --- |
@@ -202,7 +203,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`ef52cf3`](https://github.com/maazwaqar33/Wardstack/commit/ef52cf35e13cd2c027f3654ca7a706b7f1433e48) → [`4613c89`](https://github.com/maazwaqar33/Wardstack/commit/4613c89f78882a8b735d3ccda5fdbf52b6265896) | [3.06a](#database-audit-evidence--1-january-2027) adds scoped file-based database audit review. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Follow-up in [3.07a](#selected-table-change-streams--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`6406a86`](https://github.com/maazwaqar33/Wardstack/commit/6406a86440835126a7ddc5a58ae7c879c3e54af4) → [`c7e271e`](https://github.com/maazwaqar33/Wardstack/commit/c7e271eda816b3cdff380a1973cabcfa13d39cd5) | [3.07a](#selected-table-change-streams--1-january-2027) adds bounded table change review and checkpoint reconciliation. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Follow-up in [3.08a](#sensitive-data-and-export-review--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`eeb17e4`](https://github.com/maazwaqar33/Wardstack/commit/eeb17e4ea8a4b0b20f27502abcf8ac2edfa9c581) → [`ee7e60b`](https://github.com/maazwaqar33/Wardstack/commit/ee7e60be9c2a51b909c995aa6714a91ca6426168) | [3.08a](#sensitive-data-and-export-review--1-january-2027) adds resource and export policy review with separate alert and evidence filters. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Follow-up in [3.09a](#cloud-account-evidence--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`91a2a5d`](https://github.com/maazwaqar33/Wardstack/commit/91a2a5d55d904ef8bc86c466bf63c3261dde07db) → [`3fbdc21`](https://github.com/maazwaqar33/Wardstack/commit/3fbdc21b9cd6232dbc61a5c66cd44e0259d5a034) | [3.09a](#cloud-account-evidence--1-january-2027) adds scoped cloud configuration, identity and backup report review. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Next proposal is [cloud assessment guidance](#pick-up-310a). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`91a2a5d`](https://github.com/maazwaqar33/Wardstack/commit/91a2a5d55d904ef8bc86c466bf63c3261dde07db) → [`3fbdc21`](https://github.com/maazwaqar33/Wardstack/commit/3fbdc21b9cd6232dbc61a5c66cd44e0259d5a034) | [3.09a](#cloud-account-evidence--1-january-2027) adds scoped cloud configuration, identity and backup report review. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Follow-up in [3.10a](#cloud-assessment-guidance--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`bd18e33`](https://github.com/maazwaqar33/Wardstack/commit/bd18e33e16b4d788dd844d969b40b161ee5a0205) → [`4934bf3`](https://github.com/maazwaqar33/Wardstack/commit/4934bf3620955931802d06206f7f40b2f3400878) | [3.10a](#cloud-assessment-guidance--1-january-2027) adds versioned guidance and follow-up for cloud evidence. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Next proposal is [backup and restore evidence](#pick-up-311a). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -224,7 +226,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [cloud assessment guidance](#pick-up-310a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phase 3 work isolated pending earlier release decisions.
+1. **Developers** continue with [backup and restore evidence](#pick-up-311a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phase 3 work isolated pending earlier release decisions.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -250,7 +252,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 9 | 2E · Approved integrations | [Release inventory](application-health.md#application-dependency-inventory), [reviewed reports](application-health.md#reviewed-advisory-records), [remediation evidence](application-health.md#remediation-evidence-and-owner-status), [report coverage](application-health.md#approved-report-coverage), [network summaries](application-health.md#monitor-only-network-summaries), [peak review](application-health.md#traffic-and-availability-review), [mail review](application-health.md#mail-authentication-and-reports) and [quarantine previews](application-health.md#quarantine-review-and-exception-previews) | Implement and review authorized inputs separately before combined acceptance |
 | 10 | 3B · Identity and access | [Directory comparison](integrations.md#read-only-identity-sources), [ownership history](integrations.md#account-history-and-service-ownership), [role reconciliation](integrations.md#role-reconciliation), [scheduled reviews](integrations.md#scheduled-privilege-reviews) and [team and device access](integrations.md#team-roles-and-management-devices) | Verify source approvals, membership history, removal, partial coverage, owner changes and scoped decisions |
 | 11 | 3A · Database and information protection | [Database audit](integrations.md#database-audit-evidence), [table changes](integrations.md#selected-table-change-streams) and [export protection](integrations.md#sensitive-data-and-export-review) | Verify source approvals, attribution, masking, checkpoint continuity and removal |
-| 12 | 3C · Cloud and recovery | [Cloud reports](integrations.md#cloud-account-evidence) | Verify scope, freshness, exception handling, backup coverage and recovery exercises |
+| 12 | 3C · Cloud and recovery | [Cloud reports](integrations.md#cloud-account-evidence) and [assessment guidance](integrations.md#cloud-assessment-guidance) | Verify scope, freshness, exception handling, backup coverage and recovery exercises |
 
 ### Evidence recorded before testing was deferred
 
@@ -510,6 +512,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated comparison awaiting acceptance | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Cloud assessment guidance · 1 January 2027
+
+Milestone 3.10a adds [cloud assessment guidance](integrations.md#cloud-assessment-guidance) to expected checks and supports WCL2 review metadata. Existing reports remain readable. Planned work and reported exceptions never replace evidence.
+
+Acceptance remains deferred under Phase 3 module review. Check incomplete reviews, owner separation, expiry boundaries, late fixes and contradictory or stale evidence. Verified totals are unchanged.
 
 ## Cloud account evidence · 1 January 2027
 
