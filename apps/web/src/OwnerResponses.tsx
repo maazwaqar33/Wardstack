@@ -407,6 +407,8 @@ export function OwnerResponses({
   const sending = useRef<AbortController | null>(null);
   const expiredRef = useRef(expired);
   const heading = useRef<HTMLDivElement>(null);
+  const searchField = useRef<HTMLInputElement>(null);
+  const firstResult = useRef<HTMLButtonElement>(null);
   const failureFilter = useRef<HTMLInputElement>(null);
   const dismissalFilter = useRef<HTMLSelectElement>(null);
   const assignmentFilter = useRef<HTMLSelectElement>(null);
@@ -690,6 +692,8 @@ export function OwnerResponses({
   }
 
   const rows = page?.incidents ?? [];
+  const canNavigate = !target && !saving && !assigning && !bulk;
+  const canFocusResult = canNavigate && !error && rows.length > 0;
   const chosen = rows.filter((row) => selected.includes(row.id));
   const all = rows.length > 0 && chosen.length === rows.length;
   const c = detail?.incident;
@@ -699,12 +703,52 @@ export function OwnerResponses({
     <div
       className="response-list"
       onKeyDown={(e) => {
+        // React events from portaled menus and dialogs also bubble to this list.
         if (
-          assigning &&
-          e.key === "Escape" &&
-          !e.defaultPrevented &&
-          !document.querySelector(".decision-popup,[role=menu]")
+          !["/", "Enter", "Escape"].includes(e.key) ||
+          e.defaultPrevented ||
+          e.nativeEvent.isComposing ||
+          e.nativeEvent.keyCode === 229 ||
+          !(e.target instanceof HTMLElement) ||
+          !e.currentTarget.contains(e.target) ||
+          document.querySelector("[role=dialog],[role=menu]")
+        )
+          return;
+        if (
+          canNavigate &&
+          e.key === "/" &&
+          e.ctrlKey !== e.metaKey &&
+          !e.altKey &&
+          !e.shiftKey &&
+          !e.repeat &&
+          searchField.current &&
+          !e.target.isContentEditable &&
+          (e.target === searchField.current ||
+            !e.target.closest('textarea, select, input:not([type="checkbox"])'))
         ) {
+          e.preventDefault();
+          restore.current = "";
+          searchField.current.focus();
+          searchField.current.select();
+          return;
+        }
+        if (
+          canNavigate &&
+          e.key === "Enter" &&
+          !e.altKey &&
+          !e.shiftKey &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          (e.target === searchField.current ||
+            (e.repeat && e.target === firstResult.current))
+        ) {
+          // Holding Enter after the focus change must not activate the row.
+          e.preventDefault();
+          if (!e.repeat && canFocusResult) firstResult.current?.focus();
+          return;
+        }
+        if (e.key !== "Escape") return;
+        if (assigning) {
           e.preventDefault();
           if (!saving) {
             document.getElementById("assign-" + assigning)?.focus();
@@ -712,16 +756,11 @@ export function OwnerResponses({
           }
           return;
         }
-        if (!bulk && !target && selected.length && e.key === "Escape") {
+        if (!bulk && !target && selected.length) {
           select([]);
           return;
         }
-        if (
-          target &&
-          e.key === "Escape" &&
-          !e.defaultPrevented &&
-          !document.querySelector(".decision-popup,[role=menu]")
-        ) {
+        if (target) {
           e.preventDefault();
           back();
         }
@@ -815,6 +854,9 @@ export function OwnerResponses({
             </div>
             <div className="owner-case-search">
               <IncidentSearch
+                inputRef={searchField}
+                canNavigate={canNavigate}
+                canFocusResult={canFocusResult}
                 filter={filter}
                 shortcuts={shortcuts}
                 loaded={!!page && !error}
@@ -971,7 +1013,7 @@ export function OwnerResponses({
               }}
             />
           )}
-          {rows.map((row) => (
+          {rows.map((row, index) => (
             <div
               className="owner-incident-row"
               key={row.id}
@@ -998,6 +1040,7 @@ export function OwnerResponses({
                 </label>
               )}
               <button
+                ref={index === 0 ? firstResult : undefined}
                 disabled={saving}
                 type="button"
                 id={"owner-incident-" + row.id}

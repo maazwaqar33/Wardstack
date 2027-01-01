@@ -23,6 +23,14 @@ Search by title, ID, source or asset directly in the list header. Use **Filters*
 
 Reloading resets sample decisions. **Blocked** describes the review only and has no effect on an asset or network traffic. The preview runs separately from the owner API below.
 
+## Keyboard navigation for incident search
+
+In the owner console, open **Incident review**. From an incident row or a list button, press **Ctrl+/** on Windows or Linux, or **⌘+/** on Mac. This focuses search and selects its current text. Typing a new search starts at page one.
+
+Press **Enter** in search to focus the first matching incident on the current page. Press **Enter** again to open it. If the list is loading, empty or showing an error, focus stays in search. The field shows the available key when there is room.
+
+These shortcuts are local to the list. They pause during inline assignment, bulk review, menus, dialogs and saves. The source field, dropdowns and text composition retain their own keys. Focusing a result leaves checked rows and saved filters unchanged.
+
 ## Saved incident filters
 
 In the owner console, open **Incident review**, set the filters and choose **Save filter** once the list loads. A shortcut appears below search, for example **Open · High · Unassigned · With failures**. You can save up to four combinations, including searches with no matches. Matching searches ignore capitalization and surrounding spaces.

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type Ref } from "react";
 import { Bookmark, BookmarkCheck, X } from "lucide-react";
 import { decisionReasons, type Reason } from "./CaseActions";
 
@@ -56,12 +56,18 @@ function label(filter: IncidentFilter) {
 }
 
 export function IncidentSearch({
+  inputRef,
+  canNavigate,
+  canFocusResult,
   filter,
   shortcuts,
   loaded,
   search,
   apply,
 }: {
+  inputRef: Ref<HTMLInputElement>;
+  canNavigate: boolean;
+  canFocusResult: boolean;
   filter: IncidentFilter;
   shortcuts?: Shortcuts;
   loaded: boolean;
@@ -75,6 +81,11 @@ export function IncidentSearch({
   const active = saved.findIndex((item) => key(item) === current);
   const full = saved.length >= limit;
   const canSave = loaded && active < 0 && !full;
+  const modifier = navigator.platform.includes("Mac") ? "⌘" : "Ctrl";
+  const searchHint = canNavigate
+    ? modifier +
+      "+/ focuses search. Enter moves to the first result on this page when ready."
+    : undefined;
   const hint =
     active >= 0
       ? "Filter saved for this session"
@@ -84,14 +95,26 @@ export function IncidentSearch({
   return (
     <div className="incident-search">
       <div className="incident-search-line">
-        <input
-          type="search"
-          aria-label="Search incident summaries"
-          placeholder="Search types"
-          value={filter.q}
-          maxLength={48}
-          onChange={(event) => search(event.target.value)}
-        />
+        <div className="incident-search-field">
+          <input
+            ref={inputRef}
+            type="search"
+            aria-label="Search incident summaries"
+            aria-keyshortcuts={canNavigate ? "Control+/ Meta+/" : undefined}
+            aria-description={searchHint}
+            title={searchHint}
+            placeholder="Search types"
+            value={filter.q}
+            maxLength={48}
+            onChange={(event) => search(event.target.value)}
+          />
+          {canNavigate && <kbd aria-hidden="true">{modifier} /</kbd>}
+          {canFocusResult && (
+            <kbd aria-hidden="true" className="first-result-key">
+              Enter ↵
+            </kbd>
+          )}
+        </div>
         {shortcuts && (
           <button
             type="button"

@@ -370,10 +370,41 @@
   gap: 8px;
   align-items: center;
 }
-.incident-search-line input[type="search"] {
+.incident-search-field {
+  position: relative;
+  container-type: inline-size;
   flex: 1;
   min-width: 0;
+}
+.incident-search-field input[type="search"] {
+  display: block;
   margin: 0;
+}
+.incident-search-field kbd {
+  display: none;
+  position: absolute;
+  inset-inline-end: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  padding: 2px 6px;
+  font:
+    550 11px/1.5 Inter,
+    system-ui,
+    sans-serif;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--response-border);
+  border-radius: 5px;
+}
+@container (min-width: 200px) {
+  .incident-search-field input[type="search"]:has(~ kbd) {
+    padding-inline-end: 70px;
+  }
+  .incident-search-field input:not(:focus) + kbd,
+  .incident-search-field input:focus ~ .first-result-key {
+    display: block;
+  }
 }
 .incident-search button {
   min-height: 44px;
