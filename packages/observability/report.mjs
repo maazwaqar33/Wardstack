@@ -1,11 +1,12 @@
 // One project/environment per invocation. No network, files or long-lived state.
 import { decode, report, reliability } from "./index.ts";
-import { diagnostics } from "./diagnostics.ts";
+import { diagnostics, vitalReport } from "./diagnostics.ts";
 
 async function readBatch() {
   const scheduled = process.argv[2] === "--reliability";
   const detailed = process.argv[2] === "--diagnostics";
-  const configured = scheduled || detailed;
+  const vitals = process.argv[2] === "--vitals";
+  const configured = scheduled || detailed || vitals;
   if (process.argv.length !== (configured ? 3 : 2)) throw Error();
   let policy;
   const limit = () =>
@@ -27,10 +28,11 @@ async function readBatch() {
       // Compact encoder output only. This also rejects repeated JSON keys.
       if (JSON.stringify(data) !== line) throw Error();
       if (configured && policy === undefined) policy = data;
-      else rows.push(decode(data));
+      else rows.push(vitals ? data : decode(data));
     }
   }
   if (pending) throw Error();
+  if (vitals) return vitalReport(policy, rows);
   if (detailed)
     return { ...report(rows), diagnostics: diagnostics(rows, policy) };
   if (scheduled)

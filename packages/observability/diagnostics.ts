@@ -1,4 +1,9 @@
-import { validVital, type VitalReading } from "./browserVitals.ts";
+import {
+  validVital,
+  vitalPolicy,
+  type VitalPolicy,
+  type VitalReading,
+} from "./browserVitals.ts";
 export type { VitalReading } from "./browserVitals.ts";
 import { decode, issueID, type Event, type Scope } from "./index.ts";
 import { operationalSignals } from "./operations.ts";
@@ -913,8 +918,19 @@ export function webVitals(
   window: DiagnosticWindow,
   page: number,
 ) {
+  if (!validID(page)) throw Error("Invalid page");
+  return groupVitals(readings, window, (row) =>
+    row.page === page ? row.release : undefined,
+  );
+}
+
+function groupVitals(
+  readings: readonly VitalReading[],
+  window: DiagnosticWindow,
+  select: (row: VitalReading) => string | undefined,
+) {
   const books = loadBooks(window);
-  if (!validID(page) || !Array.isArray(readings) || readings.length > 10000)
+  if (!Array.isArray(readings) || readings.length > 10000)
     throw Error("Invalid performance batch");
   const groups = new Map<string, Record<VitalReading["metric"], number[]>>();
   for (const row of readings) {
@@ -939,11 +955,12 @@ export function webVitals(
       !validVital(row.metric, row.value)
     )
       throw Error("Invalid performance reading");
-    if (row.page !== page) continue;
-    let values = groups.get(row.release);
+    const group = select(row);
+    if (group === undefined) continue;
+    let values = groups.get(group);
     if (!values) {
       values = { LCP: [], INP: [], CLS: [] };
-      groups.set(row.release, values);
+      groups.set(group, values);
     }
     values[row.metric as VitalReading["metric"]].push(row.value);
   }
@@ -957,9 +974,9 @@ export function webVitals(
   return new Map(
     Array.from(
       groups,
-      ([release, values]) =>
+      ([group, values]) =>
         [
-          release,
+          group,
           {
             LCP: summarize(values.LCP),
             INP: summarize(values.INP),
@@ -968,6 +985,77 @@ export function webVitals(
         ] as const,
     ),
   );
+}
+
+export type VitalReview = {
+  policy: VitalPolicy;
+  from: number;
+  to: number;
+  minimum: number;
+};
+
+// A trusted reviewer supplies the selection. A batch may narrow neither the
+// time window nor the metric allowlist. Reject unexpected rows as a unit.
+export function vitalReport(
+  review: VitalReview,
+  readings: readonly VitalReading[],
+) {
+  if (
+    !exact(review, ["policy", "from", "to", "minimum"]) ||
+    !Number.isInteger(review.minimum) ||
+    review.minimum < 1 ||
+    review.minimum > 10000
+  )
+    throw Error("Invalid performance review");
+  const { from, to, minimum } = review;
+  const { project, environment, release, pages, metrics } = vitalPolicy(
+    review.policy,
+  );
+  const scope = { project, environment, release };
+  const permitted = new Set(pages);
+  const groups = groupVitals(
+    readings,
+    {
+      project,
+      environment,
+      from,
+      to,
+      books: [{ runtime: "browser", release, symbols: [], logs: [] }],
+    },
+    (row) => {
+      if (!permitted.has(row.page) || !metrics.includes(row.metric))
+        throw Error("Reading outside policy");
+      return String(row.page);
+    },
+  );
+  return {
+    ...scope,
+    from,
+    to,
+    minimum,
+    readings: readings.length,
+    pages: pages.map((page) => {
+      const values = groups.get(String(page));
+      return {
+        page,
+        metrics: metrics.map((metric) => {
+          const result = values?.[metric];
+          const count = result?.count ?? 0;
+          return {
+            metric,
+            count,
+            status:
+              count === 0
+                ? "missing"
+                : count < minimum
+                  ? "insufficient"
+                  : "available",
+            p75: count >= minimum ? result!.p75 : null,
+          };
+        }),
+      };
+    }),
+  };
 }
 
 export type ReplayStep = {

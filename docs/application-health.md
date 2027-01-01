@@ -498,6 +498,18 @@ Select **App health → Project setup → Web Vitals**. Enter the browser deploy
 
 The Events and Web Vitals forms are independent. No policy is saved or applied by the dashboard. Operator approval alone cannot replace consent for each navigation.
 
+## Offline Web Vitals report
+
+Use `node packages/observability/report.mjs --vitals < "$PRIVATE_BATCH"` in the [local reporting environment](#generate-a-report). Supply the first line yourself from the approved [Web Vitals policy](#web-vitals-policy-setup). Never accept the review settings from the sender. Use compact JSON with a newline after every record. For example, a review header has this shape.
+
+```json
+{"policy":{"project":1,"environment":"staging","release":"1.0.0","runtime":"browser","approved":true,"pages":[1,2],"metrics":["LCP","CLS"]},"from":1798416000000,"to":1798502400000,"minimum":20}
+```
+
+Append one approved final reading per line from `finish()`. Use one deployment and a window of one minute to 31 days in milliseconds, inclusive at the start and exclusive at the end. The minimum per page and metric is an integer from 1 to 10,000. Unapproved fields, page codes, metrics, releases or times reject the batch. The reader accepts a header of up to 16,384 characters and applies the ordinary report limits to the readings.
+
+Each selected page and metric has a count and status. Missing and insufficient samples produce a null p75. The local report contains no individual readings. Counts are still visible. Choose an appropriate minimum for interpretation and restrict access to the report. Never combine overlapping batches. The reader has no navigation identifiers for deduplication.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
