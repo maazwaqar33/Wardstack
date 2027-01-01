@@ -1,12 +1,12 @@
 # Wardstack development checklist
 
-Last reviewed 1 January 2027. **Phases 1 and 2 are in development. Phase 3 has isolated implementation work.** Module testing is deferred by owner request. Release decisions remain in phase order.
+Last reviewed 1 January 2027. **Phases 1 and 2 are in development. Phases 3 and 4 have isolated implementation work.** Module testing is deferred by owner request. Release decisions remain in phase order.
 
 ## Contributor handoff
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Application reliability.** The latest implementation is [3.13b](#go-application-adapter--1-january-2027). **Next proposed implementation · [4.01a, cross-source incident timeline](#pick-up-401a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Incident investigation.** The latest implementation is [4.01a](#cross-source-incident-timeline--1-january-2027). **Next proposed implementation · [4.02a, behavior and reviewed context](#pick-up-402a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -116,18 +116,19 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 3.12a · [Permission change previews](integrations.md#permission-change-previews) | Implemented, acceptance pending | Review temporary suspension or removal in a single assignment row. Require reported independent review, continuity and recovery checks. |
 | 3.13a · [Release health comparison](application-health.md#release-health-comparison) | Implemented, acceptance pending | Compare crash-free session aggregates, interval coverage and unknown outcomes over equal deployment windows. |
 | 3.13b · [Go application adapter](application-health.md#go-application-adapter) | Implemented, acceptance pending | Generate a Go capture policy and admit coded events to a bounded in-memory queue for offline processing. |
-| 4.01a · Cross-source incident timeline | Proposed next | Build an isolated sample timeline connecting host, application, network and identity evidence to an incident. |
+| 4.01a · [Cross-source incident timeline](incidents.md#cross-source-incident-timeline) | Sample implemented, acceptance pending | Inspect linked host, application, network and identity evidence, conflicts and missing coverage in sample incidents. |
+| 4.02a · Behavior and reviewed context | Proposed next | Compare synthetic activity with a known benign baseline and distinguish reviewed context from uncertain signals. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 4.01a
+### Pick up 4.02a
 
-1. Use explicit reference links and a common clock and scope. Keep the work on sample data.
-2. Show source, contributing evidence, gaps and conflicting observations in the incident detail.
-3. Keep evidence navigation in context. Do not infer a causal link from time alone.
-4. Defer runtime checks, real intake and release decisions pending reliable evidence and recovery exercises.
+1. Use scoped, comparable observation windows and show how the reference is calculated.
+2. Keep known benign events and missing coverage visible.
+3. Require provenance and expiry for reviewed context. Never infer a threat from a deviation alone.
+4. Document interpretation and leave live ingestion and validation deferred.
 
 | Area | Entry point |
 | --- | --- |
@@ -212,7 +213,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`42fc18d`](https://github.com/maazwaqar33/Wardstack/commit/42fc18d83c74e5dd3cc43ea786fefe0b1727bd5b) → [`85a6764`](https://github.com/maazwaqar33/Wardstack/commit/85a67647bc488c1a3416710deeb2ba70e6c14561) | [3.11a](#backup-and-restore-evidence--1-january-2027) adds recovery evidence comparison with explicit targets. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Follow-up in [3.12a](#permission-change-previews--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`2373c92`](https://github.com/maazwaqar33/Wardstack/commit/2373c9263ef2296b5422bece3c60c41e8ef486c2) → [`e170169`](https://github.com/maazwaqar33/Wardstack/commit/e170169aae9054db547402943b8a86ffd0f8ef60) | [3.12a](#permission-change-previews--1-january-2027) adds local, expiring permission previews with execution disabled. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Follow-up in [3.13a](#release-health-comparison--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`cff0599`](https://github.com/maazwaqar33/Wardstack/commit/cff059963dfcb3bda5b2e904b456b9ced45daec8) → [`3c6d42e`](https://github.com/maazwaqar33/Wardstack/commit/3c6d42e8126c8ce2998e851976650acbe568442d) | [3.13a](#release-health-comparison--1-january-2027) adds release health summaries with explicit denominators. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Follow-up in [3.13b](#go-application-adapter--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`6810bfa`](https://github.com/maazwaqar33/Wardstack/commit/6810bfa5994a97bbc9d15376bdb8772e4345a517) → [`ad26111`](https://github.com/maazwaqar33/Wardstack/commit/ad26111df5e7261b3e18626d06b96867188fbf77) | [3.13b](#go-application-adapter--1-january-2027) adds opt-in Go application monitoring for the existing backend language. No incoming branch changes. | Deploy the web bundle and offline reader together. The optional Go package requires explicit host integration. Checks under Phase 3 module review. Next proposal is [cross-source incident timeline](#pick-up-401a). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`6810bfa`](https://github.com/maazwaqar33/Wardstack/commit/6810bfa5994a97bbc9d15376bdb8772e4345a517) → [`ad26111`](https://github.com/maazwaqar33/Wardstack/commit/ad26111df5e7261b3e18626d06b96867188fbf77) | [3.13b](#go-application-adapter--1-january-2027) adds opt-in Go application monitoring for the existing backend language. No incoming branch changes. | Deploy the web bundle and offline reader together. The optional Go package requires explicit host integration. Checks under Phase 3 module review. Follow-up in [4.01a](#cross-source-incident-timeline--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`5633714`](https://github.com/maazwaqar33/Wardstack/commit/5633714383b22d5b1497ed9565c43ac5eac12eda) → [`e9573a5`](https://github.com/maazwaqar33/Wardstack/commit/e9573a56204305b1d32e7ce08781563b5241b235) | [4.01a](#cross-source-incident-timeline--1-january-2027) adds a synthetic cross-source timeline with explicit case links. No incoming branch changes. | Web preview only. Checks under Phase 4 module review. Next proposal is [behavior and reviewed context](#pick-up-402a). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -225,7 +227,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 | Phase 1 — Core platform | 49 | 36 | In development |
 | Phase 2 — Application monitoring and network protection | 9 | 39 | In development |
 | Phase 3 — Database, identity, cloud and data protection | 0 | 22 | Isolated development |
-| Phase 4 — Advanced detection, investigation and response | 0 | 13 | Waiting |
+| Phase 4 — Advanced detection, investigation and response | 0 | 13 | Isolated sample development |
 | Phase 5 — Enterprise infrastructure and mobility | 0 | 11 | Waiting |
 | Final integration and handover | 0 | 5 | Waiting |
 | **All checks** | **58** | **126** | **0 of 5 phases accepted** |
@@ -234,7 +236,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [cross-source incident timeline](#pick-up-401a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phase 3 work isolated pending earlier release decisions.
+1. **Developers** continue with [behavior and reviewed context](#pick-up-402a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phases 3 and 4 isolated pending earlier release decisions.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -261,7 +263,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 10 | 3B · Identity and access | [Directory comparison](integrations.md#read-only-identity-sources), [ownership history](integrations.md#account-history-and-service-ownership), [role reconciliation](integrations.md#role-reconciliation), [scheduled reviews](integrations.md#scheduled-privilege-reviews), [team and device access](integrations.md#team-roles-and-management-devices) and [permission previews](integrations.md#permission-change-previews) | Verify source approvals, membership history, removal, partial coverage, owner changes and scoped decisions |
 | 11 | 3A · Database and information protection | [Database audit](integrations.md#database-audit-evidence), [table changes](integrations.md#selected-table-change-streams) and [export protection](integrations.md#sensitive-data-and-export-review) | Verify source approvals, attribution, masking, checkpoint continuity and removal |
 | 12 | 3C · Cloud and recovery | [Cloud reports](integrations.md#cloud-account-evidence), [assessment guidance](integrations.md#cloud-assessment-guidance) and [recovery evidence](integrations.md#backup-and-restore-evidence) | Verify scope, freshness, exception handling, backup coverage and recovery exercises |
-| 13 | 4 · Investigation and resilience | Cross-source timeline proposed | Verify evidence scope, missing and contradictory reports, handling and recovery before integration |
+| 13 | 4 · Investigation and resilience | [Cross-source timeline](incidents.md#cross-source-incident-timeline) | Verify evidence scope, missing and contradictory reports, handling and recovery before integration |
 
 ### Evidence recorded before testing was deferred
 
@@ -519,8 +521,14 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 1 | See results below. Operational drills remain. | Hardware, workflow and recovery checks pending | Open |
 | 2 | Earlier offline adapter, scheduling and sample UI evidence. New modules await testing. | Pending | Open |
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
-| 4 | Pending | Pending | Waiting for Phase 3 |
+| 4 | Isolated samples awaiting acceptance | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Cross-source incident timeline · 1 January 2027
+
+Milestone 4.01a adds the [cross-source incident timeline](incidents.md#cross-source-incident-timeline) in the existing incident detail. Each reference explains its association. Clock warnings and gaps remain visible. No live source is connected.
+
+Acceptance remains deferred under Phase 4 module review. Check source boundaries, duplicate references, missing domains, time order, conflicting reports, mobile navigation and recovery before integration. Verified totals are unchanged.
 
 ## Go application adapter · 1 January 2027
 
