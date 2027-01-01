@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development.** Module test
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Incident review.** The latest implementation is [1.49b](#inline-assignment--1-january-2027). **Next proposed implementation · [1.50a, filter by assigned operator](#pick-up-150a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Incident review.** The latest implementation is [1.50a](#filter-by-assigned-operator--1-january-2027). **Next proposed implementation · [1.50b, assignment counts](#pick-up-150b).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -66,18 +66,20 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 1.49a · [Assignment review](incidents.md#filter-by-assignment) | Implemented, acceptance pending | Filter unassigned and inactive assignments separately across active incident pages. Deploy access before web. |
 | 1.49b · [Assign from the incident list](incidents.md#assign-from-the-incident-list) | Implemented, acceptance pending | Assign, reassign or clear an operator in an active row. Deploy the web bundle with the 1.49a access service. |
 | 1.49c · Assignment review acceptance | Deferred | Verify [filtering and permission changes](#assignment-review--1-january-2027), [inline assignment](#inline-assignment--1-january-2027), page boundaries, operator isolation and keyboard return. |
-| 1.50a · Filter by assigned operator | Proposed next | Let owners find active cases assigned to one operator across all matching pages. |
+| 1.50a · [Filter by assigned operator](incidents.md#filter-by-assignment) | Implemented, acceptance pending | Select one operator’s current assignments across pages. Deploy access before web. |
+| 1.50b · Assignment counts | Proposed next | Show matching counts in the same dropdown so owners can see the distribution of work before choosing a queue. |
+| 1.50c · Assignment filter acceptance | Deferred | Verify current grants, counts, search combinations, page changes and keyboard return after reassignment. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 1.50a
+### Pick up 1.50b
 
-1. Extend the [owner worklist](../internal/access/incidents.go) to filter active incidents by one operator with a current assignment. Reuse the existing workspace, location, operator and grant check. Keep inactive assignments separate even if the name is reused.
-2. Apply the filter before pagination and carry it in the scoped cursor. Support delivery failures and the existing search filters. Reject combinations with unassigned, inactive or closed cases.
-3. Provide an option in the [existing assignment filter](../apps/web/src/OwnerResponses.tsx) to select an operator. Preserve keyboard return after [inline reassignment](../apps/web/src/IncidentAssignment.tsx) removes a row from the view.
-4. Keep the operator feed and sample dashboard unchanged. Update the [assignment guide](incidents.md#scoped-assignment) and tracker. Cover revoked and reissued permissions, paging and filtered returns when acceptance resumes.
+1. Count matching incidents for each eligible operator, unassigned cases and inactive assignments in the [owner worklist](../internal/access/incidents.go). Apply the chosen active state, search, priority, source, type and delivery filters. Exclude the assignment selection and page boundary from the counts.
+2. Reuse the workspace, location and grant checks from 1.50a. Use a grouped query with a bounded result and avoid separate requests per operator. Keep the operator feed and sample dashboard unchanged.
+3. Show the totals beside options in the [existing dropdown](../apps/web/src/OwnerResponses.tsx). Preserve the selected filter and keyboard focus. Distinguish unavailable counts from zero and discard stale results when the search changes.
+4. Update the [assignment guide](incidents.md#filter-by-assignment) and checklist. Under 1.50c, compare counts with full filtered results across pages and after permission changes.
 
 | Area | Entry point |
 | --- | --- |
@@ -117,7 +119,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `main` | [`974d7c3`](https://github.com/maazwaqar33/Wardstack/commit/974d7c37da590a377bd8de0b9f503f7296e47f2e) → [`5129159`](https://github.com/maazwaqar33/Wardstack/commit/51291596c16c3882f2a2acba62b689cac5bfd0b1) | [1.48b](#dismissal-reason-filter--1-january-2027) filters dismissed incidents by their current reason across all matching pages. No incoming branch changes. | Deploy access before web. No migration or grant changes. Acceptance deferred under 1.48c. Follow-up in [1.49a](#assignment-review--1-january-2027). |
 | 1 January 2027 | `origin/main` → `ui/accessible-incident-review` | [`076b1fd`](https://github.com/maazwaqar33/Wardstack/commit/076b1fd4fe4905036d7b1f0b8b1b452e54a4f350) → [`8c2ba61`](https://github.com/maazwaqar33/Wardstack/commit/8c2ba61eda45f00e3d308e759927a690bcfce65d) | Fast-forwarded [26 commits](https://github.com/maazwaqar33/Wardstack/compare/076b1fd4fe4905036d7b1f0b8b1b452e54a4f350...8c2ba61eda45f00e3d308e759927a690bcfce65d) through 1.48b, including delivery failure filters, monitoring, local alerts and dismissal review. | Existing rollout and acceptance steps remain open. |
 | 1 January 2027 | `ui/accessible-incident-review` | [`8c2ba61`](https://github.com/maazwaqar33/Wardstack/commit/8c2ba61eda45f00e3d308e759927a690bcfce65d) → [`661f462`](https://github.com/maazwaqar33/Wardstack/commit/661f462234c6d115bfa748f03a3d345131f61e9b) | [1.49a](#assignment-review--1-january-2027) adds assignment filters for active owner incidents. | Deploy access before web. Acceptance under 1.49c. Follow-up in [1.49b](#inline-assignment--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`c95b60c`](https://github.com/maazwaqar33/Wardstack/commit/c95b60c061920a12c5292bb8283f3dd2adf5c287) → [`f4eb59a`](https://github.com/maazwaqar33/Wardstack/commit/f4eb59ab55906ef9fc50b1cd8b77f6a94f7704d1) | [1.49b](#inline-assignment--1-january-2027) adds inline assignment to active owner incident rows. No incoming branch changes. | Deploy web with 1.49a access. Acceptance under 1.49c. Next proposal is [filter by assigned operator](#pick-up-150a). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`c95b60c`](https://github.com/maazwaqar33/Wardstack/commit/c95b60c061920a12c5292bb8283f3dd2adf5c287) → [`f4eb59a`](https://github.com/maazwaqar33/Wardstack/commit/f4eb59ab55906ef9fc50b1cd8b77f6a94f7704d1) | [1.49b](#inline-assignment--1-january-2027) adds inline assignment to active owner incident rows. No incoming branch changes. | Deploy web with 1.49a access. Acceptance under 1.49c. Follow-up in [1.50a](#filter-by-assigned-operator--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`bf59848`](https://github.com/maazwaqar33/Wardstack/commit/bf59848773b5c91c9e52810978336b564d98dad2) → [`6b43228`](https://github.com/maazwaqar33/Wardstack/commit/6b432281de85f2512d95bd6bdaa96c76884f2d51) | [1.50a](#filter-by-assigned-operator--1-january-2027) filters active incidents by assigned operator. No incoming branch changes. | Deploy access before web. Acceptance under 1.50c. Next proposal is [assignment counts](#pick-up-150b). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -139,7 +142,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [filtering by assigned operator](#pick-up-150a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [assignment counts](#pick-up-150b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -156,7 +159,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | --- | --- | --- | --- |
 | 1 | 1A · Owner and operator access | Guided setup, source permissions, operator invitations, device registration, inventory roles and scheduled account review | Verify scope and role limits, recovery, expiry, source permissions, revocation, account export approvals, evidence gaps and re-enrollment after restore |
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, collector health, reading coverage, reporting history, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
-| 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, dismissal reasons and filtering, blocking, resuming review, inline assignment and assignment filters, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
+| 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, dismissal reasons and filtering, blocking, resuming review, inline assignment and filters by assignment status or operator, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
 | 4 | 1D · Delivery and response | Paginated reports, exact incident lookup, incident list failure indicators, current delivery in incident details, route history, attempt and incident evidence, failed route counts and incident filter, isolated monitoring reader, independent failure alerts and local status, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify monitoring grants and exit codes, scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, timing, delivery review, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
@@ -422,6 +425,14 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Filter by assigned operator · 1 January 2027
+
+Milestone 1.50a adds **Assigned to** in the [assignment dropdown](incidents.md#filter-by-assignment). The owner can select an eligible operator and combine that choice with existing active incident filters. The [worklist](../internal/access/incidents.go) checks the current grant before pagination and carries the operator name in the scoped cursor. A reused name does not reactivate an old assignment.
+
+**Refresh incidents** reloads the directory and first page. A missing operator stays selected until the owner changes the filter. If inline reassignment removes the row, keyboard focus returns to the dropdown. Deploy the access service before the web bundle. No migration, new permission, operator feed change or dashboard connection is needed.
+
+Acceptance remains deferred under 1.50c. Cover revoked and reissued grants, names matching filter labels, closed states, combined searches and delivery failures, directory errors, session expiry, page boundaries, inline reassignment and keyboard return on small screens. Verified totals are unchanged.
 
 ## Inline assignment · 1 January 2027
 
