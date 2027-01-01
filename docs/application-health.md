@@ -2,6 +2,8 @@
 
 The [web preview](../README.md#try-it-locally) and the offline reporting command share the grouping and timing code in [the observability package](../packages/observability/index.ts). The preview uses a fixed synthetic storefront. Running the command does not change the preview or send data to the owner console.
 
+See the [monitoring coverage checklist](#application-monitoring-coverage) for runtime boundaries, open workflows and pending acceptance checks.
+
 ## Review the sample
 
 1. Open **App health**. Select a release or time window. The first open issue shows its latest stack trace and the activity carrying the same trace ID. Frame names and warning labels come from the sample's local codebook.
@@ -145,3 +147,52 @@ Use `await inbox.issues(after)` with zero or the previous page's final sequence 
 | merge | Set `value` to the destination ID and supply `targetVersion`. Both groups must be open. Only a group with no prior merged children can be merged. This is a permanent local decision. Future occurrences update the destination. Exclude merged rows from aggregate totals. |
 
 The journal holds up to 10,000 groups and 32 history entries per group with an omitted count. Raw event expiry leaves issue summaries in place. At capacity new groups require a new approved journal. Preserve both journals according to retention and hold rules. Cross-deployment reconciliation, operator directories and the owner-facing issue service are separate work.
+
+## Application monitoring coverage
+
+Reviewed 1 January 2027 against the application health guide and the implementation at [c86978a](https://github.com/maazwaqar33/Wardstack/commit/c86978ad9781536fdabf7cc46900452fa1770ff1). This is a development checklist. Release acceptance is still open.
+
+**Local** means an explicit call or offline batch runs without a managed service. **Sample** means the web preview uses synthetic records. **Open** means the end-to-end capability is missing. Each last-column check uses isolated synthetic inputs and remains pending. Keep production capture off until the data, authorization and retention rules for that workflow have been reviewed.
+
+### Capture and operations
+
+| ID and workflow | Minimum input and boundary | Current evidence and remaining work | Acceptance check |
+| --- | --- | --- | --- |
+| A01 · Project setup | Numeric project and service, runtime, environment, release, kinds and sampling. Require explicit consent. | Local [policy form](../apps/web/src/ProjectSetup.tsx). Show the field list and scope before opt-in. | Change the environment and confirm old consent and output are cleared. |
+| A02 · Intake and revocation | Bind each authenticated sender to a source and policy. Reject extra fields before storage. | Local [decoder](../packages/observability/index.ts) and host-supplied delivery. Managed sender verification, revocation and limits are open. | Submit valid, wrong-scope, oversized and revoked records. Count losses without retaining rejected content. |
+| A03 · Queue and receipt | Bounded records with opaque receipt ID, separate sender and receiver storage. | Local [Node workers](../packages/observability/delivery.mjs) and [journal](../packages/observability/journal.mjs). Host integration, continuity and capacity checks remain. | Interrupt delivery and restart. Check duplicate handling, conflicting receipts, backoff and overflow counts. |
+| A04 · Data lifecycle | Project-scoped access decisions, expiry, holds and deletion records. Keep key material outside data files. | Local expiry support. Integrate authorization, holds, export and restore across events and derived data. | Hold a record, expire its neighbors and restore into an isolated workspace. Reconcile issue counts. |
+| A05 · Runtime overhead | Accepted, dropped and pending counts, duration, CPU and memory. Collect no request content. | Local counters. Runtime budgets and connected health reporting remain open. | Compare capture off, on and sink unavailable for every supported runtime. |
+
+### Investigation
+
+| ID and workflow | Minimum input and boundary | Current evidence and remaining work | Acceptance check |
+| --- | --- | --- | --- |
+| B01 · Error grouping | Fault category, operation, runtime and numeric frames. Exclude messages, source and locals. | Local [grouping](../packages/observability/index.ts) and sample stack view. Add linked causes and private release artifact mapping. | Repeat a fault across builds. Verify group identity, unknown symbols and frame order. |
+| B02 · Issue ownership | Group, version, approved actor alias, state and coded note. Check permission per action. | Local [issue history](../packages/observability/issues.mjs) and sample assignment. Local merges are supported. Shared review and cross-deployment reconciliation remain open. | Resolve then receive a later occurrence. Verify reopening, history and stale edit rejection. |
+| B03 · Impact and releases | Deployment markers, release, time and outcome counts. User and session counts need separate permission. | Local diagnostics and sample filters. Adoption, denominators and reliable release comparison are open. | Compare two releases with different traffic and missing intervals. Do not imply a rate without a denominator. |
+| B04 · Traces and slow calls | Random trace reference, numeric operation, category and elapsed time. Exclude query values and arguments. | Local [diagnostics](../packages/observability/diagnostics.ts) and timing percentiles. Service relationships, span parents and slow-operation views remain open. | Correlate a render, request, database call and fault. Keep unrelated traces separate. |
+| B05 · Logs and metrics | Log level and code. Limit metric dimensions to an approved set. | Local coded logs. Search, aggregation and bounded counters, gauges and distributions are open. | Reject unknown dimensions and raw messages. Compare aggregate counts to supplied samples. |
+| B06 · Profiling | Numeric stacks, sample weights, interval and mode. Require separate sampling approval. | Sample flame graph and call tree with local aggregation. Runtime samplers and continuous overhead controls are open. | Compare self and inclusive time, recursion and unknown frames against a known stack. |
+| B07 · Interaction context | Explicit consent, trace, numeric action and timing. Separate capture and review permission. | Local [action history](#review-a-short-action-history) and sample playback. Real session recording remains disabled. | Withdraw consent mid-session. Check deletion, expiry and denial of unauthorized review. |
+| B08 · Frontend performance | Approved page code, paint, interaction and layout measurements. Exclude URLs, selectors and text. | Open. Render spans alone cannot measure the full browser experience. | Use a slow synthetic route and verify missing readings stay unknown. |
+| B09 · User feedback | Optional issue reference and coded feedback. Require consent and retention limits. | Open. Avoid free text, uploads and contact fields by default. | Decline consent, then submit a coded report and exercise deletion. |
+
+### Reliability and administration
+
+| ID and workflow | Minimum input and boundary | Current evidence and remaining work | Acceptance check |
+| --- | --- | --- | --- |
+| C01 · Uptime and jobs | Approved operation, schedule, grace, duration, outcome and maintenance intervals. | Local [passive monitor evaluation](#evaluate-passive-schedules). Managed schedules and notification handoff remain open. | Simulate a missed check, planned maintenance, escalation and recovery. Distinguish unknown coverage. |
+| C02 · Search and dashboards | Scoped aggregates and validated filter definitions. Recheck access before each query. | Sample views and filters. Shared application dashboards, saved queries and export controls are open. | Switch deployments and confirm old data, cached counts and shortcuts disappear. |
+| C03 · Alerts and integrations | Bounded rule, approved destination alias and delivery result. No raw telemetry in notifications. | Local routing decisions. Phase 1 incident delivery is separate. Application delivery and integrations are open. | Deduplicate repeated failures, simulate a failed route and verify one recovery alert. |
+| C04 · Administration | Membership, roles, scope, quotas and audit metadata. Restrict administrative changes to approved actors. | Open for application projects. Installation roles alone do not grant app data access. | Revoke one project, verify other scopes remain independent and review audit entries. |
+| C05 · Instrumentation health | Last accepted and attempted times, loss counters and explicit project status. | Sample empty state. Distinguish never enabled, delayed, disconnected and healthy deployments. | Stop an adapter during normal traffic. Show missing signals independently of reported errors. |
+
+### Compatibility and review gates
+
+- **Browser and React.** The TypeScript adapter requires explicit calls. React boundaries, request hooks, browser performance capture and tested version ranges are open.
+- **Node.** The optional Linux Node 24 workers require a trusted host. A local receipt does not establish authenticated network delivery.
+- **PHP.** The PHP 8.3 [adapter](../packages/observability/Monitor.php) takes a host sink. Verify supported kinds and runtime overhead independently of TypeScript.
+- **Other runtimes.** Mobile, native, desktop, game and additional server adapters are outside the current implementation. Do not claim support through a shared event format alone.
+
+Revisit this list at each release review. Record the build, platform, consent settings, negative cases and missing evidence in the [shared tracker](progress.md). Treat external source uploads, hosted processing, visual recording, generative analysis and outbound integrations as separate decisions. Offline operation must remain possible without those services.
