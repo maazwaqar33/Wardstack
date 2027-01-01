@@ -222,6 +222,12 @@ Migrations 044–046 add [user privilege schedules](integrations.md#scheduled-pr
 
 Scheduled account history contains scope, schedule revision, timestamps, cadence, aggregate counts, file fingerprint, outcome and owner decision. The account review queue follows the current snapshot period. Location holds prevent physical deletion during retention and restore. The archive preserves summary history and the schedule revision. Active file intake settings, WSA1 files and alias mappings are excluded. [Reapprove schedules](integrations.md#schedule-linux-account-snapshots) after source enrollment and publisher review.
 
+### Privilege review recovery
+
+Backup, offline verification and restore check the scope and alias numbers, version, approved time zone format, cadence, flag, UTC timestamps and decision fields. Keep the build and time zone database that match the backup. Historical deadlines are preserved as recorded.
+
+Before retention runs, restore checks decisions against the schedule and adjacent retained revisions in the same transaction. It rejects future revisions, conflicting current state, broken due-time links and invalid flag or cadence changes between adjacent decisions. Older records may have expired. An offline verification alone does not establish these relationships. If restore rejects a backup, preserve the original and receipt, check the matching build and recover to a fresh isolated target from a known good copy.
+
 ## Set up the archive keys
 
 Use private directories outside the checkout, owned by the operator with mode 0700. Use absolute paths, a local filesystem supporting hard links and mode 0600 for files. Use separate recipients for disaster recovery and for sharing reviewed exports.

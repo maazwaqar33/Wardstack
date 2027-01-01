@@ -8,13 +8,12 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
-	_ "time/tzdata"
 
 	"github.com/go-sql-driver/mysql"
+	"github.com/maazwaqar33/Wardstack/internal/reviewzone"
 )
 
 type privilegeReview struct {
@@ -234,13 +233,8 @@ func parsePrivilege(body io.Reader) (privilegeInput, error) {
 	return v, nil
 }
 
-var zonePattern = regexp.MustCompile(`^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+){1,2})$`)
-
 func privilegeZone(name string) (*time.Location, error) {
-	if len(name) > 64 || !zonePattern.MatchString(name) {
-		return nil, badCase
-	}
-	loc, err := time.LoadLocation(name)
+	loc, err := reviewzone.Load(name)
 	if err != nil {
 		return nil, badCase
 	}

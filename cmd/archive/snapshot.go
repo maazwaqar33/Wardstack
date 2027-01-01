@@ -110,6 +110,7 @@ func writeSection(ctx context.Context, tx *sql.Tx, enc *json.Encoder, s section,
 		args[i] = &values[i]
 	}
 	var n int64
+	zones := archiveZones{}
 	for rows.Next() {
 		if n >= left {
 			return 0, tooLarge
@@ -117,7 +118,7 @@ func writeSection(ctx context.Context, tx *sql.Tx, enc *json.Encoder, s section,
 		if err = rows.Scan(args...); err != nil {
 			return 0, err
 		}
-		if s.table == "retention_state" && !validRetentionRow(values) {
+		if !zones.validRow(s.table, values) {
 			return 0, invalidArchive
 		}
 		if err = enc.Encode(record{s.table, values}); err != nil {
@@ -259,6 +260,7 @@ func consume(ctx context.Context, plain io.Reader, tx *sql.Tx) (*decodedSnapshot
 	left := rowLimit
 	for _, s := range sections {
 		counts[s.table] = 0
+		zones := archiveZones{}
 		width := strings.Count(s.columns, ",") + 1
 		args := make([]any, 0, 100*width)
 		for {
@@ -267,7 +269,7 @@ func consume(ctx context.Context, plain io.Reader, tx *sql.Tx) (*decodedSnapshot
 				return nil, invalidArchive
 			}
 			if row.Values != nil {
-				if len(row.Values) != width || left == 0 || (s.table == "retention_state" && !validRetentionRow(row.Values)) {
+				if len(row.Values) != width || left == 0 || !zones.validRow(s.table, row.Values) {
 					return nil, invalidArchive
 				}
 				left--
@@ -341,5 +343,5 @@ func checkRelationships(ctx context.Context, tx *sql.Tx) error {
 	if bad {
 		return invalidArchive
 	}
-	return nil
+	return reconcilePrivilegeReviews(ctx, tx)
 }
