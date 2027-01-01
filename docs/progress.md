@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development.** Module test
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Incident review.** The latest implementation is [1.52a](#find-an-incident-by-number--1-january-2027). **Next proposed implementation · [1.52b, copy an incident number](#pick-up-152b).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Incident review.** The latest implementation is [1.52b](#copy-an-incident-number--1-january-2027). **Next proposed implementation · [1.53a, navigate incidents in detail](#pick-up-153a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -73,19 +73,20 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 1.51b · [Keyboard navigation for incident search](incidents.md#keyboard-navigation-for-incident-search) | Implemented, acceptance pending | Focus search from the list and move to the first match with Enter. Deploy the web bundle. |
 | 1.51c · Incident search acceptance | Deferred | Verify session isolation, saved filters, current results, keyboard focus and narrow layouts. |
 | 1.52a · [Find an incident by number](incidents.md#find-an-incident-by-number) | Implemented, acceptance pending | Open a known incident from owner search and return to the same filtered page. Deploy the web bundle. |
-| 1.52b · Copy an incident number | Proposed next | Copy a reference such as `#123` from a row or detail for reuse in owner search. |
+| 1.52b · [Copy an incident number](incidents.md#copy-an-incident-number) | Implemented, acceptance pending | Copy a reference from a row or case details, with a manual fallback. |
 | 1.52c · Incident number acceptance | Deferred | Verify lookup, copying, scope, precision, cancellation, keyboard return and filtered pages. |
+| 1.53a · Navigate incidents in detail | Proposed next | Review adjacent incidents from the current filtered page without returning to the list. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 1.52b
+### Pick up 1.53a
 
-1. Add a compact copy action beside the case number in the [owner list and detail](../apps/web/src/OwnerResponses.tsx). Avoid nesting buttons or adding a page. Keep opening a row and copying its number independent.
-2. Reuse the [incident number format](../apps/web/src/IncidentSearch.tsx) and copy only the decimal reference with its leading #. Keep full precision. Exclude URLs, workspace data and case content.
-3. Copy only after an explicit user action. Confirm success accessibly and offer selectable text if the clipboard is unavailable. Preserve focus, filters, selections and decision state.
-4. Update the [incident guide](incidents.md#find-an-incident-by-number) and checklist. Include copy and paste, clipboard denial, long numbers, scope changes and keyboard return in 1.52c when acceptance resumes.
+1. Add previous and next controls to [owner incident details](../apps/web/src/OwnerResponses.tsx) for a case opened from a filtered page. Show the position within that page.
+2. Keep only the ordered IDs, versions and states needed to navigate. Read each selected case afresh. Refuse stale matches and cancel interrupted requests.
+3. Keep the original cursor and filters on return. Restore focus to the most recently viewed incident or a useful fallback. Keep direct lookups, bulk results and delivery links independent.
+4. Document navigation and deferred acceptance, including changed cases, active forms, first and last rows, keyboard use and small screens.
 
 | Area | Entry point |
 | --- | --- |
@@ -130,7 +131,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`5b98a72`](https://github.com/maazwaqar33/Wardstack/commit/5b98a72264a06464ea8c95d5cdb98bf802ab213d) → [`88383da`](https://github.com/maazwaqar33/Wardstack/commit/88383da178ae76e383b77a231c13a9513a5195d8) | [1.50b](#assignment-counts--1-january-2027) adds totals to the owner assignment filter. No incoming branch changes. | Deploy access before web. Acceptance under 1.50c. Follow-up in [1.51a](#saved-incident-filters--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`ed89c2b`](https://github.com/maazwaqar33/Wardstack/commit/ed89c2b4d4a189f489480712e347ccdaa0e75ddd) → [`5d37ae2`](https://github.com/maazwaqar33/Wardstack/commit/5d37ae28e78cbeb7a414acd70586723e9779be25) | [1.51a](#saved-incident-filters--1-january-2027) adds owner session shortcuts for incident filters. No incoming branch changes. | Deploy access before web. Acceptance under 1.51c. Follow-up in [1.51b](#keyboard-navigation-for-incident-search--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`65f4835`](https://github.com/maazwaqar33/Wardstack/commit/65f48353b9814d8c9376a397d61fd35051666dba) → [`bdf8c3d`](https://github.com/maazwaqar33/Wardstack/commit/bdf8c3dbb1d0481ca7f5e40f82e25ae3d70ceb04) | [1.51b](#keyboard-navigation-for-incident-search--1-january-2027) adds keyboard navigation in the owner list. No incoming branch changes. | Web bundle only. Acceptance under 1.51c. Follow-up in [1.52a](#find-an-incident-by-number--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`51ad256`](https://github.com/maazwaqar33/Wardstack/commit/51ad256b68672373c644b4013e73fd8f1ce97df2) → [`179f8b5`](https://github.com/maazwaqar33/Wardstack/commit/179f8b58748834764c115163790088484e02177d) | [1.52a](#find-an-incident-by-number--1-january-2027) opens an incident directly from owner search. No incoming branch changes. | Web bundle only. Acceptance under 1.52c. Next proposal is [copy an incident number](#pick-up-152b). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`51ad256`](https://github.com/maazwaqar33/Wardstack/commit/51ad256b68672373c644b4013e73fd8f1ce97df2) → [`179f8b5`](https://github.com/maazwaqar33/Wardstack/commit/179f8b58748834764c115163790088484e02177d) | [1.52a](#find-an-incident-by-number--1-january-2027) opens an incident directly from owner search. No incoming branch changes. | Web bundle only. Acceptance under 1.52c. Follow-up in [1.52b](#copy-an-incident-number--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`332eae6`](https://github.com/maazwaqar33/Wardstack/commit/332eae659f2091ebceb833597d141b8469e00e86) → [`da287e0`](https://github.com/maazwaqar33/Wardstack/commit/da287e0635fba1779f40f3329e3f41f83699e279) | [1.52b](#copy-an-incident-number--1-january-2027) adds copyable incident numbers. No incoming branch changes. | Web bundle only. Acceptance under 1.52c. Next proposal is [navigate incidents in detail](#pick-up-153a). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -152,7 +154,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [copying an incident number](#pick-up-152b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [navigation between incident details](#pick-up-153a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -169,7 +171,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | --- | --- | --- | --- |
 | 1 | 1A · Owner and operator access | Guided setup, source permissions, operator invitations, device registration, inventory roles and scheduled account review | Verify scope and role limits, recovery, expiry, source permissions, revocation, account export approvals, evidence gaps and re-enrollment after restore |
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, collector health, reading coverage, reporting history, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
-| 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, saved owner filters, keyboard search navigation, lookup by incident number, owner decisions, dismissal reasons and filtering, blocking, resuming review, inline assignment, assignment filters and counts by operator, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
+| 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, saved owner filters, keyboard search navigation, incident number lookup and copying, owner decisions, dismissal reasons and filtering, blocking, resuming review, inline assignment, assignment filters and counts by operator, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
 | 4 | 1D · Delivery and response | Paginated reports, exact incident lookup, incident list failure indicators, current delivery in incident details, route history, attempt and incident evidence, failed route counts and incident filter, isolated monitoring reader, independent failure alerts and local status, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify monitoring grants and exit codes, scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, timing, delivery review, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
@@ -435,6 +437,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Copy an incident number · 1 January 2027
+
+Milestone 1.52b adds [copyable references](incidents.md#copy-an-incident-number) to the owner list and detail. The [copy control](../apps/web/src/IncidentNumber.tsx) sends only the validated `#number` to the clipboard on request. It reports success to assistive technology and offers a selectable field if clipboard access fails. Copying is independent of opening or deciding the incident. Deploy the web bundle.
+
+Acceptance remains deferred under 1.52c. Cover full-width IDs, clipboard denial, focus, selection, copying from closed cases and pasting into owner search. Verified totals are unchanged.
 
 ## Find an incident by number · 1 January 2027
 
