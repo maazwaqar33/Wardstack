@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development. Phase 3 has i
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Identity and access.** The latest implementation is [3.04a](#scheduled-privilege-reviews--1-january-2027). **Next proposed implementation · [3.05a, team roles and management devices](#pick-up-305a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Identity and access.** The latest implementation is [3.05a](#team-roles-and-management-devices--1-january-2027). **Next proposed implementation · [3.06a, database audit evidence](#pick-up-306a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -106,18 +106,19 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
 | 3.04a · [Scheduled privilege reviews](integrations.md#scheduled-privilege-reviews) | Implemented, acceptance pending | Schedule user privilege checks by directory alias and time zone. Record owner decisions, cancellation and follow-up. |
-| 3.05a · Team roles and management devices | Proposed next | Bring named operators, effective scope and registered management devices together in the owner console. |
+| 3.05a · [Team roles and management devices](integrations.md#team-roles-and-management-devices) | Implemented, acceptance pending | Filter named members by device, inventory role or assigned-summary access. Review recent changes within the owner scope. |
+| 3.06a · Database audit evidence | Proposed next | Read approved database audit records and distinguish reported user activity from changes to stored data. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 3.05a
+### Pick up 3.06a
 
-1. Review operator invitations, enrolled passkeys and the existing inventory and incident permission checks.
-2. Show the effective scope and registration state for each named member.
-3. Keep role changes and revocation owner-controlled and preserve the audit history.
-4. Document removal, recovery and outstanding authorization checks. Defer runtime exercises.
+1. Document approved audit sources, read scope, retention and removal.
+2. Use a de-identified input contract with explicit operation, outcome and attribution.
+3. Keep reported reads, exports, schema and permission events distinct from confirmed data changes.
+4. Mark missing evidence and partial coverage. Defer connection and revocation exercises.
 
 | Area | Entry point |
 | --- | --- |
@@ -192,7 +193,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`0d77646`](https://github.com/maazwaqar33/Wardstack/commit/0d776468b4214ebed576dd53dda1c0f7e2f1ddaf) → [`7196031`](https://github.com/maazwaqar33/Wardstack/commit/71960310cd033ea8ccdea761d7c872a03e79224d) | [3.01a](#read-only-identity-sources--1-january-2027) adds a read-only directory and account comparison. No incoming branch changes. | Web view only. No server or schema changes. Checks under Phase 3 module review. Follow-up in [3.02a](#account-history-and-service-ownership--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`beb3154`](https://github.com/maazwaqar33/Wardstack/commit/beb31540a0df34f1a44ae51019234e07d39cab7c) → [`76c8b1f`](https://github.com/maazwaqar33/Wardstack/commit/76c8b1f675fa718207a6170687a595eef18b44a1) | [3.02a](#account-history-and-service-ownership--1-january-2027) adds directory and local history with explicit administrative group labels. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Follow-up in [3.03a](#role-reconciliation--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`da6ebf1`](https://github.com/maazwaqar33/Wardstack/commit/da6ebf1277bbd0dd66d204dc8bf1e73c8b5d818d) → [`f0501c5`](https://github.com/maazwaqar33/Wardstack/commit/f0501c5da3c67d4de66515246c54fd15f5a4f7b7) | [3.03a](#role-reconciliation--1-january-2027) adds owner-aware role comparisons across three approved exports. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Follow-up in [3.04a](#scheduled-privilege-reviews--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`00c5b04`](https://github.com/maazwaqar33/Wardstack/commit/00c5b043ac0fa16fbe258b9a17014f4dd74d2e2d) → [`badb2e5`](https://github.com/maazwaqar33/Wardstack/commit/badb2e51b622b33a516b57fde90d64b71f6ab5d7) | [3.04a](#scheduled-privilege-reviews--1-january-2027) adds recurring owner privilege reviews and retention-aware history. No incoming branch changes. | Back up first. Apply migrations 044–046, update access and archive grants and deploy matching binaries and web bundle. Checks under Phase 3 module review. Next proposal is [team roles and management devices](#pick-up-305a). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`00c5b04`](https://github.com/maazwaqar33/Wardstack/commit/00c5b043ac0fa16fbe258b9a17014f4dd74d2e2d) → [`badb2e5`](https://github.com/maazwaqar33/Wardstack/commit/badb2e51b622b33a516b57fde90d64b71f6ab5d7) | [3.04a](#scheduled-privilege-reviews--1-january-2027) adds recurring owner privilege reviews and retention-aware history. No incoming branch changes. | Back up first. Apply migrations 044–046, update access and archive grants and deploy matching binaries and web bundle. Checks under Phase 3 module review. Follow-up in [3.05a](#team-roles-and-management-devices--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`c5bf5ea`](https://github.com/maazwaqar33/Wardstack/commit/c5bf5ea0864042638c6225f82041e5f66d80a745) → [`d3a8128`](https://github.com/maazwaqar33/Wardstack/commit/d3a8128b247da9446135fd679d1ec18aa7c069e1) | [3.05a](#team-roles-and-management-devices--1-january-2027) adds member access filters, registration status and bounded directory activity. No incoming branch changes. | Deploy the matching access and web builds. Checks under Phase 3 module review. Next proposal is [database audit evidence](#pick-up-306a). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -214,7 +216,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [team roles and management devices](#pick-up-305a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phase 3 work isolated pending earlier release decisions.
+1. **Developers** continue with [database audit evidence](#pick-up-306a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phase 3 work isolated pending earlier release decisions.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -238,7 +240,8 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, sample cross-release review, release codebooks, Web Vitals, occurrence trends, reported causes, breadcrumbs, service timing, operational metrics, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
 | 8 | 2D · Reliability | Passive deadlines, schedule editor, saved service views, feedback expiry, threshold and routing previews | Verify conflicts, repeated reports and delivery handoff before connecting a route |
 | 9 | 2E · Approved integrations | [Release inventory](application-health.md#application-dependency-inventory), [reviewed reports](application-health.md#reviewed-advisory-records), [remediation evidence](application-health.md#remediation-evidence-and-owner-status), [report coverage](application-health.md#approved-report-coverage), [network summaries](application-health.md#monitor-only-network-summaries), [peak review](application-health.md#traffic-and-availability-review), [mail review](application-health.md#mail-authentication-and-reports) and [quarantine previews](application-health.md#quarantine-review-and-exception-previews) | Implement and review authorized inputs separately before combined acceptance |
-| 10 | 3B · Identity and access | [Directory comparison](integrations.md#read-only-identity-sources) and [ownership history](integrations.md#account-history-and-service-ownership), [role reconciliation](integrations.md#role-reconciliation) and [scheduled reviews](integrations.md#scheduled-privilege-reviews) | Verify source approvals, membership history, removal, partial coverage, owner changes and scoped decisions |
+| 10 | 3B · Identity and access | [Directory comparison](integrations.md#read-only-identity-sources), [ownership history](integrations.md#account-history-and-service-ownership), [role reconciliation](integrations.md#role-reconciliation), [scheduled reviews](integrations.md#scheduled-privilege-reviews) and [team and device access](integrations.md#team-roles-and-management-devices) | Verify source approvals, membership history, removal, partial coverage, owner changes and scoped decisions |
+| 11 | 3A · Database and information protection | Database audit evidence proposed | Verify source approvals, attribution, masking, checkpoint continuity and removal |
 
 ### Evidence recorded before testing was deferred
 
@@ -498,6 +501,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated comparison awaiting acceptance | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Team roles and management devices · 1 January 2027
+
+Milestone 3.05a adds [team access and device review](integrations.md#team-roles-and-management-devices) to the existing operator directory. Owners can review effective assignment access and recent activity. Enrollment and passkey controls remain in place.
+
+Acceptance remains deferred under Phase 3 module review. Check operator isolation, registration, stale forms, activity limits, revocation, re-enrollment and recovery. Verified totals are unchanged.
 
 ## Scheduled privilege reviews · 1 January 2027
 
