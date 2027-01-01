@@ -24,6 +24,7 @@ type stream struct {
 	Generation uint64 `json:"generation,string"`
 }
 type summary struct {
+	RecoveryPoint *objective `json:"recovery_point,omitempty"`
 	stream
 	First             uint64  `json:"first,string"`
 	Expected          int     `json:"expected"`
@@ -39,12 +40,14 @@ type summary struct {
 	FirstGap          *uint64 `json:"first_gap,omitempty,string"`
 }
 type report struct {
-	Workspace uint64    `json:"workspace,string"`
-	Window    uint64    `json:"window,string"`
-	Streams   []summary `json:"streams"`
-	Review    bool      `json:"review_required"`
+	RecoveryTime *objective `json:"recovery_time,omitempty"`
+	Workspace    uint64     `json:"workspace,string"`
+	Window       uint64     `json:"window,string"`
+	Streams      []summary  `json:"streams"`
+	Review       bool       `json:"review_required"`
 }
 type item struct {
+	observed           uint64
 	alias              uint64
 	state              string
 	received, conflict bool
@@ -138,7 +141,16 @@ func reconcile(input io.Reader) (report, error) {
 		return out, invalid
 	}
 	header := strings.Split(scanner.Text(), ",")
-	if len(header) != 4 || header[0] != "WQR1" {
+	var exercise *drill
+	if len(header) == 9 && header[0] == "WQR2" {
+		var err error
+		exercise, err = readDrill(header[4:])
+		if err != nil {
+			return report{}, invalid
+		}
+		out.RecoveryTime = compare(exercise.rto, exercise.interrupted, exercise.reopened, exercise.trusted)
+		out.Review = out.RecoveryTime.Result != "within_target"
+	} else if len(header) != 4 || header[0] != "WQR1" {
 		return out, invalid
 	}
 	out.Workspace, _ = decimal(header[1])
@@ -179,8 +191,14 @@ func reconcile(input io.Reader) (report, error) {
 			batches[key] = b
 			ordered = append(ordered, b)
 			total += size
-		} else if b == nil || len(f) != 8 || b.observe(aliases, f[0], n[5], n[6]) != nil {
-			return report{}, invalid
+		} else {
+			withTime := exercise != nil && f[0] != "receipt"
+			if b == nil || (len(f) == 9) != withTime || b.observe(aliases, f[0], n[5], n[6]) != nil {
+				return report{}, invalid
+			}
+			if withTime {
+				b.items[n[5]-b.First].observed = n[7]
+			}
 		}
 	}
 	if scanner.Err() != nil || limited.N == 0 || uint64(len(ordered)) != declared {
@@ -188,6 +206,10 @@ func reconcile(input io.Reader) (report, error) {
 	}
 	for _, b := range ordered {
 		s := b.finish()
+		if exercise != nil {
+			s.RecoveryPoint = exercise.recoveryPoint(b)
+			out.Review = out.Review || s.RecoveryPoint.Result != "within_target"
+		}
 		out.Streams = append(out.Streams, s)
 		out.Review = out.Review || s.Acknowledged != s.Expected || s.Refused != 0 || s.DuplicateReceipts != 0
 	}
@@ -195,7 +217,7 @@ func reconcile(input io.Reader) (report, error) {
 }
 func main() {
 	if len(os.Args) != 1 {
-		fmt.Fprintln(os.Stderr, "read a WQR1 manifest from standard input")
+		fmt.Fprintln(os.Stderr, "read a WQR1 or WQR2 manifest from standard input")
 		os.Exit(2)
 	}
 	result, err := reconcile(os.Stdin)

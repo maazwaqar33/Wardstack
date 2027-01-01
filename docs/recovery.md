@@ -41,6 +41,25 @@ state,workspace,window,location,source,generation,sequence,eventAlias
 
 Only sent plus a matching receipt counts as acknowledged. The contiguous count stops at the first unresolved sequence even when newer observations arrived first. Missing evidence, confirmations still pending at the sender, quarantined rows, refused additions and conflicting aliases require review. A reused alias across sequences, duplicate sender states or a receipt for a quarantined item is a conflict. Repeated matching receipts are counted separately and never advance coverage twice. Compare the declared streams with the independent site inventory. A successful exit indicates that the report was produced. Inspect `review_required` before deciding how to investigate. Never delete or resend a sample on this evidence alone.
 
+## Failover recovery objectives
+
+Use the [same reconciliation command](#disconnected-delivery-reconciliation) with WQR2 when an approved drill has a known interruption time and agreed targets. Include the full expected range of **pre-interruption** observations for each affected stream, with independently established continuity up to the first sequence. Keep post-interruption activity separate. Use the [drill worksheet](#record-a-recovery-drill) for approvals, delivery safety and the return to primary.
+
+```text
+WQR2,workspace,window,numberOfStreams,interruptedAt,reopenedAt,rtoSeconds,rpoSeconds,clocksConfirmed
+queue,workspace,window,location,source,generation,firstSequence,expectedCount,refusedCount
+state,workspace,window,location,source,generation,sequence,eventAlias,observedAt
+receipt,workspace,window,location,source,generation,sequence,eventAlias
+```
+
+Use the WQR1 limits and aliases. Replace state with sent, pending or quarantined. Times are UTC Unix seconds from 2000 onward. Use zero for a missing observation or unverified reopening. Set clocksConfirmed to 1 only if clocks and baseline continuity are confirmed, otherwise 0. Target zero is a real objective.
+
+- Recovery time measures interruption to independently verified reopening. No reopening, clock uncertainty or reversed order leaves it unknown.
+- Each recovery point gap measures the end of the acknowledged contiguous prefix to interruption. A missing timestamp within the prefix, uncertain or decreasing times, post-interruption prefix entries, refusals or an empty prefix leave it unknown. Later receipts cannot bridge a gap.
+- Unknown and over-target results require review. A target can be met while late, duplicate or unresolved records still require investigation. The report cannot establish that failover was safe, that duplicate effects were suppressed or that every site was included.
+
+During later exercises, preserve evidence from primary and standby, time the isolation and restart, and verify the same manifests after returning to primary. Retain independent evidence of data consistency, duplicate suppression and approvals before closing the drill.
+
 ## Restoring duplicate incident groups
 
 From migrations 041–042, backups include scoped links and reciprocal history. Restore with the matching build. Restore checks the group limit of 20 duplicates and rejects nested links, cycles and self-links. Each case retains its own closing date. Expiring either endpoint removes the current link. Expiring a primary leaves surviving members independent. The surviving case keeps its own decision history, including the other ID and reviewed version, until its own expiry. Linking does not copy observations or extend retention.
