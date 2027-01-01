@@ -259,6 +259,31 @@ Use positive decimal unsigned 64-bit aliases and UTC timestamps to seconds. Each
 
 The [review logic](../apps/web/src/dataProtection.ts) compares the reported copy status to the deadline at the window end. A deadline cannot predate the attempt. Verify current status, holds and exceptions independently before responding. Use **Clear file**, switch views or close the panel to discard results. Apply the approved retention policy to external copies.
 
+### Cloud account evidence
+
+Open **Access reviews → Cloud account evidence**. The dashboard uses synthetic metadata. The owner console reads a normalized AWS report locally. It makes no cloud requests and accepts no provider credentials. A live test account, permissions, connection and removal exercise remain separate work.
+
+1. Confirm the account owner, authorized source, workspace, location, region and resource aliases, baseline version, freshness limit and retention period. Keep the mapping private. Use an approved read-only export limited to the selected configuration, identity and backup metadata. Exclude resource names, customer data, provider identifiers, network addresses and key material.
+2. Enter the source and account aliases, maximum evidence age (1–8,760 hours), and a comma-separated list such as `1:5:network, 2:8:backup`. Each entry is an approved region alias, resource alias and profile. Allow up to 100 distinct pairs. A pair has exactly one profile for this review.
+3. Review **Expected** for all checks in those profiles. **Drift** means an aligned observation became different under the same baseline. **Differences** also includes changes with unknown history or continuing differences. An exception is a reported claim. Check approval and expiry before relying on it. **Evidence gaps** includes missing or stale coverage, unknown owners or exceptions and unsupported checks. Freshness is evaluated at review time using the browser clock. Reload the file for a new evaluation.
+4. Choose **Clear file** or close the panel. Remove external copies according to retention and holds. Withdraw the exporter grant at the source and verify that collection stops. This workflow cannot revoke permissions remotely.
+
+| Profile | Expected checks |
+| --- | --- |
+| `network` | `network`, `audit` |
+| `identity` | `privilege`, `verification`, `audit` |
+| `storage` | `storage`, `encryption`, `audit` |
+| `backup` | `schedule`, `retention`, `copy`, `recovery`, `encryption` |
+
+Use an ASCII `.wcl` file, up to 1 MiB and 5,000 rows. Use positive unsigned 64-bit decimal aliases and UTC timestamps to seconds. The [reader](../apps/web/src/cloudEvidence.ts) rejects repeated or out-of-scope checks, inconsistent times and future windows. It fills in missing checks from the approved profile. Verify report provenance independently.
+
+| WCL1 record | Comma-separated fields, in order |
+| --- | --- |
+| Header | `WCL1`, workspace, location, source, UTC start, UTC end, `complete` or `partial`, row count, `aws`, account alias |
+| Observation | Region alias, resource alias, check, observation time, current result, previous result, risk owner alias or `-`, reported exception (`yes`, `no` or `unknown`) |
+
+Results are `aligned`, `different`, `unknown` or `unsupported`. Use `unknown` for a previous result if baselines or resources are incomparable. No unreported control, successful restore or effective authorization is inferred.
+
 ### Compare Linux account snapshots
 
 Open **Access reviews → Compare Linux accounts**. The sample dashboard shows a built-in example. The owner console accepts two approved, de-identified files from the same source. Choose the earlier snapshot first, then the later one. Results appear automatically. **New admins** filters to confirmed additions or a change from no admin rights to admin rights. **Clear files** and closing the comparison discard the selected inputs and results.

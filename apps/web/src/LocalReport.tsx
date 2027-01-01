@@ -1,4 +1,10 @@
-import { useRef, useState, type ReactNode, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type FormEvent,
+} from "react";
 import { maxSize, validAlias, type Scope } from "./grants";
 import type { ReportScope } from "./reviewExport";
 
@@ -7,7 +13,8 @@ type Props<T> = {
   format: string;
   extension: string;
   purpose: string;
-  read: (text: string, scope: ReportScope) => T;
+  read: (text: string, scope: ReportScope, inputs: FormData) => T;
+  fields?: ReactNode;
   sample: () => T;
   children: (report: T) => ReactNode;
 };
@@ -16,6 +23,7 @@ export function LocalReport<T>({
   format,
   extension,
   purpose,
+  fields,
   read,
   sample,
   children,
@@ -24,6 +32,12 @@ export function LocalReport<T>({
   const [status, set] = useState<"idle" | "reading" | "error">("idle");
   const tick = useRef(0);
   const consent = useRef<HTMLInputElement>(null);
+  useEffect(
+    () => () => {
+      tick.current++;
+    },
+    [],
+  );
   function clear() {
     tick.current++;
     show(null);
@@ -48,7 +62,7 @@ export function LocalReport<T>({
         throw Error();
       const text = await file.text();
       if (tick.current !== id) return;
-      show(read(text, { ...scope, source }));
+      show(read(text, { ...scope, source }, data));
       set("idle");
     } catch {
       if (tick.current === id) set("error");
@@ -85,6 +99,7 @@ export function LocalReport<T>({
               <input required name="file" type="file" accept={extension} />
             </label>
           </div>
+          {fields}
           <label className="identity-consent">
             <input required type="checkbox" ref={consent} />
             I’ve verified the source, scope and approval for this de-identified

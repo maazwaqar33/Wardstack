@@ -17,6 +17,7 @@ import { IdentitySources } from "./IdentitySources";
 import { RoleReview } from "./RoleReview";
 import { PrivilegeReviews } from "./PrivilegeReviews";
 import { DatabaseReview } from "./DatabaseReview";
+import { CloudReview } from "./CloudReview";
 import { AccountSnapshots, type Approval } from "./AccountSnapshots";
 import type { Scope } from "./grants";
 import "./reviews.css";
@@ -356,6 +357,14 @@ export function AccessReviews(props: Source) {
           "scope" in props
             ? "database/" + props.scope.workspace + "/" + props.scope.location
             : "sample-database"
+        }
+        scope={"scope" in props ? props.scope : undefined}
+      />
+      <CloudReview
+        key={
+          "scope" in props
+            ? "cloud/" + props.scope.workspace + "/" + props.scope.location
+            : "sample-cloud"
         }
         scope={"scope" in props ? props.scope : undefined}
       />
