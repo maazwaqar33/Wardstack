@@ -11,9 +11,10 @@ import (
 
 type window struct {
 	scope
-	Kind string    `json:"kind"`
-	From time.Time `json:"from"`
-	To   time.Time `json:"to"`
+	Kind     string    `json:"kind"`
+	From     time.Time `json:"from"`
+	To       time.Time `json:"to"`
+	Evidence *custody  `json:"evidence,omitempty"`
 }
 
 func parseWindow(s scope, kind, from, to string) (window, error) {
@@ -23,7 +24,7 @@ func parseWindow(s scope, kind, from, to string) (window, error) {
 		start.UTC().Year() < 1000 || end.UTC().Year() > 9999 || start.Nanosecond()%1000 != 0 || end.Nanosecond()%1000 != 0 {
 		return window{}, invalid
 	}
-	return window{s, kind, start.UTC(), end.UTC()}, nil
+	return window{scope: s, Kind: kind, From: start.UTC(), To: end.UTC()}, nil
 }
 
 // This allowlist is independent of the backup schema. Never export credential
@@ -38,14 +39,19 @@ type exportRow struct {
 func exportRows(ctx context.Context, tx *sql.Tx, enc *json.Encoder, w window) (map[string]int64, error) {
 	const limit = 100000
 	query := `SELECT source_id,received_at,observed_at FROM heartbeats
- WHERE workspace_id=? AND location_id=? AND received_at>=? AND received_at<?
- ORDER BY received_at,source_id,event_id LIMIT 100001`
+ WHERE workspace_id=? AND location_id=? AND received_at>=? AND received_at<?`
+	order := " ORDER BY received_at,source_id,event_id LIMIT 100001"
 	if w.Kind == "audit" {
 		query = `SELECT source_id,occurred_at,operation FROM access_audit
- WHERE workspace_id=? AND location_id=? AND occurred_at>=? AND occurred_at<?
- ORDER BY occurred_at,id LIMIT 100001`
+ WHERE workspace_id=? AND location_id=? AND occurred_at>=? AND occurred_at<?`
+		order = " ORDER BY occurred_at,id LIMIT 100001"
 	}
-	rows, err := tx.QueryContext(ctx, query, w.Workspace, w.Location, w.From, w.To)
+	args := []any{w.Workspace, w.Location, w.From, w.To}
+	if w.Evidence != nil {
+		query += " AND source_id=?"
+		args = append(args, w.Evidence.Source)
+	}
+	rows, err := tx.QueryContext(ctx, query+order, args...)
 	if err != nil {
 		return nil, err
 	}

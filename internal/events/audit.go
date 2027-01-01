@@ -32,6 +32,8 @@ var auditLabels = func() map[string]label {
 		"enroll",
 		"export.audit",
 		"export.events",
+		"preserve.events",
+		"preserve.audit",
 		"retention.hold.on",
 		"retention.hold.off",
 		"retention.delete",

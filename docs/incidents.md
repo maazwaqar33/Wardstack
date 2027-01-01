@@ -242,6 +242,12 @@ Use positive unsigned decimal 64-bit aliases, `-` for missing revisions or refer
 
 A revision difference calls for comparison with the change register. A stable revision cannot establish service availability. Validate source provenance and recovery receipts independently. Freshness uses the review instant. Clear the file, close the panel or leave the source to discard results. Remove external copies and permissions under the approved retention and hold policy.
 
+## Evidence preservation and custody
+
+Use the offline [preservation and verification workflow](recovery.md#preserve-scoped-evidence) for an authorized source and closed observation window. Preserve heartbeat times or source-linked audit codes separately. The operator must confirm scope, custody, purpose, approver, disclosure and applicable holds before export. Keep the file and receipt outside the repository.
+
+The sample timeline has no export connection. A matching receipt checks the preserved package against an independently retained reference. It cannot establish the completeness of source records or detect an earlier alteration of the live database. A continuous tamper-evident audit history remains separate work.
+
 ## Preview a response
 
 On the sample overview select **Preview response** on a critical row. Other active cases offer **Response preview** inside incident details. Try the first two rows to compare a protected service account with a hypothetical 15-minute watch. The sample illustrates potential workflows using local examples only.

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -44,17 +45,28 @@ func main() {
 
 func run() error {
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage: archive [options] keygen|recipient|backup|verify|restore|export|retention|storage|delivery-review")
+		fmt.Fprintln(os.Stderr, "Usage: archive [options] keygen|recipient|backup|verify|restore|export|preserve|verify-evidence|retention|storage|delivery-review")
 		flag.PrintDefaults()
 	}
 	var s scope
+	var source, reference uint64
+	for key, dest := range map[string]*uint64{"source": &source, "custody": &reference} {
+		flag.Func(key, "positive decimal "+key+" ID for preserve or verify-evidence", func(raw string) error {
+			n, err := strconv.ParseUint(raw, 10, 64)
+			if err != nil || n == 0 || *dest != 0 || strconv.FormatUint(n, 10) != raw {
+				return invalid
+			}
+			*dest = n
+			return nil
+		})
+	}
 	flag.Uint64Var(&s.Workspace, "workspace", 0, "positive workspace ID for export, retention, storage or delivery-review")
 	flag.Uint64Var(&s.Location, "location", 0, "positive location ID for export, retention, storage or delivery-review")
 	after := flag.Uint64("after", 0, "last incident ID on the previous delivery-review page")
 	file := flag.String("file", "", "absolute .age file path in a private directory")
 	hash := flag.String("sha256", "", "trusted backup digest for verify or restore")
 	var trustedFile string
-	flag.Func("receipt", "separately retained backup receipt for verify or restore (absolute path)", func(path string) error {
+	flag.Func("receipt", "separately retained receipt for verify, restore or verify-evidence (absolute path)", func(path string) error {
 		if trustedFile != "" || path == "" {
 			return invalid
 		}
@@ -77,6 +89,13 @@ func run() error {
 		return invalid
 	}
 	action := flag.Arg(0)
+	evidence := action == "preserve" || action == "verify-evidence"
+	if evidence && (source == 0 || reference == 0 || *hash != "" || (action == "verify-evidence") != (trustedFile != "")) {
+		return invalid
+	}
+	if !evidence && (source != 0 || reference != 0) {
+		return invalid
+	}
 	if action != "retention" && (retention.version != 0 || retention.remove || len(retention.changes) > 0) {
 		return invalid
 	}
@@ -86,7 +105,7 @@ func run() error {
 	if action != "delivery-review" && *after != 0 {
 		return invalid
 	}
-	if action == "export" || action == "retention" || action == "storage" || action == "delivery-review" {
+	if evidence || action == "export" || action == "retention" || action == "storage" || action == "delivery-review" {
 		if s.Workspace == 0 || s.Location == 0 {
 			return invalid
 		}
@@ -94,8 +113,8 @@ func run() error {
 		return invalid
 	}
 	if (*apply && action != "restore" && action != "retention") || (*hold != "" && action != "retention") ||
-		((*hash != "" || trustedFile != "") && action != "verify" && action != "restore") ||
-		(action != "export" && (*from != "" || *to != "")) || (action != "export" && action != "storage" && *kind != "") {
+		((*hash != "" || trustedFile != "") && action != "verify" && action != "restore" && action != "verify-evidence") ||
+		(!evidence && action != "export" && (*from != "" || *to != "")) || (!evidence && action != "export" && action != "storage" && *kind != "") {
 		return invalid
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -106,6 +125,26 @@ func run() error {
 	var result any
 	var err error
 	switch action {
+	case "preserve", "verify-evidence":
+		w, e := parseWindow(s, *kind, *from, *to)
+		if e != nil || w.To.After(time.Now()) {
+			return invalid
+		}
+		w.Evidence = &custody{Source: source, Reference: reference}
+		if action == "verify-evidence" {
+			expected, e := readEvidenceReceipt(trustedFile, *file, w)
+			if e != nil {
+				return e
+			}
+			result, err = readBackup(ctx, *file, expected, false, time.Now())
+		} else {
+			db, e := store.Open(ctx, "wardstack_export")
+			if e != nil {
+				return e
+			}
+			defer db.Close()
+			result, err = publish(ctx, db, *file, w)
+		}
 	case "delivery-review":
 		if *file != "" {
 			return invalid

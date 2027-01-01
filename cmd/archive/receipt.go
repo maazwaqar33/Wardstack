@@ -13,7 +13,7 @@ import (
 
 const receiptLimit = 16 << 10
 
-var invalidReceipt = errors.New("expected an original backup receipt in a separate private directory")
+var invalidReceipt = errors.New("expected the original matching receipt in a separate private directory")
 var digestConflict = errors.New("the supplied digest disagrees with the backup receipt")
 
 // Only report names from the local schema and bounded counts. Never echo
@@ -51,7 +51,15 @@ func compareRows(stage string, expected, actual map[string]int64) error {
 // Load exactly one operator-selected receipt. Directory separation reduces
 // accidental substitution but independent custody remains an operator duty.
 func readReceipt(path, archive string) (receipt, error) {
-	var empty receipt
+	raw, err := receiptBytes(path, archive)
+	if err != nil {
+		return receipt{}, err
+	}
+	return parseReceipt(raw)
+}
+
+func receiptBytes(path, archive string) ([]byte, error) {
+	var empty []byte
 	if !privateDir(path) || !privateDir(archive) {
 		return empty, invalidReceipt
 	}
@@ -86,7 +94,7 @@ func readReceipt(path, archive string) (receipt, error) {
 	if err != nil || len(raw) > receiptLimit || int64(len(raw)) != st.Size() {
 		return empty, invalidReceipt
 	}
-	return parseReceipt(raw)
+	return raw, nil
 }
 
 // Read keys explicitly. Ordinary struct decoding accepts repeated keys,

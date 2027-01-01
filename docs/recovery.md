@@ -140,6 +140,29 @@ Decrypt with an age client supporting hybrid identities in a controlled environm
 
 Exports stop at 100,000 rows. Split larger windows. All archive outputs require a new `.age` filename and are capped at 512 MiB. Commands have a 15-minute deadline. A crash can leave an encrypted `.pending.age.*` file. Never use it as a completed backup.
 
+## Preserve scoped evidence
+
+Use the matching archive build on the approved private operator host. **Preserve** uses the existing `wardstack_export` role, [archive key setup](#set-up-the-archive-keys) and export limits. A workspace, location, positive source ID, custody register number and closed UTC window are mandatory. Use a separately approved recipient. Record who requested, authorized and performed the export and why. Keep the custody register and original receipt under independent control. This command never changes a retention hold.
+
+```sh
+bin/archive -workspace 1 -location 1 -source 12 -custody 41 -kind audit \
+  -from "$START" -to "$END" -file "$EXPORT_DIR/case-41.age" preserve
+```
+
+Use `audit` for allowlisted source-linked operations or `events` for heartbeat observations. Scope and timestamps follow [selected history](#export-selected-history). Unattributed audit rows and other sources are excluded. The encrypted package contains the window, minimized ordered rows and a final manifest with the custody reference and committed audit ID. The transaction records `preserve.audit` or `preserve.events` for the selected source before publication. An audit entry alone cannot establish successful publication.
+
+Retain the exact one-line JSON output with its SHA-256 digest, count, window and audit reference in a separate private directory, with receipt mode 0400 or 0600. Preserve the original bytes. Record each transfer, recipient, time, approval and verification outcome in the external custody register. Use a trusted copy of the original receipt independent of the package. Keep encrypted evidence and the receipt under the applicable retention and hold policy.
+
+On an authorized isolated verifier with the recipient identity, use the same scope and the original receipt. No database access is required.
+
+```sh
+bin/archive -workspace 1 -location 1 -source 12 -custody 41 -kind audit \
+  -from "$START" -to "$END" -file "$EXPORT_DIR/case-41.age" \
+  -receipt "$TRUSTED_RECEIPT" verify-evidence
+```
+
+The [verifier](../cmd/archive/evidence.go) checks the ciphertext digest before parsing and again after authenticated reading, matches both manifests and reconciles row shape, order, source, count and time window. Successful output includes `verification` set to `evidence` and no row contents. A verified zero count means the export was empty. It cannot prove absence of activity. Preserve discrepancies without overwriting the evidence. Check the trusted receipt and source register before any further use. This workflow does not prove source authenticity, seal the live audit table, establish custody by itself or restore a backup.
+
 ## Backup receipt reconciliation
 
 Deploy the updated `bin/archive` with the matching migration history. This change adds no database grants, migration or change to backup file format. Existing original backup receipts for the matching schema work with `-receipt`.

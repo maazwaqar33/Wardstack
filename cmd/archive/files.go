@@ -26,6 +26,7 @@ var tooLarge = errors.New("archive exceeds the supported size or row limit")
 const maxBytes = 512 << 20
 
 type receipt struct {
+	Evidence     *evidenceRecord  `json:"evidence,omitempty"`
 	SHA256       string           `json:"sha256"`
 	Counts       map[string]int64 `json:"rows"`
 	Expired      map[string]int64 `json:"expired,omitempty"`
@@ -141,10 +142,29 @@ func publish(ctx context.Context, db *sql.DB, path string, w window) (receipt, e
 		result.Counts, err = snapshot(ctx, tx, enc)
 	} else {
 		op = "export." + w.Kind
+		if w.Evidence != nil {
+			op = "preserve." + w.Kind
+		}
 		result.Counts, err = exportRows(ctx, tx, enc, w)
 	}
 	if err != nil {
 		return result, err
+	}
+	if w.Evidence != nil {
+		var insertion sql.Result
+		insertion, err = tx.ExecContext(ctx, `INSERT INTO access_audit(occurred_at,operation,workspace_id,location_id,source_id)
+ VALUES(UTC_TIMESTAMP(6),?,?,?,?)`, op, w.Workspace, w.Location, w.Evidence.Source)
+		if err != nil {
+			return result, err
+		}
+		id, e := insertion.LastInsertId()
+		if e != nil || id <= 0 {
+			return result, failed
+		}
+		result.Evidence = &evidenceRecord{Window: w, Audit: uint64(id)}
+		if err = enc.Encode(result.Evidence); err != nil {
+			return result, err
+		}
 	}
 	if err = encrypted.Close(); err != nil {
 		return result, err
@@ -152,7 +172,10 @@ func publish(ctx context.Context, db *sql.DB, path string, w window) (receipt, e
 	if err = errors.Join(file.Sync(), file.Close()); err != nil {
 		return result, err
 	}
-	if err = audit(ctx, tx, w.scope, op); err != nil {
+	if w.Evidence == nil {
+		err = audit(ctx, tx, w.scope, op)
+	}
+	if err != nil {
 		return result, err
 	}
 	if err = tx.Commit(); err != nil {
@@ -202,6 +225,13 @@ func readBackup(ctx context.Context, path string, expected receipt, restore bool
 	plain, err := age.Decrypt(io.TeeReader(io.LimitReader(file, maxBytes+1), hash), key)
 	if err != nil {
 		return result, invalidArchive
+	}
+	if expected.Evidence != nil {
+		if restore || verifyEvidence(ctx, plain, expected) != nil || hex.EncodeToString(hash.Sum(nil)) != expected.SHA256 {
+			return result, invalidArchive
+		}
+		expected.Verification = "evidence"
+		return expected, nil
 	}
 	var tx *sql.Tx
 	if restore {
