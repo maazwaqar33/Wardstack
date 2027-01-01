@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development. Phase 3 has i
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Application reliability.** The latest implementation is [3.13a](#release-health-comparison--1-january-2027). **Next proposed implementation · [3.13b, Go application adapter](#pick-up-313b).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Application reliability.** The latest implementation is [3.13b](#go-application-adapter--1-january-2027). **Next proposed implementation · [4.01a, cross-source incident timeline](#pick-up-401a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -115,18 +115,19 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 3.11a · [Backup and restore evidence](integrations.md#backup-and-restore-evidence) | Evidence comparison implemented, drill pending | Compare reported backup age, recovered coverage and service reopening with explicit targets. No restore executed. |
 | 3.12a · [Permission change previews](integrations.md#permission-change-previews) | Implemented, acceptance pending | Review temporary suspension or removal in a single assignment row. Require reported independent review, continuity and recovery checks. |
 | 3.13a · [Release health comparison](application-health.md#release-health-comparison) | Implemented, acceptance pending | Compare crash-free session aggregates, interval coverage and unknown outcomes over equal deployment windows. |
-| 3.13b · Go application adapter | Proposed next | Add an opt-in Go adapter for the repository’s backend language and the existing private event contract. |
+| 3.13b · [Go application adapter](application-health.md#go-application-adapter) | Implemented, acceptance pending | Generate a Go capture policy and admit coded events to a bounded in-memory queue for offline processing. |
+| 4.01a · Cross-source incident timeline | Proposed next | Build an isolated sample timeline connecting host, application, network and identity evidence to an incident. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 3.13b
+### Pick up 4.01a
 
-1. Reuse the bounded coded event format and explicit capture policy.
-2. Support the Go backend without raw errors, request bodies, automatic hooks or default transport.
-3. Expose loss and revocation counters and integrate supported signals with the offline reader.
-4. Document compatibility, limitations and deployment controls. Defer runtime and overhead exercises.
+1. Use explicit reference links and a common clock and scope. Keep the work on sample data.
+2. Show source, contributing evidence, gaps and conflicting observations in the incident detail.
+3. Keep evidence navigation in context. Do not infer a causal link from time alone.
+4. Defer runtime checks, real intake and release decisions pending reliable evidence and recovery exercises.
 
 | Area | Entry point |
 | --- | --- |
@@ -210,7 +211,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`bd18e33`](https://github.com/maazwaqar33/Wardstack/commit/bd18e33e16b4d788dd844d969b40b161ee5a0205) → [`4934bf3`](https://github.com/maazwaqar33/Wardstack/commit/4934bf3620955931802d06206f7f40b2f3400878) | [3.10a](#cloud-assessment-guidance--1-january-2027) adds versioned guidance and follow-up for cloud evidence. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Follow-up in [3.11a](#backup-and-restore-evidence--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`42fc18d`](https://github.com/maazwaqar33/Wardstack/commit/42fc18d83c74e5dd3cc43ea786fefe0b1727bd5b) → [`85a6764`](https://github.com/maazwaqar33/Wardstack/commit/85a67647bc488c1a3416710deeb2ba70e6c14561) | [3.11a](#backup-and-restore-evidence--1-january-2027) adds recovery evidence comparison with explicit targets. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Follow-up in [3.12a](#permission-change-previews--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`2373c92`](https://github.com/maazwaqar33/Wardstack/commit/2373c9263ef2296b5422bece3c60c41e8ef486c2) → [`e170169`](https://github.com/maazwaqar33/Wardstack/commit/e170169aae9054db547402943b8a86ffd0f8ef60) | [3.12a](#permission-change-previews--1-january-2027) adds local, expiring permission previews with execution disabled. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Follow-up in [3.13a](#release-health-comparison--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`cff0599`](https://github.com/maazwaqar33/Wardstack/commit/cff059963dfcb3bda5b2e904b456b9ced45daec8) → [`3c6d42e`](https://github.com/maazwaqar33/Wardstack/commit/3c6d42e8126c8ce2998e851976650acbe568442d) | [3.13a](#release-health-comparison--1-january-2027) adds release health summaries with explicit denominators. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Next proposal is [Go application adapter](#pick-up-313b). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`cff0599`](https://github.com/maazwaqar33/Wardstack/commit/cff059963dfcb3bda5b2e904b456b9ced45daec8) → [`3c6d42e`](https://github.com/maazwaqar33/Wardstack/commit/3c6d42e8126c8ce2998e851976650acbe568442d) | [3.13a](#release-health-comparison--1-january-2027) adds release health summaries with explicit denominators. No incoming branch changes. | Web bundle only. Checks under Phase 3 module review. Follow-up in [3.13b](#go-application-adapter--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`6810bfa`](https://github.com/maazwaqar33/Wardstack/commit/6810bfa5994a97bbc9d15376bdb8772e4345a517) → [`ad26111`](https://github.com/maazwaqar33/Wardstack/commit/ad26111df5e7261b3e18626d06b96867188fbf77) | [3.13b](#go-application-adapter--1-january-2027) adds opt-in Go application monitoring for the existing backend language. No incoming branch changes. | Deploy the web bundle and offline reader together. The optional Go package requires explicit host integration. Checks under Phase 3 module review. Next proposal is [cross-source incident timeline](#pick-up-401a). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -232,7 +234,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [Go application adapter](#pick-up-313b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phase 3 work isolated pending earlier release decisions.
+1. **Developers** continue with [cross-source incident timeline](#pick-up-401a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phase 3 work isolated pending earlier release decisions.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -252,13 +254,14 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, saved owner filters, keyboard search navigation, incident number lookup and copying, detail navigation across filtered pages, owner decisions, dismissal reasons and filtering, blocking, resuming review, inline assignment, assignment filters and counts by operator, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
 | 4 | 1D · Delivery and response | Paginated reports, exact incident lookup, incident list failure indicators, current delivery in incident details, route history, attempt and incident evidence, failed route counts and incident filter, isolated monitoring reader, independent failure alerts and local status, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify monitoring grants and exit codes, scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, timing, delivery review, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
-| 6 | 2A · Adapter and intake | [Monitoring coverage](application-health.md#application-monitoring-coverage), [policy preview, browser and React capture, PHP policies and Node journals](application-health.md) with per-operation grants, bounded writes, retry, duplicate handling and [health accounting](application-health.md#adapter-health-and-measurement-readiness) | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
+| 6 | 2A · Adapter and intake | [Go adapter](application-health.md#go-application-adapter), [monitoring coverage](application-health.md#application-monitoring-coverage), [policy preview, browser and React capture, PHP policies and Node journals](application-health.md) with per-operation grants, bounded writes, retry, duplicate handling and [health accounting](application-health.md#adapter-health-and-measurement-readiness) | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
 | 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, sample cross-release review and [release health](application-health.md#release-health-comparison), release codebooks, Web Vitals, occurrence trends, reported causes, breadcrumbs, service timing, operational metrics, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
 | 8 | 2D · Reliability | Passive deadlines, schedule editor, saved service views, feedback expiry, threshold and routing previews | Verify conflicts, repeated reports and delivery handoff before connecting a route |
 | 9 | 2E · Approved integrations | [Release inventory](application-health.md#application-dependency-inventory), [reviewed reports](application-health.md#reviewed-advisory-records), [remediation evidence](application-health.md#remediation-evidence-and-owner-status), [report coverage](application-health.md#approved-report-coverage), [network summaries](application-health.md#monitor-only-network-summaries), [peak review](application-health.md#traffic-and-availability-review), [mail review](application-health.md#mail-authentication-and-reports) and [quarantine previews](application-health.md#quarantine-review-and-exception-previews) | Implement and review authorized inputs separately before combined acceptance |
 | 10 | 3B · Identity and access | [Directory comparison](integrations.md#read-only-identity-sources), [ownership history](integrations.md#account-history-and-service-ownership), [role reconciliation](integrations.md#role-reconciliation), [scheduled reviews](integrations.md#scheduled-privilege-reviews), [team and device access](integrations.md#team-roles-and-management-devices) and [permission previews](integrations.md#permission-change-previews) | Verify source approvals, membership history, removal, partial coverage, owner changes and scoped decisions |
 | 11 | 3A · Database and information protection | [Database audit](integrations.md#database-audit-evidence), [table changes](integrations.md#selected-table-change-streams) and [export protection](integrations.md#sensitive-data-and-export-review) | Verify source approvals, attribution, masking, checkpoint continuity and removal |
 | 12 | 3C · Cloud and recovery | [Cloud reports](integrations.md#cloud-account-evidence), [assessment guidance](integrations.md#cloud-assessment-guidance) and [recovery evidence](integrations.md#backup-and-restore-evidence) | Verify scope, freshness, exception handling, backup coverage and recovery exercises |
+| 13 | 4 · Investigation and resilience | Cross-source timeline proposed | Verify evidence scope, missing and contradictory reports, handling and recovery before integration |
 
 ### Evidence recorded before testing was deferred
 
@@ -515,9 +518,15 @@ For **each phase**, record the release revision, environment, approvals, test da
 | --- | --- | --- | --- |
 | 1 | See results below. Operational drills remain. | Hardware, workflow and recovery checks pending | Open |
 | 2 | Earlier offline adapter, scheduling and sample UI evidence. New modules await testing. | Pending | Open |
-| 3 | Isolated comparison awaiting acceptance | Pending | Waiting for Phase 2 |
+| 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Go application adapter · 1 January 2027
+
+Milestone 3.13b adds a [Go application adapter](application-health.md#go-application-adapter) and policy setup for the repository’s backend language. The host controls queue draining and retention. No automatic capture, persistence or transport is enabled.
+
+Acceptance remains deferred under Phase 3 module review. Check malformed policies, cross-runtime decoding, contention, revocation, time and memory budgets. Evaluate other languages against concrete workloads. Verified totals are unchanged.
 
 ## Release health comparison · 1 January 2027
 
