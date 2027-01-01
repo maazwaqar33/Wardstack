@@ -239,6 +239,26 @@ The [reconciler](../apps/web/src/changeStream.ts) collapses identical overlaps a
 
 Enter the approved retention period of 1–3,650 days. Expiry uses elapsed 24-hour days from each event. The view discards expired rows on import, at the next expiry and on visibility changes. Keep the clock accurate. This does not delete files on disk. Record confirmed checkpoints in the approved external register for restart. Wardstack does not persist or acknowledge positions at the source. Clear files, change views or close the panel to remove the comparison. Revoke feed permissions and remove copies under the applicable hold and retention policy.
 
+### Sensitive data and export review
+
+Open **Access reviews → Database evidence → Exports**. Review reported classifications, responsible owner aliases and export attempts together. **Alerts** includes source data-loss alerts, completed exports contrary to reported permissions or required protections, and copies reported present at or past their deadline. **Missing evidence** includes unknown attribution, missing policy, unsupported outcomes and incomplete protection or retention evidence. A record can appear in both views.
+
+Use approved `.wdp` metadata only. Follow the [audit source checklist](#source-approval-and-removal) with a separately authorized export of policy and copy status. Keep classifications and owner mappings consistent for the entire window. Split the window when a policy changes. No row values, raw identifiers, destination details or file contents belong in this format. The reader does not inspect data, classify contents, block exports, delete copies or send alerts.
+
+| WDP1 record | Comma-separated ASCII fields, in order |
+| --- | --- |
+| Header | `WDP1`, workspace, location, source, UTC start, UTC end, `complete` or `partial`, total detail row count |
+| Policy | `resource`, resource alias, classification, owner alias or `-`, masking policy, encryption policy, export policy |
+| Attempt | `export`, event alias, UTC time, resource alias, actor alias or `-`, outcome, permission, masked, encrypted, UTC copy deadline or `-`, copy status, data-loss result |
+
+Use positive decimal unsigned 64-bit aliases and UTC timestamps to seconds. Each resource policy and event alias must be unique within its record type. Maximum 5,000 detail rows and 1 MiB. An event without a matching policy retains its own evidence. All coded fields accept `unknown` in addition to the values below.
+
+- Classification accepts `public`, `internal`, `sensitive` or `restricted`. Masking and encryption policy accept `required` or `optional`. Export policy accepts `allowed` or `prohibited`.
+- Outcome accepts `completed` or `blocked`, permission accepts `approved` or `denied`, and the reported protections accept `yes` or `no`.
+- Copy status accepts `present` or `removed`, and data-loss result accepts `alert` or `clear`. A blocked attempt cannot carry a deadline or a present copy. It can still have a source alert.
+
+The [review logic](../apps/web/src/dataProtection.ts) compares the reported copy status to the deadline at the window end. A deadline cannot predate the attempt. Verify current status, holds and exceptions independently before responding. Use **Clear file**, switch views or close the panel to discard results. Apply the approved retention policy to external copies.
+
 ### Compare Linux account snapshots
 
 Open **Access reviews → Compare Linux accounts**. The sample dashboard shows a built-in example. The owner console accepts two approved, de-identified files from the same source. Choose the earlier snapshot first, then the later one. Results appear automatically. **New admins** filters to confirmed additions or a change from no admin rights to admin rights. **Clear files** and closing the comparison discard the selected inputs and results.

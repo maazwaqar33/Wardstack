@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Database } from "lucide-react";
 import { TableChanges } from "./TableChanges";
+import { ExportReview } from "./ExportReview";
 import { LocalReport, ReportPeriod, ReportRows } from "./LocalReport";
 import type { Scope } from "./grants";
 import {
@@ -111,11 +112,11 @@ export function DatabaseReview({ scope }: { scope?: Scope }) {
       {open && (
         <>
           <div
-            className="review-tabs"
+            className="review-tabs evidence-tabs"
             role="group"
             aria-label="Database evidence type"
           >
-            {["Audit", "Table changes"].map((label) => (
+            {["Audit", "Table changes", "Exports"].map((label) => (
               <button
                 type="button"
                 key={label}
@@ -134,6 +135,8 @@ export function DatabaseReview({ scope }: { scope?: Scope }) {
           )}
           {view === "Audit" ? (
             <Audit scope={scope} />
+          ) : view === "Exports" ? (
+            <ExportReview scope={scope} />
           ) : (
             <TableChanges scope={scope} />
           )}

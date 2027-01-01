@@ -246,7 +246,8 @@
   min-width: 0;
   border: none;
 }
-.privilege-panel .review-tabs {
+.privilege-panel .review-tabs,
+.review-tabs.evidence-tabs {
   flex-wrap: wrap;
 }
 .privilege-panel select {
