@@ -308,6 +308,19 @@
 .ah-checks h2 {
   font-size: 16px;
 }
+.ah-route {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 13px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.ah-route small {
+  display: block;
+  margin-top: 4px;
+}
 .ah-checks p {
   margin: 8px 0;
 }

@@ -188,7 +188,13 @@ function profile(stacks: Stack[], symbols?: Map<number, string>) {
   };
 }
 
-function timeline(trace: string, spans: Span[]) {
+export type ServiceObservation = { service: number; ok: boolean | null };
+
+function timeline(
+  trace: string,
+  spans: Span[],
+  observations: ReadonlyMap<Event, ServiceObservation>,
+) {
   const byID = new Map<string, Span>();
   for (const row of spans) {
     if (!row.span) continue;
@@ -208,8 +214,22 @@ function timeline(trace: string, spans: Span[]) {
       node = byID.get(node.parent)!;
       depth++;
     }
+    const observation = observations.get(s);
+    if (
+      observation !== undefined &&
+      (!exact(observation, ["service", "ok"]) ||
+        !validID(observation.service) ||
+        (observation.ok !== null && typeof observation.ok !== "boolean"))
+    )
+      throw Error("Invalid service observation");
+    const parent = s.parent && byID.get(s.parent);
     return {
       ...s,
+      service: observation?.service ?? null,
+      ok: observation?.ok ?? null,
+      parentService: parent
+        ? (observations.get(parent)?.service ?? null)
+        : null,
       depth,
       missingParent: Boolean(node.parent),
       offsetMs: s.at - s.ms - start,
@@ -219,12 +239,76 @@ function timeline(trace: string, spans: Span[]) {
   return { trace, start, end, entries };
 }
 
+function serviceMetrics(timelines: ReturnType<typeof timeline>[]) {
+  const groups = new Map<
+    string,
+    {
+      key: string;
+      service: number;
+      parent: number | null;
+      root: boolean;
+      operation: number;
+      category: Span["category"];
+      times: number[];
+      known: number;
+      failed: number;
+    }
+  >();
+  let unmapped = 0;
+  for (const { entries } of timelines) {
+    for (const row of entries) {
+      if (row.service === null) {
+        unmapped++;
+        continue;
+      }
+      const root = !row.parent;
+      const key = [
+        root ? "root" : (row.parentService ?? "unknown"),
+        row.service,
+        row.operation,
+        row.category,
+      ].join("/");
+      let group = groups.get(key);
+      if (!group) {
+        group = {
+          key,
+          service: row.service,
+          parent: row.parentService,
+          root,
+          operation: row.operation,
+          category: row.category,
+          times: [],
+          known: 0,
+          failed: 0,
+        };
+        groups.set(key, group);
+      }
+      group.times.push(row.ms);
+      if (row.ok !== null) group.known++;
+      if (row.ok === false) group.failed++;
+    }
+  }
+  const routes = Array.from(groups.values(), ({ times, ...group }) => {
+    times.sort((a, b) => a - b);
+    const count = times.length;
+    return {
+      ...group,
+      count,
+      p50: times[Math.ceil(count * 0.5) - 1],
+      p95: times[Math.ceil(count * 0.95) - 1],
+      failureRatio: group.known ? group.failed / group.known : null,
+    };
+  });
+  return { unmapped, routes: routes.sort((a, b) => b.p95 - a.p95) };
+}
+
 // The explicit window fixes the same 24 bins for every group. Empty bins
 // mean no error reports were supplied, not proof of service availability.
 export function diagnostics(
   events: readonly Event[],
   window: DiagnosticWindow,
   links: ReadonlyMap<Event, Event> = new Map(),
+  observations: ReadonlyMap<Event, ServiceObservation> = new Map(),
 ) {
   const books = loadBooks(window);
   if (events.length > 10000) throw Error("Batch too large");
@@ -373,12 +457,16 @@ export function diagnostics(
         logs.push({ ...row, label: book?.logs.get(row.code) ?? null });
     }
   }
+  const timelines = Array.from(spans, ([id, entries]) =>
+    timeline(id, entries, observations),
+  );
   return {
     project,
     environment,
     from,
     to,
-    timelines: Array.from(spans, ([id, entries]) => timeline(id, entries)),
+    timelines,
+    services: serviceMetrics(timelines),
     profiles: Array.from(stacks.values(), (list) =>
       profile(
         list,

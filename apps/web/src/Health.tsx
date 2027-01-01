@@ -20,6 +20,7 @@ import { Tip } from "./Primitives";
 import {
   diagnostics,
   type DiagnosticWindow,
+  type ServiceObservation,
   type ReplayStep,
 } from "../../../packages/observability/diagnostics";
 import { ProjectSetup } from "./ProjectSetup";
@@ -84,6 +85,67 @@ const books: DiagnosticWindow["books"] = ["2.7.3", "2.8.0"].flatMap(
 );
 
 type Diagnostics = ReturnType<typeof diagnostics>;
+function serviceName(id: number) {
+  return (
+    ({ 1: "Store API", 2: "Pricing", 3: "Catalog" } as Record<number, string>)[
+      id
+    ] ?? "Service " + id
+  );
+}
+
+function ServiceSummary({
+  data,
+  close,
+}: {
+  data: Diagnostics["services"];
+  close: () => void;
+}) {
+  return (
+    <section className="panel ah-checks" aria-label="Service timing">
+      <div>
+        <h2>Service timing</h2>
+        <button onClick={close}>Close timing</button>
+      </div>
+      <p>
+        Traced spans in this view, slowest p95 first. Rates use known outcomes
+        only.
+        {data.unmapped > 0 && " Unmapped spans excluded · " + data.unmapped}
+      </p>
+      {data.routes.map((r) => (
+        <article key={r.key} className="ah-route">
+          <div>
+            <b>
+              {!r.root &&
+                (r.parent ? serviceName(r.parent) : "Unknown parent") + " → "}
+              {serviceName(r.service)}
+            </b>
+            <small>
+              {operations[r.operation]} · {r.category.toUpperCase()} · {r.count}{" "}
+              spans
+            </small>
+          </div>
+          <div>
+            <b>
+              p50 {r.p50} ms · p95 {r.p95} ms
+            </b>
+            <small>
+              {r.failureRatio === null
+                ? "Failure rate unknown"
+                : (r.failureRatio * 100).toFixed(1) +
+                  "% failed (" +
+                  r.failed +
+                  "/" +
+                  r.known +
+                  ")"}
+              {r.count !== r.known && " · " + (r.count - r.known) + " unknown"}
+            </small>
+          </div>
+        </article>
+      ))}
+    </section>
+  );
+}
+
 function ReleaseComparison({ data }: { data: Diagnostics }) {
   return (
     <details className="panel ah-compare">
@@ -418,7 +480,9 @@ function Occurrences({
                 </div>
                 <b>{row.ms} ms</b>
                 <small>
+                  {row.service && serviceName(row.service) + " · "}
                   {row.runtime} · +{row.offsetMs} ms
+                  {row.ok !== null && (row.ok ? " · Passed" : " · Failed")}
                   {row.missingParent && " · Parent unavailable"}
                 </small>
               </div>
@@ -451,6 +515,7 @@ function Occurrences({
 function samples(now: number) {
   const rows: Event[] = [];
   const links = new Map<Event, Event>();
+  const observations = new Map<Event, ServiceObservation>();
   function base(
     minutes: number,
     operation: number,
@@ -512,6 +577,11 @@ function samples(now: number) {
         trace,
       },
     );
+    observations.set(rows[rows.length - 4], {
+      service: 2,
+      ok: i === 1 ? null : i !== 0,
+    });
+    observations.set(rows[rows.length - 3], { service: 1, ok: i !== 0 });
     if (i === 0) {
       const cause: Event = {
         ...base(minutes, 1),
@@ -555,6 +625,7 @@ function samples(now: number) {
         trace,
       },
     );
+    observations.set(rows[rows.length - 2], { service: 3, ok: false });
   }
   for (const minutes of [63, 72, 97, 230, 300])
     rows.push({
@@ -584,7 +655,7 @@ function samples(now: number) {
         ms: 880 + ((i * 7) % 130),
       });
   }
-  return { rows, links };
+  return { rows, links, observations };
 }
 const minute = 60000;
 const routes: Record<number, string> = {
@@ -800,7 +871,9 @@ function ReviewContext({
 
 export default function Health({ period }: { period: number }) {
   const evidence = useRef<HTMLDivElement>(null);
-  const [details, showDetails] = useState<"uptime" | "job" | null>(null);
+  const [details, showDetails] = useState<"uptime" | "job" | "services" | null>(
+    null,
+  );
   const [now] = useState(Date.now);
   const [release, setRelease] = useState("");
   const [environment, setEnvironment] = useState("production");
@@ -834,11 +907,14 @@ export default function Health({ period }: { period: number }) {
     [history, release],
   );
   const compare = useMemo(
-    () => diagnostics(history, scopeWindow, sample.links),
+    () => diagnostics(history, scopeWindow, sample.links, sample.observations),
     [history, scopeWindow, sample],
   );
   const detail = useMemo(
-    () => (release ? diagnostics(events, scopeWindow, sample.links) : compare),
+    () =>
+      release
+        ? diagnostics(events, scopeWindow, sample.links, sample.observations)
+        : compare,
     [events, scopeWindow, release, compare, sample],
   );
   const data = useMemo(() => report(events), [events]);
@@ -952,10 +1028,17 @@ export default function Health({ period }: { period: number }) {
               <small>{data.issues.length} issue groups</small>
             </div>
             <div>
-              <span>
+              <button
+                aria-expanded={details === "services"}
+                aria-label="Checkout p95 and service timing"
+                disabled={!detail.services.routes.length}
+                onClick={() =>
+                  showDetails(details === "services" ? null : "services")
+                }
+              >
                 <Clock3 />
                 Checkout p95
-              </span>
+              </button>
               <b>{http ? http.p95 + " ms" : "Unknown"}</b>
               <small>{http?.count ?? 0} HTTP spans</small>
             </div>
@@ -1000,7 +1083,13 @@ export default function Health({ period }: { period: number }) {
               </small>
             </div>
           </div>
-          {details && checks.length > 0 && (
+          {details === "services" && (
+            <ServiceSummary
+              data={detail.services}
+              close={() => showDetails(null)}
+            />
+          )}
+          {details && details !== "services" && checks.length > 0 && (
             <section className="panel ah-checks" aria-label="Check history">
               <div>
                 <h2>
