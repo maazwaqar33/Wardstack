@@ -121,3 +121,140 @@ export function reviewedRecords(
     throw invalid;
   return next;
 }
+
+export type RemediationEvidence = Deployment & {
+  source: number;
+  revision: number;
+  reference: number;
+  owner: number;
+  planned: number;
+  change: {
+    at: number;
+    operator: number;
+    before: string;
+    after: string;
+  } | null;
+  verification: {
+    at: number;
+    reviewer: number;
+    changeAt: number;
+    version: string;
+    confirmed: boolean;
+  } | null;
+};
+
+/** Display operator attestations independently of the original reviewer decision. */
+export function remediationEvidence(
+  scope: Deployment,
+  source: number,
+  asOf: number,
+  report: ReviewReport,
+  entries: readonly RemediationEvidence[],
+) {
+  const review = reviewedRecords(scope, source, asOf, report);
+  const invalid = new Error("Invalid remediation evidence");
+  if (
+    !review ||
+    !Array.isArray(entries) ||
+    entries.length > review.records.length
+  )
+    throw invalid;
+  const eligible = new Set(
+    review.records
+      .filter(
+        (row) =>
+          row.disposition === "affected" || row.disposition === "resolved",
+      )
+      .map((row) => row.reference),
+  );
+  const expires = review.expires;
+  const time = (at: number, from: number) =>
+    Number.isSafeInteger(at) && at >= from && at <= asOf && at < expires;
+  const version = (value: string) =>
+    typeof value === "string" &&
+    /^[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}$/.test(value);
+  const results = new Map<
+    number,
+    {
+      owner: number;
+      planned: number;
+      change: RemediationEvidence["change"];
+      verification: RemediationEvidence["verification"];
+      status: "stale" | "planned" | "changed" | "verified" | "recheck";
+    }
+  >();
+  for (const item of entries) {
+    if (
+      !exact(item, [
+        "project",
+        "environment",
+        "service",
+        "release",
+        "source",
+        "revision",
+        "reference",
+        "owner",
+        "planned",
+        "change",
+        "verification",
+      ]) ||
+      item.project !== scope.project ||
+      item.service !== scope.service ||
+      item.environment !== scope.environment ||
+      item.release !== scope.release ||
+      item.source !== source ||
+      item.revision !== review.revision ||
+      !eligible.has(item.reference) ||
+      results.has(item.reference) ||
+      !alias(item.owner) ||
+      !time(item.planned, review.issued)
+    )
+      throw invalid;
+    const { owner, planned, change, verification } = item;
+    if (
+      change !== null &&
+      (!exact(change, ["at", "operator", "before", "after"]) ||
+        !alias(change.operator) ||
+        !time(change.at, planned) ||
+        !version(change.before) ||
+        !version(change.after) ||
+        change.before === change.after)
+    )
+      throw invalid;
+    if (
+      verification !== null &&
+      (!change ||
+        !exact(verification, [
+          "at",
+          "reviewer",
+          "changeAt",
+          "version",
+          "confirmed",
+        ]) ||
+        !alias(verification.reviewer) ||
+        verification.reviewer === owner ||
+        verification.reviewer === change.operator ||
+        !time(verification.at, change.at + 1) ||
+        verification.changeAt !== change.at ||
+        verification.version !== change.after ||
+        typeof verification.confirmed !== "boolean")
+    )
+      throw invalid;
+    results.set(item.reference, {
+      owner,
+      planned,
+      change: change && { ...change },
+      verification: verification && { ...verification },
+      status: review.stale
+        ? "stale"
+        : !change
+          ? "planned"
+          : !verification
+            ? "changed"
+            : verification.confirmed
+              ? "verified"
+              : "recheck",
+    });
+  }
+  return results;
+}

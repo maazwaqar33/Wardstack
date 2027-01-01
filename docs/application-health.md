@@ -171,6 +171,14 @@ In **App health**, select **Checkout** and the newest browser TypeError. **Repor
 
 The optional third argument to [diagnostics](../packages/observability/diagnostics.ts) is a local map from each error object to its immediate cause in the input batch. Supply only reviewed links. Each cause must be an earlier error on the same trace and release. Up to four links are allowed, nearest first. A filtered endpoint ends the chain. The batch must match one project, environment and time window. Each error counts as its own observation. Timing and log order alone never establish cause. No extra fields are sent by adapters.
 
+## Remediation evidence and owner status
+
+In **Reviewed advisories** for v2.8.0, apply sample revision 4. Under review 27 choose a **Sample evidence** scenario. Compare the plan, an operator change, independent confirmation and failed verification. These are synthetic prior attestations. Changes leave the original reported disposition and inventory snapshot intact. No software is upgraded or assessed by this control.
+
+The [local evidence reader](../packages/observability/reviews.ts) requires the same deployment, source, report revision and review reference. At most one entry can accompany each affected or resolved decision. A plan requires an owner and timestamp. Changes record the operator and distinct before and after version tokens. Verification must follow that change and identify the same change time and resulting version. The reviewer must differ from both the operator and the owner.
+
+The report validity window bounds all evidence timestamps. Expired reports require reassessment even with prior confirmation. A missing attestation leaves verification unknown. Authentication, durable operator records and real deployment verification remain host responsibilities.
+
 ## Reviewed advisory records
 
 In **Compare releases**, open **Dependencies** on v2.8.0 and expand **Reviewed advisories**. An expired sample report remains visible with its source, revision, age and expiry. Choose **Apply sample revision 4** to preview a replacement and inspect repeated entries. Closing the dialog ends this rehearsal. Release 2.7.3 has no approved report. Missing or stale reports leave the current status uncertain.
