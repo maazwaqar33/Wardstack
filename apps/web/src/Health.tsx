@@ -26,6 +26,7 @@ import {
   type ReplayStep,
 } from "../../../packages/observability/diagnostics";
 import { ProjectSetup } from "./ProjectSetup";
+import { ReleaseInventory } from "./ReleaseInventory";
 import { IssueFeedback, useIssueFeedback } from "./IssueFeedback";
 import {
   ServiceSummary,
@@ -187,6 +188,15 @@ function ReleaseComparison({
                 {(100 * c.failureRatio).toFixed(1)}%)
               </p>
             ))}
+            <ReleaseInventory
+              scope={{
+                project: scope.project,
+                environment: scope.environment,
+                service: 1,
+                release: r.release,
+              }}
+              asOf={scope.to - 1}
+            />
           </article>
         ))}
       </div>

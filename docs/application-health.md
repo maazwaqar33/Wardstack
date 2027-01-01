@@ -171,6 +171,14 @@ In **App health**, select **Checkout** and the newest browser TypeError. **Repor
 
 The optional third argument to [diagnostics](../packages/observability/diagnostics.ts) is a local map from each error object to its immediate cause in the input batch. Supply only reviewed links. Each cause must be an earlier error on the same trace and release. Up to four links are allowed, nearest first. A filtered endpoint ends the chain. The batch must match one project, environment and time window. Each error counts as its own observation. Timing and log order alone never establish cause. No extra fields are sent by adapters.
 
+## Application dependency inventory
+
+Open **Compare releases** and choose **Dependencies** on a release. Search by package name or ecosystem. Filter for differences and gaps, or choose a relationship seen in either source. The synthetic Store API examples cover an exact version match, a difference, a missing declaration, an unknown version and a declaration without deployment evidence. Version 2.7.3 has no deployment snapshot. Snapshot times belong to the release and can precede the chart period.
+
+The [local comparison](../packages/observability/inventory.ts) accepts one declared and one deployed snapshot at most per project, environment, service and release. Supply an independent scope and evaluation time. Only pass approved, normalized evidence. Each snapshot carries its own source, UTC millisecond timestamp and up to 2,000 items. Each item contains ecosystem (npm, Composer or Go), package name, exact version token or null, and direct, indirect or unknown relationship. Use null for unresolved ranges. Never include paths, repository locations or credentials.
+
+The comparison retains up to 32 distinct version and relationship pairs per package per source. It folds identical pairs and compares exact version sets independently of relationship. Missing evidence does not establish absence. There is no filesystem discovery, package resolution, registry access or deployment change. Source authorization, normalization and persistent imports remain host responsibilities.
+
 ## Web Vitals by release
 
 Expand **Compare releases**, then select **Checkout** or **Product search**. Each release shows its deployment marker when available, error totals, check results and Web Vitals for the chosen page. The comparison uses all releases in the current environment and period even when the issue list is filtered to one version.
