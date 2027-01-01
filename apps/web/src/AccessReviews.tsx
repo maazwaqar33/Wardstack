@@ -14,6 +14,7 @@ import {
 } from "./reviewData";
 import { GrantReview } from "./GrantReview";
 import { IdentitySources } from "./IdentitySources";
+import { RoleReview } from "./RoleReview";
 import { AccountSnapshots, type Approval } from "./AccountSnapshots";
 import type { Scope } from "./grants";
 import "./reviews.css";
@@ -328,6 +329,14 @@ export function AccessReviews(props: Source) {
           "scope" in props
             ? props.scope.workspace + "/" + props.scope.location
             : "sample"
+        }
+        scope={"scope" in props ? props.scope : undefined}
+      />
+      <RoleReview
+        key={
+          "scope" in props
+            ? "roles/" + props.scope.workspace + "/" + props.scope.location
+            : "sample-roles"
         }
         scope={"scope" in props ? props.scope : undefined}
       />

@@ -235,6 +235,7 @@
   margin: 6px 0;
 }
 .identity-files {
+  width: 100%;
   display: grid;
   gap: 0 12px;
   grid-template-columns: minmax(116px, 1fr) minmax(0, 2fr);

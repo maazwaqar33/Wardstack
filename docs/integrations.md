@@ -162,6 +162,21 @@ Use **Changes** to compare directory owner, local link, type and state alongside
 
 Changing any selection clears results and consent. **Clear files** or closing the panel also discards the earlier selections and group list. The same [permission and removal checklist](#permission-and-removal-checklist) applies to both pairs. No comparison history is retained after clearing.
 
+### Role reconciliation
+
+Open **Access reviews → Application and database roles**. The dashboard uses sample assignments. In the owner console, use three approved and de-identified `.wsr` exports, one per source. Confirm each distinct source ID, review the mapping and choose **Compare roles**. Use **Needs review** for missing records, unknown owners or different assignment paths. Search by exact directory identity alias. Compare timestamps before drawing conclusions.
+
+Use one approved crosswalk to translate people, service identities and responsible owners into stable directory aliases. Translate roles and resources into the corresponding target's namespace before export. Keep the named owner register and source mapping outside Wardstack. Confirm scope, purpose, provenance, simultaneous coverage and removal with the data owners as in the [permission checklist](#permission-and-removal-checklist). Never infer a match from raw numeric IDs in unrelated systems.
+
+| WSR1 record | Comma-separated fields, in order |
+| --- | --- |
+| Header | `WSR1`, workspace, location, source kind (`Directory`, `Application` or `Database`), directory source ID, application source ID, database source ID, UTC timestamp to seconds, `complete` or `partial`, exact row count |
+| Assignment | Directory identity alias, target (`Application` or `Database`), resource alias, role alias, accountable owner alias or `-`, `direct` or `inherited` or `unknown` |
+
+The directory lists expected assignments for both targets. Each target lists its own observed assignments. Provide one row per identity, target, resource and role combination. Resolve duplicate grants before export and use `unknown` for an ambiguous path. Use positive decimal 64-bit unsigned aliases. The [reader](../apps/web/src/roleSnapshot.ts) accepts up to 5,000 rows and 1 MiB per ASCII file. Headers must agree on all source IDs and match the active workspace and location. A missing entry in a partial report is inconclusive. Matching reported assignments cannot establish effective access or policy compliance.
+
+A change to the inputs clears consent and results. **Clear files** or close the panel to discard all inputs and pending results. Comparison runs in the tab without uploads, server history, grant changes or automatic approval.
+
 ### Compare Linux account snapshots
 
 Open **Access reviews → Compare Linux accounts**. The sample dashboard shows a built-in example. The owner console accepts two approved, de-identified files from the same source. Choose the earlier snapshot first, then the later one. Results appear automatically. **New admins** filters to confirmed additions or a change from no admin rights to admin rights. **Clear files** and closing the comparison discard the selected inputs and results.
