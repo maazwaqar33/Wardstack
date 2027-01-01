@@ -195,6 +195,11 @@
 .response-item small {
   font-size: 12px;
 }
+.owner-incident-row .case-assignment-inactive {
+  color: var(--response-warning);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .owner-incident-row .case-delivery-failed {
   display: flex;
   align-items: center;
@@ -358,6 +363,12 @@
   flex: 1 1 205px;
   min-width: 0;
   margin: 0;
+}
+.owner-case-search:has(.assignment-filter) input[type="search"] {
+  flex-basis: 100%;
+}
+.owner-case-search select.assignment-filter {
+  flex-basis: 192px;
 }
 .owner-case-search select {
   flex: 1 1 164px;

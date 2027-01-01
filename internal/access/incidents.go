@@ -54,15 +54,19 @@ type incident struct {
 	Closed           *time.Time `json:"closed_at,omitempty"`
 }
 
+// A re-enrolled operator can have the same name but a different grant.
+// Use the same check to display an assignment and to filter the owner list.
+const assignmentActiveSQL = `EXISTS(SELECT 1 FROM management_operators o
+ WHERE o.workspace_id=i.workspace_id AND o.location_id=i.location_id AND o.operator_name=i.assigned_operator
+ AND o.incident_grant=i.assigned_grant AND o.revoked_at IS NULL AND o.registered_at IS NOT NULL)`
+
 // New signals can advance the case version without writing an owner decision.
 // Keep the reason on the original step and look it up only for blocked cases.
 const caseColumns = `i.id,source_id,rule_code,rule_version,bucket_at,first_at,last_at,hits,peak,priority,state,version,closed_at,
  CASE WHEN i.state='blocked' THEN (SELECT s.reason FROM incident_steps s
  WHERE s.workspace_id=i.workspace_id AND s.location_id=i.location_id AND s.incident_id=i.id
  AND s.action='block' AND s.version<=i.version ORDER BY s.version DESC LIMIT 1) END,
- COALESCE(i.assigned_operator,''),EXISTS(SELECT 1 FROM management_operators o
- WHERE o.workspace_id=i.workspace_id AND o.location_id=i.location_id AND o.operator_name=i.assigned_operator
- AND o.incident_grant=i.assigned_grant AND o.revoked_at IS NULL AND o.registered_at IS NOT NULL),
+ COALESCE(i.assigned_operator,''),` + assignmentActiveSQL + `,
  COALESCE((SELECT l.primary_id FROM incident_links l WHERE l.workspace_id=i.workspace_id
  AND l.location_id=i.location_id AND l.duplicate_id=i.id),0),
  (SELECT COUNT(*) FROM incident_links l WHERE l.workspace_id=i.workspace_id
@@ -116,6 +120,7 @@ type casePage struct {
 	Limit, Priority, Risk int
 	ID, Source            uint64
 	FailuresOnly          bool   `json:",omitempty"`
+	Assignment            string `json:",omitempty"`
 	DismissalReason       string `json:",omitempty"`
 }
 
@@ -201,6 +206,8 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 			p.State = v[0]
 		case "rule":
 			p.Rule = v[0]
+		case "assignment":
+			p.Assignment = v[0]
 		case "dismissal_reason":
 			p.DismissalReason = v[0]
 		case "delivery":
@@ -242,7 +249,7 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 	switch p.State {
 	case "open", "investigating", "blocked":
 	case "resolved", "dismissed":
-		if p.FailuresOnly {
+		if p.FailuresOnly || p.Assignment != "" {
 			return nil, badCase
 		}
 	default:
@@ -256,6 +263,17 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 	}
 	query := "SELECT workspace_id,location_id,id FROM incidents i WHERE workspace_id=? AND location_id=? AND state=?"
 	args := []any{s.workspace, s.location, p.State}
+	// Filter the page keys and lookahead together. An inactive grant still
+	// has a named assignee, so it must not match the unassigned queue.
+	switch p.Assignment {
+	case "":
+	case "unassigned":
+		query += " AND i.assigned_operator IS NULL"
+	case "inactive":
+		query += " AND i.assigned_operator IS NOT NULL AND NOT " + assignmentActiveSQL
+	default:
+		return nil, badCase
+	}
 	if p.Risk != 0 {
 		query += " AND priority=?"
 		args = append(args, p.Risk)

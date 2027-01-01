@@ -125,6 +125,22 @@ Assignment leaves review state, acknowledgement deadlines and delivery unchanged
 
 **Rollout.** Stop affected services and make a backup with the installed build. Grant the migration role the documented [table permissions](integrations.md#prepare-an-installation) including ALTER on `management_operators`, `incidents` and `incident_steps`. Apply 038 for permission generations, 039 for assignment columns and the scoped lookup index, then 040 for decision history. Grant the access service UPDATE on `assigned_operator` and `assigned_grant` in `incidents`. Keep the existing directory grants. Deploy matching access, console and archive builds. Older backups require their corresponding build before upgrading.
 
+### Filter by assignment
+
+In **Incident review**, choose **Open**, **In review** or **Blocked**, then use **All assignments** to narrow the list.
+
+| Selection | What the owner sees |
+| --- | --- |
+| All assignments | Every matching incident in the selected state, including active assignments. |
+| Unassigned | No operator is recorded for the incident. |
+| Inactive assignments | An operator is recorded, but their original permission no longer applies. The row shows the previous operator’s name. |
+
+Combine either filter with **With failures** to find incidents that also have a failed delivery. Changing the filter starts at the first page and clears any bulk selection. The filter stays selected across active states. Switching to **Resolved** or **Dismissed** clears it.
+
+Open the incident to assign, reassign or clear the operator. If the same person has been granted access again, select their current entry and choose **Reassign**. When you return, focus moves to the row if it still matches, or to the assignment filter if it left the list. Use **Refresh incidents** after permission changes to review the list from the beginning.
+
+Deploy the updated access service before the web bundle. This filter uses the existing scoped assignment grants. No migration, new permission or change to the operator view is required.
+
 ## Preview a response
 
 On the sample overview select **Preview response** on a critical row. Other active cases offer **Response preview** inside incident details. Try the first two rows to compare a protected service account with a hypothetical 15-minute watch. The sample illustrates potential workflows using local examples only.
@@ -214,6 +230,7 @@ Use the exact console origin and an active owner session. The service supplies t
 - Use `GET /v1/incidents?state=open&delivery=failed&limit=10` to [filter by delivery failure](#filter-by-delivery-failure) before pagination. Omit `delivery` for all outcomes. Only `failed` is accepted, and only for `open` (default), `investigating` or `blocked`. Empty, repeated or unsupported values and combinations with a closed state, `id` or `cursor` return HTTP 400. Continue with `GET /v1/incidents?cursor=<next>` alone. The cursor retains the filters and page size for this owner session, workspace and location. Each page reflects current outcomes at read time.
 - `GET /v1/incidents?id=42` returns the case summary, up to 25 supporting observations and the last 50 owner decisions. The `response_preview` field contains the [policy result and safeguards](#response-safeguards) with `policy_version` set to 2 and `execution_enabled` fixed to false. An absent source indicates a location-wide rule. A partial evidence flag can mean that records aged out or exceeded the response limit. A partial history flag indicates older decisions exist. Expand **Evidence** and **Event record** to inspect a linked observation without leaving the incident. The optional `event_id` refers to the [event timeline](integrations.md#event-timeline). A reporting gap links to its opening, an access denial to its audit entry and a queue warning to its heartbeat revision. A later lookup may report expired evidence. [Related events](integrations.md#related-events) explain why other retained observations or delivery attempts match. Confidence applies to the link and leaves incident severity unchanged.
 - Owner summaries include `duplicate_count` and, for members, the primary ID in `duplicate_of`. Detail returns `group` with the other members, primary first when applicable, and `suggestions`. Each contains summaries only. Fetch a second detail by ID for evidence.
+- Use `GET /v1/incidents?state=open&assignment=inactive&delivery=failed` to [filter by assignment](#filter-by-assignment). Acceptable values are `unassigned` and `inactive`. Omit the parameter for all assignments. Both filters run before pagination and can be combined with the existing priority, source, rule and summary filters. An empty, repeated or unknown value, a closed state or a combination with `id`, `cursor` or `dismissal_reason` returns HTTP 400. Continue with `cursor` alone. The cursor keeps the filters for that owner session, workspace and location. Each page reads current permissions.
 - Active incident details also return `candidates` with operator `name` and string `grant` pairs. The list and detail include `assignee` when set and `assignment_active` to identify stale permissions. For `assign`, send both `assignee` and `grant` from the selected candidate in addition to the four required fields. Omit both fields for every other action. A stale permission or case returns 409. Reload before retrying.
 - The separate operator route `GET /v1/assignments` returns a maximum of 20 active summaries in descending ID order for the current authorized operator. When `more` is true, pass the last ID as `before`. The server obtains operator identity and scope from the session and installation.
 - `POST /v1/incidents` accepts a JSON object with string fields `id`, `version`, `action` and `reason`. Use the current version, `Content-Type: application/json`, matching Origin and `X-Wardstack: 1`. A 409 means the version or transition is invalid. Reload the detail before deciding again. Each successful change commits the case, owner decision and audit entry together.

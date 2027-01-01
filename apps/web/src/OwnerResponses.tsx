@@ -33,7 +33,7 @@ const states = {
   dismissed: "Dismissed",
 } as const;
 type State = keyof typeof states;
-function hasCurrentDelivery(state: State) {
+function isActive(state: State) {
   return state === "open" || state === "investigating" || state === "blocked";
 }
 const rules = {
@@ -174,6 +174,7 @@ const stamp = (v: string) =>
 const clean = {
   state: "open" as State,
   failuresOnly: false,
+  assignment: "",
   dismissalReason: "",
   q: "",
   rule: "",
@@ -182,7 +183,41 @@ const clean = {
 };
 type Filter = typeof clean;
 
+function assignmentStatus(row: Case) {
+  if (row.assignment_active === false && row.assignee === undefined)
+    return "unassigned";
+  if (typeof row.assignee === "string" && row.assignee) {
+    if (row.assignment_active === false) return "inactive";
+    if (row.assignment_active === true) return "assigned";
+  }
+  return "unknown";
+}
+
+function AssignmentLabel({ row }: { row: Case }) {
+  if (!isActive(row.state)) return null;
+  switch (assignmentStatus(row)) {
+    case "unassigned":
+      return <small>Unassigned</small>;
+    case "inactive":
+      return (
+        <small className="case-assignment-inactive">
+          Inactive assignment · {row.assignee}
+        </small>
+      );
+    case "assigned":
+      return <small>Assigned · {row.assignee}</small>;
+    default:
+      return <small>Assignment unavailable</small>;
+  }
+}
+
 function emptyListMessage(filter: Filter, laterPage: boolean) {
+  if (filter.assignment) {
+    if (laterPage) return "No more matching incidents. Go back or refresh.";
+    return filter.assignment === "inactive"
+      ? "No inactive assignments match these filters."
+      : "No unassigned incidents match these filters.";
+  }
   if (filter.dismissalReason)
     return laterPage
       ? "No more dismissals match this reason. Go back or refresh."
@@ -213,7 +248,7 @@ function Assignment({
   const current = c.assignment_active ? (c.assignee ?? "") : "";
   const [selected, choose] = useState(current);
   const candidate = detail.candidates.find((v) => v.name === selected);
-  if (c.state === "resolved" || c.state === "dismissed") return null;
+  if (!isActive(c.state)) return null;
   return (
     <form
       className="case-assignee"
@@ -237,7 +272,11 @@ function Assignment({
           value={selected}
           onChange={(e) => choose(e.target.value)}
         >
-          <option value="">Unassigned</option>
+          <option value="">
+            {c.assignee && !c.assignment_active
+              ? "No active operator"
+              : "Unassigned"}
+          </option>
           {detail.candidates.map((entry) => (
             <option key={entry.name} value={entry.name}>
               {entry.name}
@@ -252,7 +291,7 @@ function Assignment({
       )}
       {c.assignee && !c.assignment_active && (
         <small>
-          {c.assignee} no longer has access. Clear or reassign this case.
+          Inactive assignment · {c.assignee}. Clear or reassign this case.
         </small>
       )}
       <small>
@@ -438,6 +477,7 @@ export function OwnerResponses({
   const heading = useRef<HTMLDivElement>(null);
   const failureFilter = useRef<HTMLInputElement>(null);
   const dismissalFilter = useRef<HTMLSelectElement>(null);
+  const assignmentFilter = useRef<HTMLSelectElement>(null);
   const restore = useRef("");
   const delay = useRef(false);
   const after = cursor.at(-1);
@@ -474,7 +514,10 @@ export function OwnerResponses({
     delay.current = typing;
     setCursor([]);
     const next = { ...filter, ...patch };
-    if (!hasCurrentDelivery(next.state)) next.failuresOnly = false;
+    if (!isActive(next.state)) {
+      next.failuresOnly = false;
+      next.assignment = "";
+    }
     if (next.state !== "dismissed") next.dismissalReason = "";
     setFilter(next);
     refresh();
@@ -492,12 +535,13 @@ export function OwnerResponses({
     if (target || (!page && !error) || !restore.current) return;
     const element =
       document.getElementById("owner-incident-" + restore.current) ??
+      (filter.assignment ? assignmentFilter.current : null) ??
       dismissalFilter.current ??
       (filter.failuresOnly ? failureFilter.current : null) ??
       heading.current;
     restore.current = "";
     element?.focus();
-  }, [target, page, error, filter.failuresOnly]);
+  }, [target, page, error, filter.assignment, filter.failuresOnly]);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -526,6 +570,7 @@ export function OwnerResponses({
             if (filter[key].trim()) params.set(key, filter[key].trim());
           }
           if (filter.failuresOnly) params.set("delivery", "failed");
+          if (filter.assignment) params.set("assignment", filter.assignment);
           if (filter.dismissalReason)
             params.set("dismissal_reason", filter.dismissalReason);
           const data = await readCases<Page>(
@@ -535,6 +580,17 @@ export function OwnerResponses({
           );
           if (signal.aborted) return;
           if (!Array.isArray(data.incidents)) throw Error();
+          if (
+            filter.assignment &&
+            data.incidents.some(
+              (row) =>
+                row.state !== filter.state ||
+                assignmentStatus(row) !== filter.assignment,
+            )
+          )
+            throw new PreviewError(
+              "Couldn’t verify assignments. Refresh or choose All assignments.",
+            );
           if (
             filter.dismissalReason &&
             data.incidents.some(
@@ -767,7 +823,20 @@ export function OwnerResponses({
                 maxLength={48}
                 onChange={(e) => change({ q: e.target.value }, true)}
               />
-              {hasCurrentDelivery(filter.state) && (
+              {isActive(filter.state) && (
+                <select
+                  ref={assignmentFilter}
+                  className="assignment-filter"
+                  aria-label="Incident assignment"
+                  value={filter.assignment}
+                  onChange={(e) => change({ assignment: e.target.value })}
+                >
+                  <option value="">All assignments</option>
+                  <option value="unassigned">Unassigned</option>
+                  <option value="inactive">Inactive assignments</option>
+                </select>
+              )}
+              {isActive(filter.state) && (
                 <label title="Show incidents with failed notification deliveries across all pages">
                   <input
                     ref={failureFilter}
@@ -889,27 +958,19 @@ export function OwnerResponses({
               >
                 <span>
                   {rules[row.rule]}
-                  {row.delivery_failed === true &&
-                    hasCurrentDelivery(row.state) && (
-                      <small
-                        className="case-delivery-failed"
-                        title="Open the incident to check current delivery and attempt history"
-                      >
-                        <AlertCircle size={14} aria-hidden="true" />
-                        Delivery failed
-                      </small>
-                    )}
+                  {row.delivery_failed === true && isActive(row.state) && (
+                    <small
+                      className="case-delivery-failed"
+                      title="Open the incident to check current delivery and attempt history"
+                    >
+                      <AlertCircle size={14} aria-hidden="true" />
+                      Delivery failed
+                    </small>
+                  )}
                   <small>
                     {scope(row)} · {stamp(row.last_at)}
                   </small>
-                  {row.assignee && (
-                    <small>
-                      {row.assignment_active
-                        ? "Assigned · "
-                        : "Inactive assignment · "}
-                      {row.assignee}
-                    </small>
-                  )}
+                  <AssignmentLabel row={row} />
                   {groupLabel(row) && (
                     <small className="case-group">{groupLabel(row)}</small>
                   )}
@@ -930,6 +991,7 @@ export function OwnerResponses({
           )}
           {(!page?.incidents.length ||
             filter.failuresOnly ||
+            filter.assignment ||
             filter.dismissalReason ||
             filter.q ||
             filter.source ||
@@ -1004,18 +1066,15 @@ export function OwnerResponses({
             />
           )}
           <DeliveryHistory key={"delivery:" + c.id} id={c.id} expired={expired}>
-            {!error &&
-              (c.state === "open" ||
-                c.state === "investigating" ||
-                c.state === "blocked") && (
-                <IncidentDelivery
-                  key={c.id + ":" + c.version + ":" + c.state}
-                  record={c}
-                  expired={expired}
-                  busy={saving}
-                  reload={() => openCase({ id: c.id })}
-                />
-              )}
+            {!error && isActive(c.state) && (
+              <IncidentDelivery
+                key={c.id + ":" + c.version + ":" + c.state}
+                record={c}
+                expired={expired}
+                busy={saving}
+                reload={() => openCase({ id: c.id })}
+              />
+            )}
           </DeliveryHistory>
           {!error &&
             !saving &&
