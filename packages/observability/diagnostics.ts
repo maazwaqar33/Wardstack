@@ -491,6 +491,138 @@ export function diagnostics(
   };
 }
 
+// Counts arrive already aggregated. Error events and uptime samples cannot
+// supply a session denominator or distinguish crashes from handled failures.
+export type SessionBucket = Pick<
+  Scope,
+  "project" | "environment" | "release"
+> & {
+  deployedAt: number;
+  offsetMinutes: number;
+  healthy: number;
+  crashed: number;
+  unknown: number;
+};
+
+export function releaseHealth(
+  window: DiagnosticWindow,
+  releases: { release: string; deployments: number[] }[],
+  buckets: SessionBucket[],
+  minutes: number,
+) {
+  const books = loadBooks(window);
+  const invalid = new Error("Invalid release health summary");
+  if (
+    ![30, 60, 120].includes(minutes) ||
+    !Array.isArray(buckets) ||
+    buckets.length > 256 ||
+    !Array.isArray(releases) ||
+    releases.length > 256
+  )
+    throw invalid;
+  const slot = 15 * 60000;
+  const markers = new Map<string, number | null>();
+  for (const { release, deployments } of releases) {
+    if (
+      markers.has(release) ||
+      !Array.isArray(deployments) ||
+      deployments.some(
+        (time) =>
+          !Number.isSafeInteger(time) ||
+          time < window.from ||
+          time >= window.to,
+      )
+    )
+      throw invalid;
+    markers.set(release, deployments.length ? Math.max(...deployments) : null);
+  }
+  const counts = new Map<string, SessionBucket>();
+  for (const item of buckets) {
+    if (
+      !exact(item, [
+        "project",
+        "environment",
+        "release",
+        "deployedAt",
+        "offsetMinutes",
+        "healthy",
+        "crashed",
+        "unknown",
+      ]) ||
+      item.project !== window.project ||
+      item.environment !== window.environment ||
+      typeof item.release !== "string" ||
+      !books.has(item.release + "/browser") ||
+      !Number.isSafeInteger(item.deployedAt) ||
+      markers.get(item.release) !== item.deployedAt ||
+      !Number.isInteger(item.offsetMinutes) ||
+      item.offsetMinutes < 0 ||
+      item.offsetMinutes >= 120 ||
+      item.offsetMinutes % 15 !== 0 ||
+      item.deployedAt + item.offsetMinutes * 60000 + slot > window.to ||
+      ![item.healthy, item.crashed, item.unknown].every(
+        (count) => Number.isInteger(count) && count >= 0 && count <= 1000000000,
+      )
+    )
+      throw invalid;
+    const id = item.release + "/" + item.offsetMinutes;
+    if (counts.has(id)) throw invalid;
+    counts.set(id, item);
+  }
+  const results = Array.from(markers, ([release, at]) => {
+    let healthy = 0,
+      crashed = 0,
+      unknown = 0,
+      seen = 0;
+    for (let offset = 0; offset < minutes; offset += 15) {
+      const bucket = counts.get(release + "/" + offset);
+      if (!bucket) continue;
+      healthy += bucket.healthy;
+      crashed += bucket.crashed;
+      unknown += bucket.unknown;
+      seen++;
+    }
+    const known = healthy + crashed;
+    const status =
+      at === null
+        ? "No deployment marker"
+        : at + minutes * 60000 > window.to
+          ? "Window in progress"
+          : seen < minutes / 15
+            ? "Incomplete coverage"
+            : unknown
+              ? "Unknown outcomes"
+              : !known
+                ? "No sessions"
+                : "Complete";
+    return {
+      release,
+      at,
+      seen,
+      total: minutes / 15,
+      healthy,
+      crashed,
+      unknown,
+      known,
+      status,
+      ratio: known ? healthy / known : null,
+    };
+  }).sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+  const [latest, previous] = results;
+  const delta =
+    latest?.status === "Complete" &&
+    previous?.status === "Complete" &&
+    latest.at! >= previous.at! + minutes * 60000
+      ? (latest.ratio! - previous.ratio!) * 100
+      : null;
+  return {
+    results: new Map(results.map((r) => [r.release, r])),
+    latest: latest?.release,
+    previous: previous?.release,
+    delta,
+  };
+}
+
 export type VitalReading = Pick<
   Scope,
   "project" | "environment" | "release"

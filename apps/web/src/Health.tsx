@@ -19,6 +19,8 @@ import {
 import { Tip } from "./Primitives";
 import {
   diagnostics,
+  releaseHealth,
+  type SessionBucket,
   webVitals,
   type VitalReading,
   type DiagnosticWindow,
@@ -109,13 +111,31 @@ const vitalLabels = {
 function ReleaseComparison({
   data,
   readings,
+  sessions,
   scope,
 }: {
   data: Diagnostics;
   readings: VitalReading[];
+  sessions: SessionBucket[];
   scope: DiagnosticWindow;
 }) {
   const [page, setPage] = useState(1);
+  const [minutes, setMinutes] = useState(60);
+  const health = useMemo(
+    () =>
+      releaseHealth(
+        scope,
+        data.releases,
+        sessions.filter(
+          (item) =>
+            item.environment === scope.environment &&
+            item.deployedAt >= scope.from &&
+            item.deployedAt + (item.offsetMinutes + 15) * 60000 <= scope.to,
+        ),
+        minutes,
+      ),
+    [scope, data, sessions, minutes],
+  );
   const vitals = useMemo(
     () =>
       webVitals(
@@ -132,10 +152,42 @@ function ReleaseComparison({
   );
   return (
     <details className="panel ah-compare">
-      <summary>Compare releases · {data.releases.length}</summary>
+      <summary>
+        Compare releases · {data.releases.length}
+        {health.delta !== null &&
+          " · Crash-free " +
+            (health.delta > 0 ? "+" : "") +
+            health.delta.toFixed(2) +
+            " pp"}
+      </summary>
+      <label className="ah-tools">
+        After deployment
+        <select
+          value={minutes}
+          onChange={(e) => setMinutes(Number(e.currentTarget.value))}
+        >
+          {[30, 60, 120].map((value) => (
+            <option value={value} key={value}>
+              First {value} minutes
+            </option>
+          ))}
+        </select>
+      </label>
       <p>
-        All releases in this period. Failure percentages use recorded checks
-        only.
+        {health.delta === null
+          ? "A comparison needs two complete, non-overlapping windows with known outcomes."
+          : "v" +
+            health.latest +
+            " vs v" +
+            health.previous +
+            " · " +
+            (health.delta > 0 ? "+" : "") +
+            health.delta.toFixed(2) +
+            " percentage points in crash-free sessions."}
+      </p>
+      <p>
+        Session rates use known outcomes only. Errors, checks and Web Vitals
+        cover the full selected period.
       </p>
       <label className="ah-tools">
         Web Vitals · p75
@@ -159,6 +211,7 @@ function ReleaseComparison({
                 ? "Deployed " + stamp(r.deployments.at(-1)!)
                 : "No deployment marker"}
             </p>
+            <SessionHealth value={health.results.get(r.release)!} />
             <dl className="ah-vitals">
               {(["LCP", "INP", "CLS"] as const).map((metric) => {
                 const result = vitals.get(r.release)?.[metric];
@@ -213,6 +266,34 @@ function ReleaseComparison({
         ))}
       </div>
     </details>
+  );
+}
+
+function SessionHealth({
+  value: v,
+}: {
+  value: NonNullable<
+    ReturnType<ReturnType<typeof releaseHealth>["results"]["get"]>
+  >;
+}) {
+  return (
+    <section
+      className="ah-session-health"
+      aria-label={"Session health for release " + v.release}
+    >
+      <strong>
+        {v.ratio === null
+          ? "Crash-free rate unknown"
+          : (100 * v.ratio).toFixed(2) + "% crash-free"}
+      </strong>
+      <p>
+        {v.healthy} of {v.known} known · {v.crashed} crashed · {v.unknown}{" "}
+        unknown
+      </p>
+      <small>
+        {v.seen}/{v.total} intervals · {v.status}
+      </small>
+    </section>
   );
 }
 
@@ -750,7 +831,23 @@ function samples(now: number) {
       });
     }
   }
-  return { rows, links, observations, readings };
+  const sessions: SessionBucket[] = [];
+  for (const age of [90, 1700]) {
+    const { project, environment, release, at } = base(age, 1);
+    for (let offset = 0; offset + 15 <= Math.min(age, 120); offset += 15) {
+      sessions.push({
+        project,
+        environment,
+        release,
+        deployedAt: at,
+        offsetMinutes: offset,
+        healthy: age === 90 ? 145 + offset : 120 + offset,
+        crashed: age === 90 ? 3 : 1,
+        unknown: offset === 60 ? 2 : 0,
+      });
+    }
+  }
+  return { rows, links, observations, readings, sessions };
 }
 const minute = 60000;
 
@@ -1257,6 +1354,7 @@ export default function Health({ period }: { period: number }) {
           />
           <ReleaseComparison
             data={compare}
+            sessions={sample.sessions}
             readings={sample.readings}
             scope={scopeWindow}
           />

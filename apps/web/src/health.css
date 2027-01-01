@@ -594,6 +594,19 @@
   font-size: 13px;
   font-weight: 600;
 }
+.ah-session-health {
+  margin: 12px 0;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.ah-session-health strong {
+  font-size: 16px;
+}
+.ah-session-health small {
+  color: var(--muted);
+}
 .ah-vitals {
   margin: 10px 0;
   font-size: 13px;

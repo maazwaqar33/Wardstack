@@ -238,6 +238,14 @@ The [aggregate measurement helper](../packages/observability/health.ts) accepts 
 
 Retain the approved build, environment, hardware, workload and scope alongside results outside the repository. Reconcile independent receipts, profile resource usage and exercise redaction and navigation in the deferred acceptance pass. No payloads or visitor activity are required by this summary.
 
+## Release health comparison
+
+Open **App health → Compare releases**. Choose the first 30, 60 or 120 minutes after deployment. The comparison respects project, environment and the selected reporting period. It includes both releases even if the issue list is filtered to one. Use seven days for the sample comparison. The one-day view excludes the older deployment marker. The two-hour window deliberately includes incomplete evidence. Errors, uptime, jobs and Web Vitals retain their full-period definitions.
+
+The [release health helper](../packages/observability/diagnostics.ts) accepts up to 256 aggregate 15-minute buckets. Each names the project, environment, browser release, deployment timestamp in milliseconds, offset in minutes and three integer counts for healthy, crashed and unknown session outcomes. Use one disjoint terminal outcome per session, counted once at the source. Exclude identifiers and event payloads. Each bucket must belong to the latest in-window deployment marker for that release and end within the period. Duplicate offsets are rejected. A reported zero differs from a missing interval.
+
+The crash-free percentage is healthy divided by healthy plus crashed. Unknown outcomes are shown separately. With no known outcomes, the percentage stays unknown. A percentage-point change compares the two latest deployment windows only when they do not overlap, every interval is present, all outcomes are known and both denominators are positive. A change describes the supplied population and cannot establish release causation. The dashboard uses synthetic counts. It does not track visitors or estimate session totals from errors.
+
 ## Approved report coverage
 
 In **Compare releases**, expand **Report coverage** for the selected release. The synthetic Store API register covers a website, an API and two containers. Each resource shows its numeric owner, expected source, item count and available report dates. The header counts only unexpired reports with all expected items.
