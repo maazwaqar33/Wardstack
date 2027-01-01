@@ -359,13 +359,61 @@
   gap: 4px 12px;
   margin-top: 8px;
 }
-.owner-case-search input[type="search"] {
-  flex: 1 1 205px;
+.incident-search {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.incident-search-line,
+.incident-shortcuts,
+.incident-shortcuts > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.incident-search-line input[type="search"] {
+  flex: 1;
   min-width: 0;
   margin: 0;
 }
-.owner-case-search:has(.assignment-filter) input[type="search"] {
-  flex-basis: 100%;
+.incident-search button {
+  min-height: 44px;
+  border-radius: 8px;
+  gap: 5px;
+  padding: 4px 9px;
+  color: var(--response-link);
+}
+.incident-search-line button {
+  background: var(--soft);
+  border: 1px solid var(--response-border);
+}
+.incident-search-line [aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+.incident-shortcuts {
+  flex-wrap: wrap;
+  margin: 8px 0 4px;
+}
+.incident-shortcuts > div {
+  max-width: 100%;
+  gap: 0;
+  border: 1px solid var(--response-border);
+  border-radius: 9px;
+}
+.incident-shortcuts button:first-child {
+  min-width: 0;
+  text-align: left;
+}
+.incident-shortcuts button + button {
+  flex: 0 0 44px;
+  color: var(--muted);
+}
+.incident-shortcuts [aria-current="true"] {
+  background: var(--accent);
+  color: var(--surface);
+}
+.incident-search button:not([aria-disabled="true"]):hover {
+  box-shadow: inset 0 0 0 1px currentColor;
 }
 .owner-case-search select.assignment-filter {
   flex-basis: 244px;

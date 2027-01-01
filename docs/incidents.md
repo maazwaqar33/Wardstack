@@ -23,6 +23,16 @@ Search by title, ID, source or asset directly in the list header. Use **Filters*
 
 Reloading resets sample decisions. **Blocked** describes the review only and has no effect on an asset or network traffic. The preview runs separately from the owner API below.
 
+## Saved incident filters
+
+In the owner console, open **Incident review**, set the filters and choose **Save filter** once the list loads. A shortcut appears below search, for example **Open · High · Unassigned · With failures**. You can save up to four combinations, including searches with no matches. Matching searches ignore capitalization and surrounding spaces.
+
+Select a shortcut to restore its state, priority, type, source, search text and applicable assignment, delivery or dismissal filters. The list returns to the first page and reads current incidents and assignment counts. Applying a shortcut clears the bulk selection and closes the inline editor. A previously saved operator who is no longer eligible stays selected until you change the assignment filter.
+
+Use **×** beside a shortcut to remove it without changing the list. **Reset filters** leaves saved shortcuts in place. They remain available when you return from another console screen during the same owner session. Reloading the tab, signing out, session expiry or replacement clears them. The console also clears shortcuts if it cannot confirm the session when you return to the tab.
+
+Deploy the updated access service before the web bundle. The owner response from `GET /state` supplies `owner_revision` and `owner_remaining_ms` to limit the lifetime of these in-memory preferences. An older service leaves search available without saving. No migration or additional grant is required.
+
 ## Delivery failures in the incident list
 
 In the owner console, **Delivery failed** on an incident means at least one current notification route failed. The label appears on the existing incident button in **Open**, **In review** and **Blocked**. A single failed destination is enough, even when others succeeded. The label does not change priority, selection or the decision menu.

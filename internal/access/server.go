@@ -310,8 +310,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	var active bool
 	var blob []byte
-	err := s.db.QueryRowContext(r.Context(), `SELECT IF(session_digest=? AND session_expiry>UTC_TIMESTAMP(6),protected_record,NULL)
- FROM installation_owner WHERE singleton=1`, s.sessionDigest(cookie(r, sessionCookie))).Scan(&blob)
+	var revision uint64
+	var remainingMS int64
+	err := s.db.QueryRowContext(r.Context(), `SELECT IF(session_digest=? AND session_expiry>UTC_TIMESTAMP(6),protected_record,NULL),
+ revision, COALESCE(TIMESTAMPDIFF(MICROSECOND, UTC_TIMESTAMP(6), session_expiry) DIV 1000, 0)
+ FROM installation_owner WHERE singleton=1`, s.sessionDigest(cookie(r, sessionCookie))).Scan(&blob, &revision, &remainingMS)
 	if errors.Is(err, sql.ErrNoRows) {
 		reply(w, map[string]any{"setup": true}, nil)
 		return
@@ -325,6 +328,10 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		state["installation"] = o.Installation
+		// Bound in-memory owner preferences to this sign-in. The revision
+		// changes on session replacement and is never used for authorization.
+		state["owner_revision"] = strconv.FormatUint(revision, 10)
+		state["owner_remaining_ms"] = remainingMS
 	}
 	if err == nil && !active && cookie(r, sessionCookie) != "" {
 		v, e := s.operatorSession(r.Context(), s.db, cookie(r, sessionCookie), false)

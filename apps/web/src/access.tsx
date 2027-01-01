@@ -37,6 +37,10 @@ import { DeliveryHome } from "./DeliveryHome";
 import { EventTimeline } from "./EventTimeline";
 import { AccessReviews } from "./AccessReviews";
 import { OwnerResponses } from "./OwnerResponses";
+import {
+  useIncidentFilterSession,
+  type OwnerScope,
+} from "./useIncidentFilterSession";
 import { SourceInventory } from "./SourceInventory";
 import { OperatorDirectory } from "./OperatorDirectory";
 import { AssignedCases } from "./AssignedCases";
@@ -69,15 +73,11 @@ type Options = {
       PublicKeyCredentialRequestOptionsJSON;
   };
 };
-type State = {
+type State = OwnerScope & {
   installation?: Installation | null;
-  operator?: string;
   assignments?: boolean;
   role?: "viewer" | "reviewer";
   setup?: boolean;
-  active?: boolean;
-  workspace?: string;
-  location?: string;
 };
 const actions = [
   [
@@ -215,6 +215,7 @@ async function approveAccounts(source: string, version: string, days: number) {
 function App() {
   const [mode, setMode] = useState<Mode>("loading");
   const [scope, setScope] = useState<State>({});
+  const incidentFilters = useIncidentFilterSession();
   const [installation, setInstallation] = useState<Installation>();
   const [grantDraft, setGrantDraft] = useState<Review>();
   const [editing, setEditing] = useState(true);
@@ -254,6 +255,7 @@ function App() {
     setCopied(false);
   }
   async function refresh(note = "", directory = false) {
+    const started = Date.now();
     try {
       const res = await fetch("/state", { cache: "no-store" });
       if (
@@ -263,6 +265,7 @@ function App() {
         throw Error();
       const data: State = await res.json();
       if (!data.setup) forgetDraft();
+      incidentFilters.sync(data, started);
       setScope(data);
       change(
         data.setup
@@ -277,6 +280,7 @@ function App() {
       );
       setMessage(note);
     } catch {
+      incidentFilters.clear();
       change("error");
     }
   }
@@ -552,6 +556,7 @@ function App() {
               className="exit"
               onClick={() =>
                 run(async () => {
+                  incidentFilters.clear();
                   await post("/logout", {});
                   await refresh();
                 })
@@ -705,7 +710,11 @@ function App() {
             )}
             {mode === "responses" ? (
               <OwnerResponses
-                expired={() => void refresh("Sign in to review incidents.")}
+                shortcuts={incidentFilters.shortcuts}
+                expired={() => {
+                  incidentFilters.clear();
+                  void refresh("Sign in to review incidents.");
+                }}
               />
             ) : mode === "events" ? (
               <EventTimeline

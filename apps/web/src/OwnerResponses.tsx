@@ -10,6 +10,14 @@ import {
 import { PreviewCard } from "./ResponsePreview";
 import { useAssignmentCounts } from "./useAssignmentCounts";
 import {
+  IncidentSearch,
+  clean,
+  rules,
+  states,
+  type IncidentFilter as Filter,
+  type Shortcuts,
+} from "./IncidentSearch";
+import {
   rehearsalVersion,
   statusLabels,
   validOwnerPlan,
@@ -33,22 +41,10 @@ import {
   type LinkChoice,
 } from "./DuplicateIncidents";
 
-const states = {
-  open: "Open",
-  investigating: "In review",
-  blocked: "Blocked",
-  resolved: "Resolved",
-  dismissed: "Dismissed",
-} as const;
 type State = keyof typeof states;
 function isActive(state: State) {
   return state === "open" || state === "investigating" || state === "blocked";
 }
-const rules = {
-  signal_gap: "Reporting gap",
-  queue_backlog: "Queue backlog",
-  access_denials: "Access denials",
-};
 type Candidate = { name: string; grant: string };
 type Case = {
   duplicate_of?: string;
@@ -179,18 +175,6 @@ const stamp = (v: string) =>
     dateStyle: "medium",
     timeStyle: "short",
   });
-const clean = {
-  state: "open" as State,
-  failuresOnly: false,
-  assignment: "",
-  dismissalReason: "",
-  q: "",
-  rule: "",
-  priority: "",
-  source: "",
-};
-type Filter = typeof clean;
-
 function matchingQuery(filter: Filter) {
   const params = new URLSearchParams({ state: filter.state });
   for (const key of ["priority", "rule", "source", "q"] as const) {
@@ -395,9 +379,11 @@ export type CaseLink = Pick<Case, "id" | "state" | "version">;
 export function OwnerResponses({
   expired,
   linked,
+  shortcuts,
 }: {
   expired: () => void;
   linked?: { target: CaseLink; back: () => void };
+  shortcuts?: Shortcuts;
 }) {
   const [selected, select] = useState<string[]>([]);
   const [assigning, editAssignment] = useState("");
@@ -828,13 +814,15 @@ export function OwnerResponses({
               />
             </div>
             <div className="owner-case-search">
-              <input
-                type="search"
-                aria-label="Search incident summaries"
-                placeholder="Search incident types"
-                value={filter.q}
-                maxLength={48}
-                onChange={(e) => change({ q: e.target.value }, true)}
+              <IncidentSearch
+                filter={filter}
+                shortcuts={shortcuts}
+                loaded={!!page && !error}
+                search={(q) => change({ q }, true)}
+                apply={(saved) => {
+                  refreshCounts((n) => n + 1);
+                  change(saved);
+                }}
               />
               {isActive(filter.state) && (
                 <select
@@ -1078,6 +1066,7 @@ export function OwnerResponses({
             <div role="status">{emptyListMessage(filter, !!after)}</div>
           )}
           {(!page?.incidents.length ||
+            filter.state !== clean.state ||
             filter.failuresOnly ||
             filter.assignment ||
             filter.dismissalReason ||
