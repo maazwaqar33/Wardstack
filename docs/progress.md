@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development.** Module test
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Incident review.** The latest implementation is [1.49a](#assignment-review--1-january-2027). **Next proposed implementation · [1.49b, assign from the owner incident list](#pick-up-149b).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Incident review.** The latest implementation is [1.49b](#inline-assignment--1-january-2027). **Next proposed implementation · [1.50a, filter by assigned operator](#pick-up-150a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -64,25 +64,26 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 1.48b · [Dismissal reason filter](incidents.md#filter-by-dismissal-reason) | Implemented, acceptance pending | Filter dismissed cases by their current reason across pages. Deploy access before web. |
 | 1.48c · Dismissal review acceptance | Deferred | Verify [reason labels](#dismissal-reasons--1-january-2027) and [filtering](#dismissal-reason-filter--1-january-2027) across reopening, pagination, retention and restore. |
 | 1.49a · [Assignment review](incidents.md#filter-by-assignment) | Implemented, acceptance pending | Filter unassigned and inactive assignments separately across active incident pages. Deploy access before web. |
-| 1.49b · Assign from the owner incident list | Proposed next | Let owners assign or reassign a single active incident without navigating away from the filtered list. |
-| 1.49c · Assignment review acceptance | Deferred | Verify [filtering and permission changes](#assignment-review--1-january-2027), assignment actions, page boundaries, operator isolation and keyboard return. |
+| 1.49b · [Assign from the incident list](incidents.md#assign-from-the-incident-list) | Implemented, acceptance pending | Assign, reassign or clear an operator in an active row. Deploy the web bundle with the 1.49a access service. |
+| 1.49c · Assignment review acceptance | Deferred | Verify [filtering and permission changes](#assignment-review--1-january-2027), [inline assignment](#inline-assignment--1-january-2027), page boundaries, operator isolation and keyboard return. |
+| 1.50a · Filter by assigned operator | Proposed next | Let owners find active cases assigned to one operator across all matching pages. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 1.49b
+### Pick up 1.50a
 
-1. In the [owner incident list](../apps/web/src/OwnerResponses.tsx), offer a compact assignment action beside the existing decision control for active cases. Keep bulk selection separate and avoid placing a button inside the case link.
-2. Load the selected case and its eligible operators only on demand. Check ID, version and state before reusing the detail assignment form. Preserve the [existing grant and version checks](../internal/access/assignments.go).
-3. After a change, refresh the filtered list and return focus to the case or the assignment filter. Handle stale permissions, conflicts, cancellation, missing candidates and session expiry. Keep assignment independent of review and notification delivery.
-4. Update the [assignment guide](incidents.md#scoped-assignment) and tracker. Keep operator summaries and sample data separate. Defer acceptance to 1.49c.
+1. Extend the [owner worklist](../internal/access/incidents.go) to filter active incidents by one operator with a current assignment. Reuse the existing workspace, location, operator and grant check. Keep inactive assignments separate even if the name is reused.
+2. Apply the filter before pagination and carry it in the scoped cursor. Support delivery failures and the existing search filters. Reject combinations with unassigned, inactive or closed cases.
+3. Provide an option in the [existing assignment filter](../apps/web/src/OwnerResponses.tsx) to select an operator. Preserve keyboard return after [inline reassignment](../apps/web/src/IncidentAssignment.tsx) removes a row from the view.
+4. Keep the operator feed and sample dashboard unchanged. Update the [assignment guide](incidents.md#scoped-assignment) and tracker. Cover revoked and reissued permissions, paging and filtered returns when acceptance resumes.
 
 | Area | Entry point |
 | --- | --- |
 | Independent alerts | [Sender and state](../cmd/delivery-alert/state.go), [local status](../cmd/delivery-alert/status.go) and [recovery guide](notifications.md#operational-recovery) |
 | Storage and owner decisions | [Schema migrations](../db/migrations), [incident handlers](../internal/access/incidents.go) and [audit operations](../internal/events/audit.go) |
-| Owner list and decisions | [Owner console](../apps/web/src/OwnerResponses.tsx) and [shared decision menu](../apps/web/src/CaseActions.tsx) |
+| Owner list and decisions | [Owner console](../apps/web/src/OwnerResponses.tsx), [assignment editor](../apps/web/src/IncidentAssignment.tsx) and [shared decision menu](../apps/web/src/CaseActions.tsx) |
 | Duplicate groups | [Link transactions](../internal/access/duplicates.go) and [comparison panel](../apps/web/src/DuplicateIncidents.tsx) |
 | Event search | [Filter rules](../internal/events/search.go), [feed](../internal/events/feed.go) and [timeline](../apps/web/src/EventTimeline.tsx) |
 | Retention | [Policy and counts](../internal/store/retention.go), [archive workflow](../cmd/archive/retention.go), [owner preview](../apps/web/src/RetentionPreview.tsx) and [restore reconciliation](../cmd/archive/recovery.go) |
@@ -115,7 +116,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `main` | [`8dd5bdd`](https://github.com/maazwaqar33/Wardstack/commit/8dd5bddbb66c682fa4a3b515d00b6bb7547de48f) → [`f7909af`](https://github.com/maazwaqar33/Wardstack/commit/f7909afd49a71b9899fcabf17b521f6dc214750e) | [1.48a](#dismissal-reasons--1-january-2027) shows the current dismissal reason in the owner list and detail. No incoming branch changes. | Deploy access before web. No migration or grant changes. Acceptance deferred. Follow-up in [1.48b](#dismissal-reason-filter--1-january-2027). |
 | 1 January 2027 | `main` | [`974d7c3`](https://github.com/maazwaqar33/Wardstack/commit/974d7c37da590a377bd8de0b9f503f7296e47f2e) → [`5129159`](https://github.com/maazwaqar33/Wardstack/commit/51291596c16c3882f2a2acba62b689cac5bfd0b1) | [1.48b](#dismissal-reason-filter--1-january-2027) filters dismissed incidents by their current reason across all matching pages. No incoming branch changes. | Deploy access before web. No migration or grant changes. Acceptance deferred under 1.48c. Follow-up in [1.49a](#assignment-review--1-january-2027). |
 | 1 January 2027 | `origin/main` → `ui/accessible-incident-review` | [`076b1fd`](https://github.com/maazwaqar33/Wardstack/commit/076b1fd4fe4905036d7b1f0b8b1b452e54a4f350) → [`8c2ba61`](https://github.com/maazwaqar33/Wardstack/commit/8c2ba61eda45f00e3d308e759927a690bcfce65d) | Fast-forwarded [26 commits](https://github.com/maazwaqar33/Wardstack/compare/076b1fd4fe4905036d7b1f0b8b1b452e54a4f350...8c2ba61eda45f00e3d308e759927a690bcfce65d) through 1.48b, including delivery failure filters, monitoring, local alerts and dismissal review. | Existing rollout and acceptance steps remain open. |
-| 1 January 2027 | `ui/accessible-incident-review` | [`8c2ba61`](https://github.com/maazwaqar33/Wardstack/commit/8c2ba61eda45f00e3d308e759927a690bcfce65d) → [`661f462`](https://github.com/maazwaqar33/Wardstack/commit/661f462234c6d115bfa748f03a3d345131f61e9b) | [1.49a](#assignment-review--1-january-2027) adds assignment filters for active owner incidents. | Deploy access before web. Acceptance under 1.49c. Next is [inline assignment](#pick-up-149b). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`8c2ba61`](https://github.com/maazwaqar33/Wardstack/commit/8c2ba61eda45f00e3d308e759927a690bcfce65d) → [`661f462`](https://github.com/maazwaqar33/Wardstack/commit/661f462234c6d115bfa748f03a3d345131f61e9b) | [1.49a](#assignment-review--1-january-2027) adds assignment filters for active owner incidents. | Deploy access before web. Acceptance under 1.49c. Follow-up in [1.49b](#inline-assignment--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`c95b60c`](https://github.com/maazwaqar33/Wardstack/commit/c95b60c061920a12c5292bb8283f3dd2adf5c287) → [`f4eb59a`](https://github.com/maazwaqar33/Wardstack/commit/f4eb59ab55906ef9fc50b1cd8b77f6a94f7704d1) | [1.49b](#inline-assignment--1-january-2027) adds inline assignment to active owner incident rows. No incoming branch changes. | Deploy web with 1.49a access. Acceptance under 1.49c. Next proposal is [filter by assigned operator](#pick-up-150a). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -137,7 +139,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [assignment from the incident list](#pick-up-149b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [filtering by assigned operator](#pick-up-150a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -154,7 +156,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | --- | --- | --- | --- |
 | 1 | 1A · Owner and operator access | Guided setup, source permissions, operator invitations, device registration, inventory roles and scheduled account review | Verify scope and role limits, recovery, expiry, source permissions, revocation, account export approvals, evidence gaps and re-enrollment after restore |
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, collector health, reading coverage, reporting history, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
-| 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, dismissal reasons and filtering, blocking, resuming review, scoped assignments and assignment filters, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
+| 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, dismissal reasons and filtering, blocking, resuming review, inline assignment and assignment filters, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
 | 4 | 1D · Delivery and response | Paginated reports, exact incident lookup, incident list failure indicators, current delivery in incident details, route history, attempt and incident evidence, failed route counts and incident filter, isolated monitoring reader, independent failure alerts and local status, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify monitoring grants and exit codes, scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, timing, delivery review, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
@@ -420,6 +422,14 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Inline assignment · 1 January 2027
+
+Milestone 1.49b adds [Assign and Reassign](incidents.md#assign-from-the-incident-list) to active owner incident rows. The [editor](../apps/web/src/IncidentAssignment.tsx) reads the selected case on demand, checks its ID, version, review state and current assignment, then shares the form used in case details. The existing service checks the operator grant and incident version at save time. Assignment leaves review state and escalation unchanged.
+
+A successful save reloads the same filtered page and returns focus to the case or the selected filter. Cancel, changing pages or filters, and starting bulk selection discard the editor. A stale case or changed permission offers a fresh read before another attempt. Deploy the web bundle with the 1.49a access service. No migration, new grant or operator feed change is required.
+
+Acceptance remains deferred under 1.49c. Cover assignment, reassignment, clearing inactive grants, no candidates, permission changes during editing, conflicting decisions, interrupted saves, session expiry, selection and cancellation during reads, keyboard focus, small screens, filtered last pages and sample isolation. Verified totals are unchanged.
 
 ## Assignment review · 1 January 2027
 
