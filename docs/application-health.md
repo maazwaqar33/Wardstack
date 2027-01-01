@@ -171,6 +171,14 @@ In **App health**, select **Checkout** and the newest browser TypeError. **Repor
 
 The optional third argument to [diagnostics](../packages/observability/diagnostics.ts) is a local map from each error object to its immediate cause in the input batch. Supply only reviewed links. Each cause must be an earlier error on the same trace and release. Up to four links are allowed, nearest first. A filtered endpoint ends the chain. The batch must match one project, environment and time window. Each error counts as its own observation. Timing and log order alone never establish cause. No extra fields are sent by adapters.
 
+## Reviewed advisory records
+
+In **Compare releases**, open **Dependencies** on v2.8.0 and expand **Reviewed advisories**. An expired sample report remains visible with its source, revision, age and expiry. Choose **Apply sample revision 4** to preview a replacement and inspect repeated entries. Closing the dialog ends this rehearsal. Release 2.7.3 has no approved report. Missing or stale reports leave the current status uncertain.
+
+The [offline report reader](../packages/observability/reviews.ts) accepts up to 1,000 prior reviewer decisions from one approved source in one project, service, environment and release. Pass trusted scope, source alias, evaluation time, previous report or null, and optionally a complete replacement. Each decision has a numeric reference, a reviewer alias and a disposition. Identical references with matching reviewer and disposition are grouped. Conflicts invalidate the report.
+
+A replacement requires a higher revision, an issue time at least as recent as the previous report and an unexpired validity period. The operation returns a new summary only after validation. The host must authenticate the source, approve records and retain the last accepted report independently. No network feed, package matching or automatic applicability decision is involved.
+
 ## Application dependency inventory
 
 Open **Compare releases** and choose **Dependencies** on a release. Search by package name or ecosystem. Filter for differences and gaps, or choose a relationship seen in either source. The synthetic Store API examples cover an exact version match, a difference, a missing declaration, an unknown version and a declaration without deployment evidence. Version 2.7.3 has no deployment snapshot. Snapshot times belong to the release and can precede the chart period.

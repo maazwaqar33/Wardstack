@@ -5,6 +5,7 @@ import {
   type Inventory,
 } from "../../../packages/observability/inventory";
 import { Modal } from "./Primitives";
+import { ReviewedRecords } from "./ReviewedRecords";
 
 function sampleInventory(scope: Deployment, asOf: number) {
   if (
@@ -155,6 +156,7 @@ export function ReleaseInventory({
               : "No snapshot"}
           </p>
         </div>
+        <ReviewedRecords key={scope.release} scope={scope} asOf={asOf} />
         <div className="ah-project-fields">
           <label>
             Find package
