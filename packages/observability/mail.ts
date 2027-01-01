@@ -8,6 +8,7 @@ type Result = "pass" | "fail" | "unknown";
 export type MailItem = MailScope &
   Record<(typeof checks)[number], Result> & {
     reference: number;
+    revision: number;
     at: number;
     outcome: "held" | "delivered" | "rejected";
     warning: "impersonation" | "attachment" | "link" | "none";
@@ -70,12 +71,15 @@ export function mailSummary(
         ...keys,
         ...checks,
         "reference",
+        "revision",
         "at",
         "outcome",
         "warning",
       ]) ||
       !matches(scope, item) ||
       !id(item.reference) ||
+      !Number.isSafeInteger(item.revision) ||
+      item.revision < 1 ||
       !Number.isSafeInteger(item.at) ||
       item.at < from ||
       item.at >= to ||
@@ -88,6 +92,7 @@ export function mailSummary(
     if (
       previous &&
       (previous.at !== item.at ||
+        previous.revision !== item.revision ||
         previous.outcome !== item.outcome ||
         previous.warning !== item.warning ||
         checks.some((key) => previous[key] !== item[key]))
@@ -123,4 +128,50 @@ export function mailSummary(
     reported: flags.size,
     held: rows.filter((row) => row.outcome === "held").length,
   };
+}
+
+type ReviewedItem = ReturnType<typeof mailSummary>["rows"][number];
+export const reviewChoices = {
+  hold: "Keep held for investigation",
+  release: "Request single-item release review",
+  exception: "Request one-time policy exception",
+};
+export type ReviewChoice = keyof typeof reviewChoices;
+
+// This projection never authorizes a gateway action. Only valid for an item
+// returned by mailSummary in the currently authorized scope.
+export function quarantinePreview(
+  item: ReviewedItem,
+  choice: ReviewChoice,
+  at: number,
+) {
+  if (
+    item.outcome !== "held" ||
+    !Object.hasOwn(reviewChoices, choice) ||
+    !Number.isSafeInteger(at) ||
+    at < item.at ||
+    at >= 4102443900000
+  )
+    throw Error("Invalid quarantine preview");
+  const snapshot = { ...item };
+  const expires = at + 15 * 60000;
+  function status(current: ReviewedItem, now: number) {
+    if (!Number.isSafeInteger(now) || now < at || now >= expires)
+      return "Expired";
+    if (
+      !matches(snapshot, current) ||
+      snapshot.reference !== current.reference ||
+      snapshot.revision !== current.revision ||
+      snapshot.at !== current.at ||
+      current.outcome !== "held" ||
+      current.warning !== snapshot.warning ||
+      current.report !== snapshot.report ||
+      checks.some((key) => current[key] !== snapshot[key])
+    )
+      return "Evidence changed";
+    if (choice === "hold") return "Keep held";
+    if (current.report) return "Unresolved report · Keep held";
+    return "Independent approval required";
+  }
+  return { choice, expires, status };
 }
