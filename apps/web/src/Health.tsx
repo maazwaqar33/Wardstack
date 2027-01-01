@@ -24,6 +24,8 @@ import {
 import {
   diagnostics,
   releaseHealth,
+  releaseAdoption,
+  type AdoptionBucket,
   type SessionBucket,
   webVitals,
   type VitalReading,
@@ -117,7 +119,65 @@ const vitalLabels = {
   CLS: "Cumulative Layout Shift",
 };
 
+function Adoption({
+  scope,
+  buckets,
+}: {
+  scope: DiagnosticWindow;
+  buckets: AdoptionBucket[];
+}) {
+  const [minutes, setMinutes] = useState(60);
+  const { current, prior, rows } = useMemo(
+    () => releaseAdoption(scope, buckets, minutes),
+    [scope, buckets, minutes],
+  );
+  return (
+    <section className="ah-adoption" aria-label="Release adoption">
+      <label className="ah-tools">
+        Session share
+        <select
+          value={minutes}
+          onChange={(event) => setMinutes(Number(event.target.value))}
+        >
+          {[30, 60, 120].map((n) => (
+            <option key={n} value={n}>
+              Last {n} minutes
+            </option>
+          ))}
+        </select>
+      </label>
+      <p role="status">
+        {current.status !== "Complete"
+          ? current.status + " · Share unavailable"
+          : current.total.toLocaleString() +
+            " sessions · " +
+            (prior.status === "Complete"
+              ? "Change vs previous " + minutes + " minutes"
+              : "Previous period unavailable")}
+      </p>
+      {current.status === "Complete" &&
+        rows.map(({ release, share, delta, sessions }) => (
+          <div key={release}>
+            <strong>v{release}</strong>
+            <meter
+              min={0}
+              max={1}
+              value={share!}
+              aria-label={"Session share for v" + release}
+            />
+            <span>
+              {(share! * 100).toFixed(1)}% · {sessions.toLocaleString()}
+              {delta !== null &&
+                " · " + (delta > 0 ? "+" : "") + delta.toFixed(1) + " pp"}
+            </span>
+          </div>
+        ))}
+    </section>
+  );
+}
+
 function ReleaseComparison({
+  adoption,
   reviewGap,
   data,
   readings,
@@ -128,6 +188,7 @@ function ReleaseComparison({
   data: Diagnostics;
   readings: VitalReading[];
   sessions: SessionBucket[];
+  adoption: AdoptionBucket[];
   scope: DiagnosticWindow;
 }) {
   const [page, setPage] = useState(1);
@@ -171,6 +232,7 @@ function ReleaseComparison({
             health.delta.toFixed(2) +
             " pp"}
       </summary>
+      <Adoption scope={scope} buckets={adoption} />
       <label className="ah-tools">
         After deployment
         <select
@@ -1017,7 +1079,27 @@ function samples(now: number) {
       });
     }
   }
-  return { rows, links, observations, readings, sessions, timings };
+  const adoption: AdoptionBucket[] = Array.from({ length: 16 }, (_, i) => {
+    const cohort = sessions.find(
+      (row) => row.release === "2.8.0" && row.offsetMinutes === (5 - i) * 15,
+    );
+    const recent = cohort
+      ? cohort.healthy + cohort.crashed + cohort.unknown
+      : 0;
+    const unknown = i === 7 ? 4 : 0;
+    return {
+      project: 1,
+      environment: "production",
+      start: now + 1 - (i + 1) * 15 * 60000,
+      total: 260,
+      unknown,
+      counts: [
+        ["2.7.3", 260 - recent - unknown],
+        ["2.8.0", recent],
+      ],
+    };
+  });
+  return { rows, links, observations, readings, sessions, timings, adoption };
 }
 const minute = 60000;
 
@@ -1551,6 +1633,11 @@ export default function Health({ period }: { period: number }) {
               });
             }}
             data={compare}
+            adoption={sample.adoption.filter(
+              (bucket) =>
+                bucket.environment === scopeWindow.environment &&
+                bucket.start >= scopeWindow.from,
+            )}
             sessions={sample.sessions}
             readings={sample.readings}
             scope={scopeWindow}

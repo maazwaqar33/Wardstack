@@ -736,6 +736,127 @@ export function releaseHealth(
   };
 }
 
+export type AdoptionBucket = Pick<Scope, "project" | "environment"> & {
+  start: number;
+  total: number;
+  unknown: number;
+  counts: [release: string, sessions: number][];
+};
+
+// Compare the same wall-clock intervals for every browser release. Deployment-
+// relative health buckets have different start times and cannot be reused.
+export function releaseAdoption(
+  window: DiagnosticWindow,
+  buckets: readonly AdoptionBucket[],
+  minutes: number,
+) {
+  loadBooks(window);
+  const releases = window.books
+    .filter((book) => book.runtime === "browser")
+    .map((book) => book.release);
+  const permitted = new Set(releases);
+  const invalid = new Error("Invalid adoption summary");
+  if (
+    !Array.isArray(buckets) ||
+    buckets.length > 256 ||
+    ![30, 60, 120].includes(minutes) ||
+    !releases.length
+  )
+    throw invalid;
+  const slot = 15 * 60000;
+  const intervals = new Map<number, AdoptionBucket>();
+  function count(n: number) {
+    return Number.isInteger(n) && n >= 0 && n <= 1_000_000_000;
+  }
+  for (const bucket of buckets) {
+    if (
+      !exact(bucket, [
+        "project",
+        "environment",
+        "start",
+        "total",
+        "unknown",
+        "counts",
+      ]) ||
+      bucket.project !== window.project ||
+      bucket.environment !== window.environment ||
+      !Number.isSafeInteger(bucket.start) ||
+      bucket.start < window.from ||
+      bucket.start + slot > window.to ||
+      (window.to - bucket.start) % slot !== 0 ||
+      intervals.has(bucket.start) ||
+      !count(bucket.total) ||
+      !count(bucket.unknown) ||
+      !Array.isArray(bucket.counts) ||
+      bucket.counts.length > releases.length
+    )
+      throw invalid;
+    const seen = new Set<string>();
+    for (const pair of bucket.counts) {
+      if (
+        !Array.isArray(pair) ||
+        pair.length !== 2 ||
+        !permitted.has(pair[0]) ||
+        seen.has(pair[0]) ||
+        !count(pair[1])
+      )
+        throw invalid;
+      seen.add(pair[0]);
+    }
+    intervals.set(bucket.start, bucket);
+  }
+  function summarize(end: number) {
+    const start = end - minutes * 60000;
+    const observed = new Map(
+      releases.map((release) => [release, 0] as [string, number]),
+    );
+    let total = 0,
+      unknown = 0,
+      missing = 0,
+      inconsistent = false;
+    for (let at = start; at < end; at += slot) {
+      const row = intervals.get(at);
+      if (!row) {
+        missing++;
+        continue;
+      }
+      if (row.counts.length !== releases.length) missing++;
+      total += row.total;
+      unknown += row.unknown;
+      let sum = row.unknown;
+      for (const [release, value] of row.counts) {
+        observed.set(release, observed.get(release)! + value);
+        sum += value;
+      }
+      if (row.counts.length === releases.length && sum !== row.total)
+        inconsistent = true;
+    }
+    const status = inconsistent
+      ? "Totals disagree"
+      : missing
+        ? "Missing counts"
+        : unknown
+          ? "Unknown releases"
+          : !total
+            ? "No sessions"
+            : "Complete";
+    return { start, end, total, unknown, missing, status, observed };
+  }
+  const current = summarize(window.to);
+  const prior = summarize(current.start);
+  const rows = releases.map((release) => {
+    const sessions = current.observed.get(release)!;
+    const share =
+      current.status === "Complete" ? sessions / current.total : null;
+    const delta =
+      share !== null && prior.status === "Complete"
+        ? (share - prior.observed.get(release)! / prior.total) * 100
+        : null;
+    return { release, sessions, share, delta };
+  });
+  return { current, prior, rows };
+}
+
 export type VitalReading = Pick<
   Scope,
   "project" | "environment" | "release"

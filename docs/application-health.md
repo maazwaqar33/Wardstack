@@ -458,6 +458,14 @@ Open **App health → Compare releases**. Under **Stack coverage**, each runtime
 
 Select **Review gap** to open the affected release and issue at its latest incomplete stack. This works for resolved issues without reopening them. The local diagnostics report exposes the same breakdown in each release’s `frameCoverage` list. Coverage describes the submitted errors only. A release with no errors has no stack coverage estimate.
 
+## Browser release adoption
+
+Open **App health → Compare releases → Session share**. Select the latest 30, 60 or 120 minutes. The display compares each release’s share of browser session starts with the preceding equal interval. The two-hour sample has unknown releases. The deployment-relative crash-free window is independent.
+
+[releaseAdoption](../packages/observability/diagnostics.ts) accepts a diagnostic window, up to 256 aggregate 15-minute intervals and the duration in minutes. Each interval has project, environment, start time in milliseconds, an independent total, an unknown count and one [release, count] pair per browser book. Send explicit zeros. Count each session once at its start and exclude identifiers. Align intervals to the end of the diagnostic window.
+
+Shares require positive traffic, complete reporting, known releases and agreement with the total in every interval. Change in percentage points requires both periods to qualify. Missing intervals and unknown releases never count as zero traffic.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
@@ -480,7 +488,7 @@ Reviewed 1 January 2027 against this guide and the current observability package
 | --- | --- | --- | --- |
 | B01 · Error grouping | Fault category, operation, runtime and numeric frames. Exclude messages, source and locals. | Local [grouping](../packages/observability/index.ts) and [explicit local causes](#occurrence-causes-and-breadcrumbs). [Local frame mapping](#private-release-frame-mapping) accepts approved aliases. Managed artifact storage remains open. | Repeat a fault across builds. Verify group identity, unknown symbols and frame order. |
 | B02 · Issue ownership | Group, version, approved actor alias, state and coded note. Check permission per action. | Local [issue history](../packages/observability/issues.mjs) and [sample cross-release review](#issue-review-across-releases). Local merges are supported. Shared review and cross-deployment reconciliation remain open. | Resolve then receive a later occurrence. Verify reopening, history and stale edit rejection. |
-| B03 · Impact and releases | Deployment markers, release, time and outcome counts. User and session counts need separate permission. | Local diagnostics and [release health comparison](#release-health-comparison) with synthetic denominators. Adoption and approved live aggregates are open. | Compare two releases with different traffic and missing intervals. Do not imply a rate without a denominator. |
+| B03 · Impact and releases | Deployment markers, release, time and outcome counts. User and session counts need separate permission. | Local diagnostics and [release health comparison](#release-health-comparison) with synthetic denominators. [Session share](#browser-release-adoption) uses local counts. Approved live aggregates remain open. | Compare two releases with different traffic and missing intervals. Do not imply a rate without a denominator. |
 | B04 · Traces and slow calls | Random trace reference, numeric operation, category and elapsed time. Exclude query values and arguments. | Local [diagnostics](../packages/observability/diagnostics.ts) and [service timing](#service-relationships-and-latency) from explicit parents. See [slow database calls](#operational-signals). | Correlate a render, request, database call and fault. Keep unrelated traces separate. |
 | B05 · Logs and metrics | Log level and code. Limit metric dimensions to an approved set. | Local [log counters, job gauges and database distributions](#operational-signals). Shared search and storage remain open. | Reject unknown dimensions and raw messages. Compare aggregate counts to supplied samples. |
 | B06 · Profiling | Numeric stacks, sample weights, interval and mode. Require separate sampling approval. | [Bounded request sampling](#bounded-request-profiling), flame graph and linked call tree. Runtime samplers and continuous overhead controls are open. | Compare self and inclusive time, recursion and unknown frames against a known stack. |
