@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development.** Module test
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Incident review.** The latest implementation is [1.53a](#navigate-incidents-in-detail--1-january-2027). **Next proposed implementation · [1.53b, cross-page incident navigation](#pick-up-153b).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Incident review.** The latest implementation is [1.53b](#cross-page-incident-navigation--1-january-2027). **Next proposed implementation · [2.01, application monitoring comparison](#pick-up-201).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -76,19 +76,20 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 1.52b · [Copy an incident number](incidents.md#copy-an-incident-number) | Implemented, acceptance pending | Copy a reference from a row or case details, with a manual fallback. |
 | 1.52c · Incident number acceptance | Deferred | Verify lookup, copying, scope, precision, cancellation, keyboard return and filtered pages. |
 | 1.53a · [Navigate incidents in detail](incidents.md#navigate-incidents-in-detail) | Implemented, acceptance pending | Move between cases on one filtered page and return to the last viewed row. |
-| 1.53b · Cross-page incident navigation | Proposed next | Continue reviewing the next or previous matching page directly from details. |
+| 1.53b · [Cross-page incident navigation](incidents.md#cross-page-incident-navigation) | Implemented, acceptance pending | Review the first or last matching case on the adjacent page without returning to the list. |
 | 1.53c · Navigation acceptance | Deferred | Verify fresh reads, filtered cursors, conflicts, cancellations and keyboard return across pages. |
+| 2.01 · Application monitoring comparison | Proposed next | Map supported workflows, platform coverage, plan differences, telemetry and privacy gaps against the Phase 2 requirements. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 1.53b
+### Pick up 2.01
 
-1. Extend the [owner detail controls](../apps/web/src/OwnerResponses.tsx) to request the adjacent page when the owner reaches a boundary. Reuse the existing filters and scoped cursors.
-2. Read the new page on demand. Open its first or last matching case with the existing version checks. Preserve the current page on an empty or failed read.
-3. Keep navigation reversible and abort pending reads on Back or unmount. Avoid overlap with decisions or inline changes. Keep search, delivery links and bulk results independent.
-4. Update the [guide](incidents.md#navigate-incidents-in-detail) and checklist. Verify page boundaries, stale data, session expiry, keyboard focus and narrow layouts under 1.53c.
+1. Review current primary product and platform documentation against the [application health scope](application-health.md). Record the date, evidence links and uncertain entitlements.
+2. Map each workflow to the data required, privacy controls, implementation status, acceptance scenario and remaining work. Distinguish local tools, synthetic samples and production functionality.
+3. Keep the comparison separate from implementation. Carry forward only original, opt-in functionality compatible with offline operation. Keep live integrations disabled.
+4. Link the resulting checklist here. Continue with 2.02 project onboarding and permissions. Phase 1 acceptance remains deferred.
 
 | Area | Entry point |
 | --- | --- |
@@ -135,7 +136,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`65f4835`](https://github.com/maazwaqar33/Wardstack/commit/65f48353b9814d8c9376a397d61fd35051666dba) → [`bdf8c3d`](https://github.com/maazwaqar33/Wardstack/commit/bdf8c3dbb1d0481ca7f5e40f82e25ae3d70ceb04) | [1.51b](#keyboard-navigation-for-incident-search--1-january-2027) adds keyboard navigation in the owner list. No incoming branch changes. | Web bundle only. Acceptance under 1.51c. Follow-up in [1.52a](#find-an-incident-by-number--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`51ad256`](https://github.com/maazwaqar33/Wardstack/commit/51ad256b68672373c644b4013e73fd8f1ce97df2) → [`179f8b5`](https://github.com/maazwaqar33/Wardstack/commit/179f8b58748834764c115163790088484e02177d) | [1.52a](#find-an-incident-by-number--1-january-2027) opens an incident directly from owner search. No incoming branch changes. | Web bundle only. Acceptance under 1.52c. Follow-up in [1.52b](#copy-an-incident-number--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`332eae6`](https://github.com/maazwaqar33/Wardstack/commit/332eae659f2091ebceb833597d141b8469e00e86) → [`da287e0`](https://github.com/maazwaqar33/Wardstack/commit/da287e0635fba1779f40f3329e3f41f83699e279) | [1.52b](#copy-an-incident-number--1-january-2027) adds copyable incident numbers. No incoming branch changes. | Web bundle only. Acceptance under 1.52c. Follow-up in [1.53a](#navigate-incidents-in-detail--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`242a9a2`](https://github.com/maazwaqar33/Wardstack/commit/242a9a286676f9f1accb61fd5c0d41369f8a6057) → [`55c674a`](https://github.com/maazwaqar33/Wardstack/commit/55c674ae1086e8aa153860ec2074ae60c8c263ef) | [1.53a](#navigate-incidents-in-detail--1-january-2027) adds previous and next incident controls. No incoming branch changes. | Web bundle only. Acceptance under 1.53c. Next proposal is [cross-page incident navigation](#pick-up-153b). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`242a9a2`](https://github.com/maazwaqar33/Wardstack/commit/242a9a286676f9f1accb61fd5c0d41369f8a6057) → [`55c674a`](https://github.com/maazwaqar33/Wardstack/commit/55c674ae1086e8aa153860ec2074ae60c8c263ef) | [1.53a](#navigate-incidents-in-detail--1-january-2027) adds previous and next incident controls. No incoming branch changes. | Web bundle only. Acceptance under 1.53c. Follow-up in [1.53b](#cross-page-incident-navigation--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`9c2b22a`](https://github.com/maazwaqar33/Wardstack/commit/9c2b22a2ee3c8761d3b3a09b8cf1d4b6b866bfa8) → [`d61b76c`](https://github.com/maazwaqar33/Wardstack/commit/d61b76c567628d4d04c6e6ffc2278f2dd910377f) | [1.53b](#cross-page-incident-navigation--1-january-2027) extends navigation across filtered pages. No incoming branch changes. | Web bundle only. Acceptance under 1.53c. Next proposal is [application monitoring comparison](#pick-up-201). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -157,7 +159,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [cross-page incident navigation](#pick-up-153b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [application monitoring comparison](#pick-up-201). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -174,7 +176,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | --- | --- | --- | --- |
 | 1 | 1A · Owner and operator access | Guided setup, source permissions, operator invitations, device registration, inventory roles and scheduled account review | Verify scope and role limits, recovery, expiry, source permissions, revocation, account export approvals, evidence gaps and re-enrollment after restore |
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, collector health, reading coverage, reporting history, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
-| 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, saved owner filters, keyboard search navigation, incident number lookup and copying, detail navigation, owner decisions, dismissal reasons and filtering, blocking, resuming review, inline assignment, assignment filters and counts by operator, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
+| 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, saved owner filters, keyboard search navigation, incident number lookup and copying, detail navigation across filtered pages, owner decisions, dismissal reasons and filtering, blocking, resuming review, inline assignment, assignment filters and counts by operator, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
 | 4 | 1D · Delivery and response | Paginated reports, exact incident lookup, incident list failure indicators, current delivery in incident details, route history, attempt and incident evidence, failed route counts and incident filter, isolated monitoring reader, independent failure alerts and local status, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify monitoring grants and exit codes, scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, timing, delivery review, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
@@ -440,6 +442,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Cross-page incident navigation · 1 January 2027
+
+Milestone 1.53b adds [cross-page navigation](incidents.md#cross-page-incident-navigation). At the boundary, the [owner console](../apps/web/src/OwnerResponses.tsx) reads the next or previous filtered page on request. It checks the page before changing the cursor and verifies each destination’s version and state. Back cancels a pending page load. Deploy the web bundle. The operator feed and demo are unchanged.
+
+Acceptance remains deferred under 1.53c. Cover one-row pages, rapid navigation, error recovery, changed results, saved filters, session expiry and return focus. Verified totals are unchanged.
 
 ## Navigate incidents in detail · 1 January 2027
 
