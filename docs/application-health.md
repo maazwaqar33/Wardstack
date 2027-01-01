@@ -187,6 +187,14 @@ The [offline report reader](../packages/observability/reviews.ts) accepts up to 
 
 A replacement requires a higher revision, an issue time at least as recent as the previous report and an unexpired validity period. The operation returns a new summary only after validation. The host must authenticate the source, approve records and retain the last accepted report independently. No network feed, package matching or automatic applicability decision is involved.
 
+## Monitor-only network summaries
+
+In **App health**, open **Network reports**. Select **Gaps only** to narrow the list, then expand a source for hourly observations. The selected period applies to the service across all releases. Only the latest 24 hours have synthetic input. Longer periods show the unobserved hours.
+
+The [local summary](../packages/observability/network.ts) accepts an approved project, environment and service, up to 32 distinct source aliases, and up to 744 hourly intervals per source. A gateway, firewall, DNS, VPN or network report must match its authorized alias and end on an hour boundary relative to the supplied evaluation time. Each interval has 1–60 observed minutes, an event count from zero to one billion and a failure count bounded by that total. Extra fields, repeated slots, out-of-scope rows and unexpected sources invalidate the batch.
+
+No report means unknown. A report with zero events still contributes its observed minutes. Missing the last interval makes a previously reporting source stale. Other gaps and short intervals show partial coverage. Totals stay separate because different sources can count the same activity. No addresses, names, query content or individual activity are accepted. Live ingestion, authentication, notifications and traffic controls are outside this sample.
+
 ## Approved report coverage
 
 In **Compare releases**, expand **Report coverage** for the selected release. The synthetic Store API register covers a website, an API and two containers. Each resource shows its numeric owner, expected source, item count and available report dates. The header counts only unexpired reports with all expected items.

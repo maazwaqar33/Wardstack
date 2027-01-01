@@ -36,6 +36,7 @@ import {
 } from "./ServiceSummary";
 import { ScheduleEditor, defaultSchedule, routes } from "./ScheduleEditor";
 import { OperationalSignals } from "./OperationalSignals";
+import { NetworkSummary } from "./NetworkSummary";
 import "./health.css";
 
 const operations: Record<number, string> = {
@@ -1236,6 +1237,11 @@ export default function Health({ period }: { period: number }) {
             </section>
           )}
           <OperationalSignals data={detail.signals} names={operations} />
+          <NetworkSummary
+            environment={scopeWindow.environment}
+            end={now}
+            hours={(scopeWindow.to - scopeWindow.from) / 3600000}
+          />
           <ReleaseComparison
             data={compare}
             readings={sample.readings}
