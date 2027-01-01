@@ -5,12 +5,28 @@ The preview reads bundled examples. It needs no credentials or external permissi
 | Planned source | Evidence expected | Permission boundary |
 | --- | --- | --- |
 | Linux | Inventory, heartbeat and selected audit events | Dedicated read-only agent with explicit enrollment |
+| [Windows lab package](#windows-agent-packaging) | One heartbeat | Separate lab enrollment and explicit operator invocation |
 | Applications | Sanitized errors, request timings and release markers | Optional project-scoped ingestion, no repository access |
 | Identity provider | Users, roles and access changes | Selected directory read permissions |
 | Database | Changes to selected tables and separate audit events | Independent read, change-stream and action accounts |
 | Mail and network gateway | Approved metadata and delivery status | Explicit policy and source selection |
 
 A change stream alone cannot establish who read a record or which roles an application enforced. Each connector will need verified permissions, field mapping, a test event, rotation and removal instructions. External connectors and application SDKs are still planned.
+
+## Windows agent packaging
+
+Build the standalone Windows amd64 candidate from the repository root with Go 1.27 and the locked dependencies. Run `go run ./deploy/windows 0.0.0 OUTPUT_DIRECTORY` with an existing private directory outside the checkout. The builder refuses an existing ZIP, prints its SHA-256 digest and includes a manifest, licenses and operating limits. It never runs the packaged agent. An unsigned archive and a digest from the same channel provide no publisher authentication. Keep this package out of release channels pending independent signing and validation.
+
+| Capability | Windows lab | Linux |
+| --- | --- | --- |
+| One heartbeat | Explicit `-heartbeat`, 22-second total deadline and three attempts | Same request and retry policy |
+| Credentials | Dedicated account and restricted local files | Service-owned files with restrictive Unix permissions |
+| Durable queue, replay and inventory | Unsupported | Optional Linux agent settings |
+| Installation | No installer, background service, enrollment or updater | Separate native and Compose workflows |
+
+For an isolated exercise, provision a unique lab enrollment outside this package. Use a dedicated non-administrator identity. Protect the local directory chain against modification and redirection. Use absolute paths on a local fixed drive for WARDSTACK_SERVER_CA, WARDSTACK_CERT and WARDSTACK_KEY. Each file must be owned by the current identity with exactly one explicit allow entry for that user, no inherited entries, no reparse point and no other hard links. Each file is limited to 64 KiB. WARDSTACK_CONTROLLER takes the private IP and port covered by the server certificate. Keep queue variables unset. Successful delivery sends a random ID and UTC observation time over mutual TLS. A new invocation uses a new ID.
+
+Before approval, verify permissions, enrollment isolation, rejected connections, expiry, retry deduplication and removal on supported Windows versions. Stop invocations, revoke the enrollment and retire credentials under local policy before removing the extracted directory. The Windows candidate does not replace an installed Linux agent.
 
 ## Owner console and Linux agent
 

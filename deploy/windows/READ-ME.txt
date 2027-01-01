@@ -1,0 +1,18 @@
+Wardstack Windows amd64 agent | unsigned lab build
+
+This archive is for isolated evaluation after independent review. It is not a
+signed release. Confirm provenance separately. Never install as a service.
+No enrollment utility, credentials, queue or configuration are included.
+
+An approved operator must provision a dedicated, non-administrator identity
+and unique lab enrollment. Set WARDSTACK_CONTROLLER to a private IP and port.
+WARDSTACK_SERVER_CA, WARDSTACK_CERT and WARDSTACK_KEY are absolute file paths
+in a protected directory on a local fixed drive. Each must have the current
+identity as owner and a single explicit allow entry for that identity.
+Do not use shared directories, linked paths or inherited permissions.
+
+After approval, wardstack-agent.exe -heartbeat sends only a random event ID
+and UTC observation time. A failure exits with a nonzero status. No background
+process, retry queue, inventory, host inspection or automatic update is included.
+Revoke the dedicated enrollment on removal. Handle keys under local policy.
+See docs/integrations.md in the matching source revision for the review gates.

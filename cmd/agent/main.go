@@ -2,12 +2,9 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"crypto/tls"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -18,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/maazwaqar33/Wardstack/internal/checkin"
 	"github.com/maazwaqar33/Wardstack/internal/heartbeat"
 	"github.com/maazwaqar33/Wardstack/internal/outbox"
 	"github.com/maazwaqar33/Wardstack/internal/secure"
@@ -102,48 +100,7 @@ func run() error {
 			}
 		}
 	}
-	var id [16]byte
-	rand.Read(id[:])
-	data, err := json.Marshal(struct {
-		ID       string    `json:"event_id"`
-		Observed time.Time `json:"observed_at"`
-	}{hex.EncodeToString(id[:]), time.Now().UTC().Truncate(time.Microsecond)})
-	if err != nil {
-		return err
-	}
-	ctx, cancel := context.WithTimeout(ctx, 22*time.Second)
-	defer cancel()
-	for attempt := 0; attempt < 3; attempt++ {
-		if attempt > 0 {
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(time.Second << uint(attempt-1)):
-			}
-		}
-		code := deliver(ctx, &client, endpoint+"/v1/heartbeat", data)
-		if code == 204 {
-			return nil
-		}
-		if code != 0 && code != 429 && code < 500 {
-			return errors.New("heartbeat rejected")
-		}
-	}
-	return errors.New("heartbeat delivery failed after bounded retries")
-}
-
-func deliver(ctx context.Context, client *http.Client, url string, body []byte) int {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
-	if err != nil {
-		return 0
-	}
-	req.Header.Set("Content-Type", "application/json")
-	res, err := client.Do(req)
-	if err != nil {
-		return 0
-	}
-	res.Body.Close()
-	return res.StatusCode
+	return checkin.Once(ctx, &client, endpoint)
 }
 
 // Send the newest observation first so replay does not delay recovery.
@@ -179,7 +136,7 @@ func cycle(ctx context.Context, q *outbox.Queue, client *http.Client, url string
 		}
 		reason := uint16(1)
 		if !entry.Corrupt {
-			code := deliver(ctx, client, url, entry.Body)
+			code := checkin.Deliver(ctx, client, url, entry.Body)
 			switch code {
 			case 204:
 				reason = 0
