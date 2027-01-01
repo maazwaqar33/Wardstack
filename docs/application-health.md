@@ -466,6 +466,12 @@ Open **App health → Compare releases → Session share**. Select the latest 30
 
 Shares require positive traffic, complete reporting, known releases and agreement with the total in every interval. Change in percentage points requires both periods to qualify. Missing intervals and unknown releases never count as zero traffic.
 
+## Crash-free regression preview
+
+In **App health → Compare releases**, use the seven-day sample and choose **Regression preview**. Adjust the minimum known sessions per release and the percentage-point drop in the crash-free rate. Both deployment windows must be complete, disjoint and large enough. Missing markers, unreported intervals, unknown outcomes or inadequate traffic hold the decision. The shorter sample period intentionally lacks an older marker.
+
+The local `releaseRegression` helper takes the result of [release health](#release-health-comparison), a minimum of 1 to 1,000,000,000 sessions per release and a threshold of 1 to 10,000 basis points. A drop equal to the threshold qualifies. The comparison uses integer counts before display rounding. Review the release and its evidence before acting. The rule does not infer a cause, notify anyone or alter a deployment.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

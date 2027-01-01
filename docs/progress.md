@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `main`.
 
-**Current handoff · [2.23a, browser release adoption](#browser-release-adoption--2-january-2027).** Next development item is 2.23b, previewing crash-free regression rules with evidence thresholds. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.23b, crash-free regression preview](#crash-free-regression-preview--2-january-2027).** Next development item is 2.24a, an opt-in bridge for final browser performance readings. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -105,6 +105,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.22a · [Private release frame mapping](application-health.md#private-release-frame-mapping) | Implemented, acceptance pending | Match error and cause positions to reviewed release aliases and original lines in local diagnostics. |
 | 2.22b · [Frame coverage by release](application-health.md#frame-coverage-by-release) | Implemented, acceptance pending | Separate exact matches, label-only frames, unknown symbols and missing stacks by runtime with a direct link to an affected issue. |
 | 2.23a · [Browser release adoption](application-health.md#browser-release-adoption) | Implemented, acceptance pending | Compare aggregate session shares across releases using the same reporting intervals. |
+| 2.23b · [Crash-free regression preview](application-health.md#crash-free-regression-preview) | Implemented, acceptance pending | Evaluate deployment windows against a minimum session count and an exact crash-free drop threshold. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -570,6 +571,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Crash-free regression preview · 2 January 2027
+
+Milestone 2.23b adds a local release review rule with explicit reasons for holding a comparison. No notifications or automated release decisions. During acceptance cover equal thresholds, unequal traffic, unknown outcomes, missing markers and overlapping windows.
+
+Next development item is 2.24a, an opt-in bridge for final browser performance readings.
 
 ## Browser release adoption · 2 January 2027
 

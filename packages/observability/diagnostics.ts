@@ -736,6 +736,54 @@ export function releaseHealth(
   };
 }
 
+// Use the exact session counts for the decision, including the equality
+// boundary. The percentage-point delta shown in the UI is rounded.
+export function releaseRegression(
+  health: ReturnType<typeof releaseHealth>,
+  minimum: number,
+  dropBasisPoints: number,
+) {
+  if (
+    !Number.isSafeInteger(minimum) ||
+    minimum < 1 ||
+    minimum > 1_000_000_000 ||
+    !Number.isInteger(dropBasisPoints) ||
+    dropBasisPoints < 1 ||
+    dropBasisPoints > 10000
+  )
+    throw Error("Invalid regression threshold");
+  const latest = health.results.get(health.latest);
+  const prior = health.results.get(health.previous);
+  const hold = (reason: string) => ({ state: "hold" as const, reason });
+  if (!latest || !prior) return hold("Two deployments required");
+  for (const item of [latest, prior]) {
+    if (item.status !== "Complete")
+      return hold("v" + item.release + " · " + item.status);
+  }
+  if (health.delta === null) return hold("Deployment windows overlap");
+  for (const item of [latest, prior]) {
+    if (item.known < minimum)
+      return hold(
+        "v" +
+          item.release +
+          " · " +
+          item.known +
+          " of " +
+          minimum +
+          " sessions",
+      );
+  }
+  const a = BigInt(latest.known),
+    b = BigInt(prior.known);
+  const difference = BigInt(prior.healthy) * a - BigInt(latest.healthy) * b;
+  return difference * 10000n >= BigInt(dropBasisPoints) * a * b
+    ? {
+        state: "review" as const,
+        reason: "Crash-free drop reached the threshold",
+      }
+    : { state: "clear" as const, reason: "Drop threshold not reached" };
+}
+
 export type AdoptionBucket = Pick<Scope, "project" | "environment"> & {
   start: number;
   total: number;

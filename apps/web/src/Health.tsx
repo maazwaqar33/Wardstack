@@ -24,6 +24,7 @@ import {
 import {
   diagnostics,
   releaseHealth,
+  releaseRegression,
   releaseAdoption,
   type AdoptionBucket,
   type SessionBucket,
@@ -176,6 +177,57 @@ function Adoption({
   );
 }
 
+function RegressionRule({
+  health,
+}: {
+  health: ReturnType<typeof releaseHealth>;
+}) {
+  const [minimum, setMinimum] = useState(250);
+  const [drop, setDrop] = useState(50);
+  const result = releaseRegression(health, minimum, drop);
+  return (
+    <details className="ah-regression">
+      <summary>
+        Regression preview ·{" "}
+        {result.state === "hold"
+          ? "Insufficient evidence"
+          : result.state === "review"
+            ? "Review release"
+            : "Below threshold"}
+      </summary>
+      <div className="ah-tools">
+        <label>
+          Minimum sessions per release{" "}
+          <select
+            value={minimum}
+            onChange={(e) => setMinimum(Number(e.target.value))}
+          >
+            {[100, 250, 500, 1000, 5000].map((n) => (
+              <option value={n} key={n}>
+                {n.toLocaleString()}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Crash-free drop{" "}
+          <select
+            value={drop}
+            onChange={(e) => setDrop(Number(e.target.value))}
+          >
+            {[10, 25, 50, 100, 200, 500].map((n) => (
+              <option value={n} key={n}>
+                {(n / 100).toFixed(2)} percentage points
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p role="status">{result.reason} · Sample only, no alerts sent.</p>
+    </details>
+  );
+}
+
 function ReleaseComparison({
   adoption,
   reviewGap,
@@ -258,6 +310,7 @@ function ReleaseComparison({
             health.delta.toFixed(2) +
             " percentage points in crash-free sessions."}
       </p>
+      <RegressionRule health={health} />
       <p>
         Session rates use known outcomes only. Errors, checks and Web Vitals
         cover the full selected period.

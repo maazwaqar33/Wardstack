@@ -585,6 +585,18 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+.ah-regression .ah-tools {
+  flex-wrap: wrap;
+}
+.ah-regression label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ah-regression select {
+  max-width: 100%;
+}
 .ah-adoption {
   margin-block: 12px;
   padding-block: 8px;
