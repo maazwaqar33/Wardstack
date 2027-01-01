@@ -187,6 +187,21 @@ The [offline report reader](../packages/observability/reviews.ts) accepts up to 
 
 A replacement requires a higher revision, an issue time at least as recent as the previous report and an unexpired validity period. The operation returns a new summary only after validation. The host must authenticate the source, approve records and retain the last accepted report independently. No network feed, package matching or automatic applicability decision is involved.
 
+## Approved report coverage
+
+In **Compare releases**, expand **Report coverage** for the selected release. The synthetic Store API register covers a website, an API and two containers. Each resource shows its numeric owner, expected source, item count and available report dates. The header counts only unexpired reports with all expected items.
+
+| State | Interpretation |
+| --- | --- |
+| Current | All expected items were reported and the report has not expired. |
+| Partial | The report is valid but includes fewer items than expected, including a reported zero. |
+| Stale | The report expired at or before the evaluation time. Its historical count is still visible. |
+| Missing | No approved report was supplied for the resource. The observed count is unknown. |
+
+The [coverage reader](../packages/observability/coverage.ts) accepts a deployment, an independent register of up to 256 approved resources, one metadata record per resource at most and an evaluation time. Register entries carry type, asset alias, owner, authorized source and expected count. Reports must match the deployment, asset type, alias and source. Duplicate, unexpected, future or out-of-range data invalidates the batch.
+
+Coverage describes completeness and freshness only. A full report can still contain issues. The sample reads no websites, APIs, containers or external reports. A connected host must enforce access, authenticate sources and maintain the authorized register separately.
+
 ## Application dependency inventory
 
 Open **Compare releases** and choose **Dependencies** on a release. Search by package name or ecosystem. Filter for differences and gaps, or choose a relationship seen in either source. The synthetic Store API examples cover an exact version match, a difference, a missing declaration, an unknown version and a declaration without deployment evidence. Version 2.7.3 has no deployment snapshot. Snapshot times belong to the release and can precede the chart period.

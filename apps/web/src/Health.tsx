@@ -27,6 +27,7 @@ import {
 } from "../../../packages/observability/diagnostics";
 import { ProjectSetup } from "./ProjectSetup";
 import { ReleaseInventory } from "./ReleaseInventory";
+import { ReportCoverage } from "./ReportCoverage";
 import { IssueFeedback, useIssueFeedback } from "./IssueFeedback";
 import {
   ServiceSummary,
@@ -189,6 +190,15 @@ function ReleaseComparison({
               </p>
             ))}
             <ReleaseInventory
+              scope={{
+                project: scope.project,
+                environment: scope.environment,
+                service: 1,
+                release: r.release,
+              }}
+              asOf={scope.to - 1}
+            />
+            <ReportCoverage
               scope={{
                 project: scope.project,
                 environment: scope.environment,
