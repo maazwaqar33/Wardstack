@@ -298,6 +298,37 @@
     min-height: 34px;
   }
 }
+.exercise-readings {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.exercise-readings label, .exercise-readings legend {
+  display: block;
+  font-size: 13px;
+  margin: 6px 0;
+}
+.exercise-readings select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px;
+  min-height: 44px;
+  font-size: 16px;
+  border: 1px solid var(--response-border);
+  border-radius: 8px;
+  color: inherit;
+  background: var(--surface);
+}
+.exercise-readings [role="status"] {
+  color: var(--muted);
+  font-size: 13px;
+}
+.exercise-readings button {
+  width: 100%;
+}
 .rehearsal {
   padding: 12px 0;
   border-bottom: 1px solid var(--response-border);

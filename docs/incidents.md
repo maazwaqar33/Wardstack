@@ -252,7 +252,19 @@ The sample timeline has no export connection. A matching receipt checks the pres
 
 Open **Response preview** on an eligible case. **Rehearse approvals** names the playbook and revision. Choose **Assume met** to model its prerequisite or **Simulate conflict** to stop before either review. A heartbeat recovery models one check-in, queue recovery caps one batch at 64 samples, and the sample asset watch covers 15 minutes. A scenario cannot override a missing or stale policy result. The owner preview offers only heartbeat and queue recovery for supported policy and rule versions.
 
-Each playbook starts at v1. Bump its revision when its conditions, limits or recovery guidance change. The browser binds the exercise to the definition and the case snapshot. Leaving the preview discards the exercise. Assumed capacity, fictional reviews and simulated results carry no operational authority. Separate authenticated reviewers, independent approval records and isolated recovery evidence are still required before any execution can be considered.
+The current playbooks use v2. Bump its revision when its conditions, limits or recovery guidance change. The browser binds the exercise to the definition and the case snapshot. Leaving the preview discards the exercise. Assumed capacity, fictional reviews and simulated results carry no operational authority. Separate authenticated reviewers, independent approval records and isolated recovery evidence are still required before any execution can be considered.
+
+## Recovery verification criteria
+
+Version 2 of each rehearsal shows fictional before and after observations. Even in the owner console these are examples, separate from the retained evidence. Pick both readings. A missing or unexpected value sends verification to **Rehearse rollback**. Recovery requires both expected observations before **Verify simulated rollback** becomes available. Recovery stays local on expiry or a lost connection. It cannot mark an incident resolved.
+
+| Scenario | Expected observation | Recovery criteria |
+| --- | --- | --- |
+| Heartbeat | New heartbeat on the same agent and a closed gap | No extra request pending and original schedule intact |
+| Queue | Pending count falls with no increase in refusals or quarantine | Added retries stopped and accepted history retained |
+| Watch | Exactly one asset for 15 minutes and unchanged collection | Watch ended with unchanged collection |
+
+For later acceptance, record the isolated environment, case and source references, approved policy and playbook revisions, separate reviewers, timestamps, baseline, observation and restoration evidence. Include stale evidence, lost connectivity, an incomplete recovery and an independent check after restoration. Keep the exercise open if a condition cannot be verified. Store sanitized evidence in the approved private location. The in-memory examples provide no acceptance evidence.
 
 ## Preview a response
 
@@ -262,7 +274,7 @@ In the owner console, open **Incident review**. Search by type or filter by stat
 
 ### Approval rehearsal
 
-For an eligible agent preview, select **Rehearse approvals**. After **Assume met**, review as **Ari** and **Sam**, then select **Simulate outcome** and choose **Check passed** or **Check failed**. Both reviewers are fictional. The five-minute window starts once per exercise. The displayed end time uses the browser clock. Reviews stay in memory and cannot authorize or execute a response.
+For an eligible agent preview, select **Rehearse approvals**. After **Assume met**, review as **Ari** and **Sam**, then select **Simulate outcome** and select the [sample readings](#recovery-verification-criteria). Both reviewers are fictional. The five-minute window starts once per exercise. The displayed end time uses the browser clock. Reviews stay in memory and cannot authorize or execute a response.
 
 The owner console reads `GET /v1/incidents?id=…` before each prerequisite choice, vote, simulation and verification result. Each check uses the current owner session and bypasses the browser cache. The case, source, rule, priority, policy, protection checks, proposal and ordered evidence must still match. A new `checked_at` alone is expected. Checks run on those actions, so the open card can still show the last snapshot between interactions. The sample dashboard makes no requests for this exercise.
 

@@ -44,6 +44,11 @@ export function begin(version: string, now: number): Run {
   };
 }
 export type Action =
+  | {
+      kind: "observations";
+      phase: "verify" | "rollback";
+      readings: readonly [Observation, Observation];
+    }
   | { kind: "prerequisite"; met: boolean }
   | { kind: "approve"; who: Reviewer }
   | {
@@ -51,16 +56,9 @@ export type Action =
       reason: "changed" | "unavailable" | "failed" | "timeout" | "expired";
     }
   | {
-      kind:
-        | "cancel"
-        | "tick"
-        | "change"
-        | "advance"
-        | "simulate"
-        | "pass"
-        | "fail"
-        | "restore";
+      kind: "cancel" | "tick" | "change" | "advance" | "simulate";
     };
+export type Observation = "expected" | "unexpected" | "unknown";
 export function active(run: Run) {
   return ["prerequisite", "review", "ready", "verify"].includes(run.stage);
 }
@@ -83,8 +81,17 @@ export function advance(
   function next(stage: Step, note: string, approvals: Reviewer[] = []): Run {
     return { ...run, last: now, stage, approvals, notes: [...run.notes, note] };
   }
-  if (run.stage === "rollback" && action.kind === "restore")
-    return next("restored", "Original state verified in the exercise.");
+  if (
+    run.stage === "rollback" &&
+    action.kind === "observations" &&
+    action.phase === "rollback"
+  ) {
+    if (!confirmed(action.readings)) return run;
+    return next(
+      "restored",
+      "Simulated recovery checks met. Incident status unchanged.",
+    );
+  }
   if (!active(run)) return run;
   function invalidate(
     stage: "expired" | "conflict" | "cancelled",
@@ -148,11 +155,23 @@ export function advance(
     new Set(run.approvals).size === 2
   )
     return next("verify", "Simulated outcome ready to check.");
-  if (run.stage === "verify") {
-    if (action.kind === "pass")
+  if (
+    run.stage === "verify" &&
+    action.kind === "observations" &&
+    action.phase === "verify"
+  ) {
+    if (confirmed(action.readings))
       return next("verified", "Expected outcome verified in the exercise.");
-    if (action.kind === "fail")
-      return next("rollback", "Verification failed. Rehearse rollback.");
+    return next(
+      "rollback",
+      action.readings.includes("unknown")
+        ? "Evidence incomplete. Rehearse rollback."
+        : "Unexpected result. Rehearse rollback.",
+    );
   }
   return run;
+}
+
+function confirmed(values: readonly [Observation, Observation]) {
+  return values[0] === "expected" && values[1] === "expected";
 }

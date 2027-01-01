@@ -9,10 +9,80 @@ import {
   reviewers,
   type Action,
   type Guard,
+  type Observation,
   type Run,
 } from "./approvalExercise";
 
 const checkLimit = 10_000;
+
+function Readings({
+  phase,
+  playbook,
+  checking,
+  act,
+}: {
+  phase: "verify" | "rollback";
+  playbook: Playbook;
+  checking: boolean;
+  act: (action: Action) => void;
+}) {
+  const [values, setValues] = useState<[Observation, Observation]>([
+    "unknown",
+    "unknown",
+  ]);
+  const recovery = phase === "rollback";
+  const rows = recovery ? playbook.recoveryChecks : playbook.verifyChecks;
+  const incomplete = values.includes("unknown");
+  const issues = rows.filter((_, i) => values[i] === "unexpected");
+  const ready = !incomplete && !issues.length;
+  return (
+    <fieldset className="exercise-readings" disabled={checking}>
+      <legend>Sample observations · {recovery ? "Recovery" : "Outcome"}</legend>
+      {rows.map(([label, before, expected, unexpected], i) => (
+        <label key={label}>
+          {label} · Before <b>{before}</b>
+          <select
+            value={values[i]}
+            aria-label={label + " after simulation"}
+            onChange={(event) => {
+              const value = event.currentTarget.value as Observation;
+              setValues((prev) =>
+                i === 0 ? [value, prev[1]] : [prev[0], value],
+              );
+            }}
+          >
+            <option value="unknown">No reading</option>
+            <option value="expected">{expected}</option>
+            <option value="unexpected">{unexpected}</option>
+          </select>
+        </label>
+      ))}
+      <div role="status">
+        {issues.length > 0 && (
+          <div>
+            Check {issues.map((row) => row[0].toLowerCase()).join(" and ")}.
+          </div>
+        )}
+        {incomplete
+          ? "Missing readings prevent confirmation."
+          : ready
+            ? "Both sample conditions met."
+            : "The sample differs from the expected state."}
+      </div>
+      <button
+        type="button"
+        disabled={recovery && !ready}
+        onClick={() => act({ kind: "observations", phase, readings: values })}
+      >
+        {recovery
+          ? "Verify simulated rollback"
+          : ready
+            ? "Confirm sample result"
+            : "Rehearse rollback"}
+      </button>
+    </fieldset>
+  );
+}
 
 export type OwnerRecheck = {
   check: (
@@ -92,7 +162,8 @@ export function Rehearsal({
     if (pending.current) return;
     if (
       !owner ||
-      !["prerequisite", "approve", "simulate", "pass", "fail"].includes(
+      (action.kind === "observations" && action.phase === "rollback") ||
+      !["prerequisite", "approve", "simulate", "observations"].includes(
         action.kind,
       )
     ) {
@@ -249,28 +320,14 @@ export function Rehearsal({
             Simulate outcome
           </button>
         )}
-        {stage === "verify" && (
-          <>
-            <button
-              type="button"
-              disabled={checking}
-              onClick={() => act({ kind: "pass" })}
-            >
-              Check passed
-            </button>
-            <button
-              type="button"
-              disabled={checking}
-              onClick={() => act({ kind: "fail" })}
-            >
-              Check failed
-            </button>
-          </>
-        )}
-        {stage === "rollback" && (
-          <button type="button" onClick={() => act({ kind: "restore" })}>
-            Verify simulated rollback
-          </button>
+        {(stage === "verify" || stage === "rollback") && (
+          <Readings
+            key={stage}
+            phase={stage}
+            playbook={playbook}
+            checking={checking}
+            act={act}
+          />
         )}
         {!running && stage !== "rollback" && (
           <button
