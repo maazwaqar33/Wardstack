@@ -1,0 +1,83 @@
+.case-evidence {
+  margin: 14px 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--body);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.case-evidence summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--link);
+  min-height: 36px;
+  padding: 8px 0;
+}
+.case-evidence > summary { padding: 12px 14px; }
+.case-evidence summary:focus-visible {
+  outline: 3px solid var(--violet);
+  outline-offset: 2px;
+}
+.case-evidence summary svg {
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.case-evidence small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.case-evidence-body { margin: 0 14px 14px; }
+.case-evidence-body label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 12px 0;
+}
+.case-evidence-body select {
+  padding: 9px;
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font: inherit;
+  max-width: 100%;
+}
+.case-evidence ol {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+}
+.case-evidence li {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.case-evidence time { color: var(--muted); font-size: 12px; }
+.case-evidence li > div {
+  position: relative;
+  border-left: 2px solid var(--border);
+  padding: 0 0 8px 15px;
+}
+.case-evidence li > div::before {
+  position: absolute;
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  top: 5px;
+  left: -6px;
+  background: var(--muted);
+}
+.case-evidence [data-relation="trigger"] > div::before { background: var(--violet); }
+.case-evidence [data-relation="support"] > div::before { background: var(--aqua); }
+.case-evidence [data-relation="conflict"] > div::before,
+.case-evidence [data-relation="gap"] > div::before { background: #d88413; }
+.modal .case-evidence p { margin: 3px 0; font-size: inherit; }
+.case-caution { color: #945000; }
+[data-theme="dark"] .case-caution { color: #ffca87; }

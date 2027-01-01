@@ -40,6 +40,7 @@ import {
 import { Activity, Coverage, Metrics } from "./Charts";
 import { DeliveryExamples, useSampleDelivery } from "./Delivery";
 import { AccessReviews } from "./AccessReviews";
+import { CaseTimeline } from "./CaseTimeline";
 import { sampleReviews, matches } from "./reviewData";
 import { SampleResponse } from "./ResponsePreview";
 import { Inventory } from "./Inventory";
@@ -527,6 +528,7 @@ function App() {
               </div>
             </div>
           </div>
+          <CaseTimeline key={item.id} item={item} />
           {activeCase(log, item.id) && statusOf(log, item.id) !== "Blocked" && (
             <SampleResponse
               item={item}

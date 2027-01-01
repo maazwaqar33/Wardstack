@@ -206,6 +206,16 @@ Counts follow the selected active state, priority, type, source, search and **Wi
 
 If counts are unavailable, the dropdown omits the numbers and shows a message. The owner can still use assignment filters, including operator names when the directory is available.
 
+## Cross-source incident timeline
+
+In the sample **Incidents** list, open an incident title and expand **Evidence timeline**. The summary shows conflicts, incomplete reports and coverage gaps. Filter to a source or select **Why linked** to see the source and event references, entity, link basis and receipt time. Selecting a different case resets the evidence filter. Case decisions remain separate.
+
+- **INC-1048** includes a host membership record, a directory signal, a conflicting change window and related application and network context.
+- **INC-1047** includes a traffic increase, a scheduled transfer and missing ownership evidence. The transfer alone cannot explain the increase.
+- **INC-1038** includes a clock mismatch. The displayed order uses reported observation times. A receipt that predates its observation is marked uncertain and cannot contribute support.
+
+The [sample correlator](../apps/web/src/caseEvidence.ts) uses explicit workspace, location, asset and incident references within a fixed UTC interval. It orders observations by time, receipt and stable reference. Repeated source and event references within a domain are rejected. Only the original trigger and explicitly supporting records count toward source agreement. Context and nearby timestamps never establish cause. The overview remains synthetic. Real intake, trusted links, clock reconciliation, source authorization and recovery exercises remain pending.
+
 ## Preview a response
 
 On the sample overview select **Preview response** on a critical row. Other active cases offer **Response preview** inside incident details. Try the first two rows to compare a protected service account with a hypothetical 15-minute watch. The sample illustrates potential workflows using local examples only.
