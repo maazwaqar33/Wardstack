@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development. Phases 3 and 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Platform support.** The latest implementation is [4.10a](#windows-agent-packaging--1-january-2027). **Next proposed implementation · [5.01a, single-node capacity review](#pick-up-501a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Platform support.** The latest implementation is [5.01a](#single-node-capacity-review--1-january-2027). **Next proposed implementation · [4.04b, scoped audit checkpoints](#pick-up-404b).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -126,18 +126,19 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 4.08a · [Restricted action replay](application-health.md#restricted-action-replay) | Local helper and sample implemented, acceptance pending | Require scoped consent, preapproved action aliases and per-frame authorization. Bound memory and retention. |
 | 4.09a · [Interaction timing and diagnostic links](application-health.md#interaction-timing-and-diagnostic-links) | Local helper and sample implemented, acceptance pending | Show scoped desktop and mobile web timings with shortcuts to the matched profile and sample replay. |
 | 4.10a · [Windows agent packaging](integrations.md#windows-agent-packaging) | Unsigned lab package built, platform validation pending | Build a separate unsigned Windows amd64 heartbeat package with local file checks and no background service. |
-| 5.01a · Single-node capacity review | Proposed next | Prepare an offline decision report for measured single-node baselines. Keep benchmarking and distribution deferred. |
+| 5.01a · [Single-node capacity review](recovery.md#single-node-capacity-review) | Offline report implemented, benchmark pending | Review minute-level capacity targets, workload coverage and pressure without running a benchmark. |
+| 4.04b · Scoped audit checkpoints | Proposed next | Compare retained audit history against an independent checkpoint for the same scope and closed period. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 5.01a
+### Pick up 4.04b
 
-1. Read the resource budgets, earlier trials and existing aggregate measurement tools.
-2. Accept only bounded, scoped summaries and explicit operator targets. Surface missing evidence and workload limitations.
-3. Separate baseline pressure from an architecture decision. Require measured justification before distributing work.
-4. Document the later sustained baseline and recovery exercises without running them.
+1. Keep checkpoint material separate from the database and archive files.
+2. Cover all audit rows within one workspace, location and bounded interval, including entries without a source.
+3. Detect differences without disclosing row contents. Explain retention, late writes and trust limitations.
+4. Keep hands-on verification and the 5.01b sustained benchmark deferred.
 
 | Area | Entry point |
 | --- | --- |
@@ -232,7 +233,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`4fdb494`](https://github.com/maazwaqar33/Wardstack/commit/4fdb4946e7a95cbd93b020619b1557b1b9668610) → [`7fd66cc`](https://github.com/maazwaqar33/Wardstack/commit/7fd66cc8284a243a17d559479534832036edbb0e) | [4.07a](#bounded-request-profiling--1-january-2027) adds a bounded local profile helper, linked request context and keyboard-selectable call trees. No incoming branch changes. | Web and optional local SDK only. Checks under Phase 4 module review. Follow-up in [4.08a](#restricted-action-replay--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`5818f06`](https://github.com/maazwaqar33/Wardstack/commit/5818f06e66e8283019fcb4eacaca643e55f0cca2) → [`f73a281`](https://github.com/maazwaqar33/Wardstack/commit/f73a281b997045cc718e857235cdce1c4f70f9de) | [4.08a](#restricted-action-replay--1-january-2027) limits opt-in action history and reviews to preapproved aliases and individual frames. No incoming branch changes. | Update any external helper consumers with the new policy and review index. Keep recording disabled. Checks under Phase 4 module review. Follow-up in [4.09a](#interaction-timing-and-diagnostic-links--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`ff43bfb`](https://github.com/maazwaqar33/Wardstack/commit/ff43bfb76f29e0c120898e92ce3c70ef96582075) → [`2288375`](https://github.com/maazwaqar33/Wardstack/commit/228837579240d52f5a93e4b0413a2de433920824) | [4.09a](#interaction-timing-and-diagnostic-links--1-january-2027) links scoped interaction timing to the selected issue and sample diagnostics. No incoming branch changes. | Web and offline diagnostics helper only. Checks under Phase 4 module review. Follow-up in [4.10a](#windows-agent-packaging--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`1dbb253`](https://github.com/maazwaqar33/Wardstack/commit/1dbb25311e43928f1fed6756298408e5b93e0c82) → [`ad20e5f`](https://github.com/maazwaqar33/Wardstack/commit/ad20e5fcff19c8846ec59b6a23612af8e55e0ae9) | [4.10a](#windows-agent-packaging--1-january-2027) adds a separate Windows heartbeat build and shared bounded delivery. No incoming branch changes. | Build separately for the isolated lab only. No installation or migration. Checks under Phase 4 module review. Next proposal is [single-node capacity review](#pick-up-501a). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`1dbb253`](https://github.com/maazwaqar33/Wardstack/commit/1dbb25311e43928f1fed6756298408e5b93e0c82) → [`ad20e5f`](https://github.com/maazwaqar33/Wardstack/commit/ad20e5fcff19c8846ec59b6a23612af8e55e0ae9) | [4.10a](#windows-agent-packaging--1-january-2027) adds a separate Windows heartbeat build and shared bounded delivery. No incoming branch changes. | Build separately for the isolated lab only. No installation or migration. Checks under Phase 4 module review. Follow-up in [5.01a](#single-node-capacity-review--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`b76f1b2`](https://github.com/maazwaqar33/Wardstack/commit/b76f1b22d13771f4498562276386ae4788f090f0) → [`e97a55a`](https://github.com/maazwaqar33/Wardstack/commit/e97a55a149990fe3e086db3b5bb65c91fa5faac3) | [5.01a](#single-node-capacity-review--1-january-2027) adds an offline reviewer for single-node measurements, with no deployment changes. No incoming branch changes. | Optional offline capacity command only. Checks under Phase 5 module review. Next proposal is [scoped audit checkpoints](#pick-up-404b). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -254,7 +256,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [single-node capacity review](#pick-up-501a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phases 3 and 4 isolated pending earlier release decisions.
+1. **Developers** continue with [scoped audit checkpoints](#pick-up-404b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phases 3 and 4 isolated pending earlier release decisions.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -282,6 +284,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 11 | 3A · Database and information protection | [Database audit](integrations.md#database-audit-evidence), [table changes](integrations.md#selected-table-change-streams) and [export protection](integrations.md#sensitive-data-and-export-review) | Verify source approvals, attribution, masking, checkpoint continuity and removal |
 | 12 | 3C · Cloud and recovery | [Cloud reports](integrations.md#cloud-account-evidence), [assessment guidance](integrations.md#cloud-assessment-guidance) and [recovery evidence](integrations.md#backup-and-restore-evidence) | Verify scope, freshness, exception handling, backup coverage and recovery exercises |
 | 13 | 4 · Investigation and resilience | [Cross-source timeline](incidents.md#cross-source-incident-timeline) and [behavior](incidents.md#behavior-and-reviewed-context), [endpoint evidence](incidents.md#endpoint-evidence-review), [preservation](incidents.md#evidence-preservation-and-custody) and [playbooks](incidents.md#versioned-response-playbooks) with [recovery criteria](incidents.md#recovery-verification-criteria), [profiling](application-health.md#bounded-request-profiling) and [action replay](application-health.md#restricted-action-replay) with [interaction timing](application-health.md#interaction-timing-and-diagnostic-links), [Windows lab package](integrations.md#windows-agent-packaging) | Verify evidence scope, missing and contradictory reports, handling and recovery before integration |
+| 14 | 5 · Capacity baseline | [Single-node capacity report](recovery.md#single-node-capacity-review) | Require a measured capacity or recovery need before distributing services |
 
 ### Evidence recorded before testing was deferred
 
@@ -541,6 +544,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Isolated samples awaiting acceptance | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Single-node capacity review · 1 January 2027
+
+Milestone 5.01a adds [single-node capacity review](recovery.md#single-node-capacity-review) for private aggregate observations. No sustained benchmark has run. Keep 5.01b and 5.02 pending representative measurements and a documented need for distribution. While testing is deferred, address the remaining audit checkpoint gap in 4.04b.
+
+Acceptance remains deferred under Phase 5 module review. Establish targets and validate the workload, duration, loss accounting, resource use, cost and resilience needs before evaluating distribution. Verified totals are unchanged.
 
 ## Windows agent packaging · 1 January 2027
 
