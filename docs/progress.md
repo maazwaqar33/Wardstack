@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development.** Module test
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Application inventory.** The latest implementation is [2.14a](#application-dependency-inventory--1-january-2027). **Next proposed implementation · [2.15a, reviewed advisory records](#pick-up-215a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Application inventory.** The latest implementation is [2.15a](#reviewed-advisory-records--1-january-2027). **Next proposed implementation · [2.16a, remediation evidence and owner status](#pick-up-216a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -93,18 +93,19 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.13a · [Saved service views and alert previews](application-health.md#saved-service-views-and-alert-previews) | Implemented, acceptance pending | Save service and operation filters per environment and preview alert thresholds with independent sample minimums. |
 | 2.13b · [Coded application feedback](application-health.md#coded-application-feedback) | Implemented, acceptance pending | Attach optional coded feedback to one issue with explicit consent, expiry and immediate removal. |
 | 2.14a · [Application dependency inventory](application-health.md#application-dependency-inventory) | Implemented, acceptance pending | Compare scoped declaration and deployment snapshots by release, version and dependency relationship. |
-| 2.15a · Reviewed advisory records | Proposed next | Track previously reviewed advisory records from approved offline reports with source, revision, duplicates and freshness. |
+| 2.15a · [Reviewed advisory records](application-health.md#reviewed-advisory-records) | Implemented, acceptance pending | Review scoped report revisions, repeated entries, source and expiry without inferring status from inventory. |
+| 2.16a · Remediation evidence and owner status | Proposed next | Show the assigned owner, release evidence and independent operator verification for existing reviewed records. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 2.15a
+### Pick up 2.16a
 
-1. Use only existing human-reviewed status records and synthetic examples. Keep the report separate from package comparison.
-2. Bind offline updates to deployment and source. Bound record counts and reject conflicting duplicates or older revisions.
-3. Show the source, report age, grouped duplicates and missing or stale evidence. Do not infer applicability from versions.
-4. Update the application guide and handoff. Keep connected imports and acceptance deferred.
+1. Use only [reviewed advisory records](application-health.md#reviewed-advisory-records) and operator-provided evidence. Keep human decisions explicit.
+2. Bind remediation status to the report revision, deployment and review reference. Separate planned, changed and independently verified states.
+3. Show the evidence timestamp and recorded before and after versions. Keep missing or stale evidence clear.
+4. Use synthetic examples only. Document remaining host integration and defer acceptance.
 
 | Area | Entry point |
 | --- | --- |
@@ -167,7 +168,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`b9e4eae`](https://github.com/maazwaqar33/Wardstack/commit/b9e4eaeeb2e0d126f9f40f1f5543a3e34378824a) → [`addb033`](https://github.com/maazwaqar33/Wardstack/commit/addb033c14ebe45102d8352ae9f42b4b9ec3e2e4) | [2.12a](#uptime-and-job-schedule-controls--1-january-2027) adds inline access to the passive schedule editor. No incoming branch changes. | Sample web view. Checks under Phase 2 module review. Follow-up in [2.13a](#saved-service-views-and-alert-previews--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`80d6231`](https://github.com/maazwaqar33/Wardstack/commit/80d62315b9ebcf89c23cf4ef2717aed894b32728) → [`fba7045`](https://github.com/maazwaqar33/Wardstack/commit/fba70456406978a0d6e5b3817b9050d83d1f6fa6) | [2.13a](#saved-service-views-and-alert-previews--1-january-2027) adds scoped service views and latency and failure previews. No incoming branch changes. | Sample application view. Checks under Phase 2 module review. Follow-up in [2.13b](#coded-application-feedback--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`4cb40e8`](https://github.com/maazwaqar33/Wardstack/commit/4cb40e88417bae97b56f656161c89a23853b45d5) → [`e936e11`](https://github.com/maazwaqar33/Wardstack/commit/e936e1174c1bcb0d0d1773bb3b94d811500496ff) | [2.13b](#coded-application-feedback--1-january-2027) adds short-lived sample feedback with withdrawal. No incoming branch changes. | Sample application view. Checks under Phase 2 module review. Follow-up in [2.14a](#application-dependency-inventory--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`a8de904`](https://github.com/maazwaqar33/Wardstack/commit/a8de90410ba019604838191b1776caddbfd25a7a) → [`d4723a8`](https://github.com/maazwaqar33/Wardstack/commit/d4723a8062e92e65634f72a255af26c88be5cfc0) | [2.14a](#application-dependency-inventory--1-january-2027) adds a local comparison of approved package snapshots to release review. No incoming branch changes. | Sample application view and local reader. Checks under Phase 2 module review. Next proposal is [reviewed advisory records](#pick-up-215a). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`a8de904`](https://github.com/maazwaqar33/Wardstack/commit/a8de90410ba019604838191b1776caddbfd25a7a) → [`d4723a8`](https://github.com/maazwaqar33/Wardstack/commit/d4723a8062e92e65634f72a255af26c88be5cfc0) | [2.14a](#application-dependency-inventory--1-january-2027) adds a local comparison of approved package snapshots to release review. No incoming branch changes. | Sample application view and local reader. Checks under Phase 2 module review. Follow-up in [2.15a](#reviewed-advisory-records--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`0b8bcc7`](https://github.com/maazwaqar33/Wardstack/commit/0b8bcc7a941835aece07123cc95b4a404d77df19) → [`b8ffb42`](https://github.com/maazwaqar33/Wardstack/commit/b8ffb4229575e1b58c7783bcfaa3bfc5a849f69a) | [2.15a](#reviewed-advisory-records--1-january-2027) adds bounded offline reviewer records and a sample revision preview. No incoming branch changes. | Local report reader and sample web view. Checks under Phase 2 module review. Next proposal is [remediation evidence and owner status](#pick-up-216a). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -189,7 +191,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [reviewed advisory records](#pick-up-215a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [remediation evidence and owner status](#pick-up-216a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -212,7 +214,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 6 | 2A · Adapter and intake | [Monitoring coverage](application-health.md#application-monitoring-coverage), [policy preview, browser and React capture, PHP policies and Node journals](application-health.md) with per-operation grants, bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
 | 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, sample cross-release review, release codebooks, Web Vitals, occurrence trends, reported causes, breadcrumbs, service timing, operational metrics, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
 | 8 | 2D · Reliability | Passive deadlines, schedule editor, saved service views, feedback expiry, threshold and routing previews | Verify conflicts, repeated reports and delivery handoff before connecting a route |
-| 9 | 2E · Approved integrations | [Release inventory](application-health.md#application-dependency-inventory) from separate declared and deployed snapshots | Implement and review authorized inputs separately before combined acceptance |
+| 9 | 2E · Approved integrations | [Release inventory](application-health.md#application-dependency-inventory) and [reviewed report revisions](application-health.md#reviewed-advisory-records) | Implement and review authorized inputs separately before combined acceptance |
 
 ### Evidence recorded before testing was deferred
 
@@ -472,6 +474,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Reviewed advisory records · 1 January 2027
+
+Milestone 2.15a adds [reviewed advisory records](application-health.md#reviewed-advisory-records) to release inventory. The local reader groups identical entries and rejects conflicting replacements. The UI demonstrates freshness using synthetic reports. The host retains responsibility for approval and storage.
+
+Acceptance remains deferred under Phase 2 module review. Check mixed reports, revision rollback, conflicting records, expiry boundaries, duplication and missing sources. Verified totals are unchanged.
 
 ## Application dependency inventory · 1 January 2027
 
