@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `main`.
 
-**Current handoff · [3.04b, privilege review reminders](#privilege-review-reminders--2-january-2027).** Next development item is 3.04c, paging through retained privilege decisions. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [3.04c, retained privilege history](#retained-privilege-history--2-january-2027).** Next development item is 3.04d, checking privilege schedules against retained decisions during recovery. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -107,6 +107,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
 | 3.04a · [Scheduled privilege reviews](integrations.md#scheduled-privilege-reviews) | Implemented, acceptance pending | Schedule user privilege checks by directory alias and time zone. Record owner decisions, cancellation and follow-up. |
 | 3.04b · [Privilege review reminders](integrations.md#scheduled-privilege-reviews) | Implemented, acceptance pending | Show due and flagged counts across all pages and the oldest due time in Access reviews. |
+| 3.04c · [Retained privilege history](integrations.md#scheduled-privilege-reviews) | Implemented, acceptance pending | Page through older decisions from the selected schedule without losing the list position. |
 | 3.05a · [Team roles and management devices](integrations.md#team-roles-and-management-devices) | Implemented, acceptance pending | Filter named members by device, inventory role or assigned-summary access. Review recent changes within the owner scope. |
 | 3.06a · [Database audit evidence](integrations.md#database-audit-evidence) | Implemented, acceptance pending | Review approved database activity, attribution gaps and explicit evidence of changes to stored data. |
 | 3.07a · [Selected table change streams](integrations.md#selected-table-change-streams) | Implemented, acceptance pending | Reconcile masked batches for approved tables, identify gaps and expiry, and calculate resume positions for external confirmation. |
@@ -560,6 +561,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Retained privilege history · 2 January 2027
+
+Milestone 3.04c adds version-based navigation through retained changes in the sample and owner views. Deploy access before web. Existing clients can still read the latest 20 changes. During acceptance cover concurrent decisions, expiry between pages, switching identities and the first and last pages.
+
+Next development item is 3.04d, checking privilege schedules against retained decisions during recovery.
 
 ## Privilege review reminders · 2 January 2027
 

@@ -3,6 +3,7 @@ import { CalendarClock } from "lucide-react";
 import { validAlias, type Scope } from "./grants";
 import { interval, reasons, type View } from "./reviewData";
 import {
+  demoLedger,
   demoPage,
   demoReminder,
   demoReviews,
@@ -252,6 +253,8 @@ export function PrivilegeReviews({
   const [view, choose] = useState<View>("due");
   const [cursors, page] = useState<string[]>([]);
   const [selected, select] = useState("");
+  const [versions, setVersions] = useState<string[]>([]);
+  const before = versions.at(-1);
   const [ledger, history] = useState<Ledger | null>(null);
   const [result, show] = useState<Page | null>(null);
   const [notice, announce] = useState("");
@@ -264,12 +267,13 @@ export function PrivilegeReviews({
   const liveReminder = useReminder(scope, pending, revision, expired);
   const reminder = scope ? liveReminder : demoReminder(demo);
   const data = scope ? result : demoPage(demo, view, after);
-  const entries = scope
-    ? ledger
-    : {
-        items: (demo.history[selected] ?? []).slice(0, 20),
-        more: (demo.history[selected]?.length ?? 0) > 20,
-      };
+  const entries = scope ? ledger : demoLedger(demo, selected, before);
+  const oldest = entries?.items.at(-1)?.version;
+  function visitHistory(stack: string[]) {
+    setVersions(stack);
+    history(null);
+    fail("");
+  }
   useEffect(() => () => posting.current?.abort(), []);
   useEffect(() => {
     if (!scope || !open || pending) return;
@@ -278,7 +282,7 @@ export function PrivilegeReviews({
     async function load() {
       const query = new URLSearchParams(
         selected
-          ? { history: selected }
+          ? { history: selected, ...(before ? { before } : {}) }
           : { view, ...(after ? { after } : {}) },
       );
       try {
@@ -307,6 +311,7 @@ export function PrivilegeReviews({
     open,
     view,
     after,
+    before,
     selected,
     revision,
     pending,
@@ -317,9 +322,8 @@ export function PrivilegeReviews({
     choose(next);
     page(stack);
     select("");
-    history(null);
+    visitHistory([]);
     show(null);
-    fail("");
     announce("");
     refresh((v) => v + 1);
   }
@@ -493,8 +497,7 @@ export function PrivilegeReviews({
                 <button
                   aria-expanded={selected === key(row)}
                   onClick={() => {
-                    history(null);
-                    fail("");
+                    visitHistory([]);
                     select(selected === key(row) ? "" : key(row));
                   }}
                 >
@@ -502,15 +505,49 @@ export function PrivilegeReviews({
                 </button>
                 {selected === key(row) && (
                   <div className="review-timeline">
-                    {!entries && !error && "Loading history…"}
-                    {entries?.items.length === 0 && "No retained changes."}
+                    <div role="status">
+                      {!entries ? (
+                        !error && "Loading history…"
+                      ) : entries.items.length ? (
+                        <>
+                          Page {versions.length + 1} · Versions{" "}
+                          {entries.items[0].version}–{oldest}
+                        </>
+                      ) : before ? (
+                        "No older changes retained."
+                      ) : (
+                        "No retained changes."
+                      )}
+                    </div>
+                    {(before || entries?.more) && (
+                      <div
+                        className="review-page"
+                        role="group"
+                        aria-label="Decision history"
+                      >
+                        <button
+                          disabled={!before}
+                          onClick={() => visitHistory(versions.slice(0, -1))}
+                        >
+                          Newer
+                        </button>
+                        <button
+                          disabled={!entries?.more || !oldest}
+                          onClick={() =>
+                            oldest && visitHistory([...versions, oldest])
+                          }
+                        >
+                          Older
+                        </button>
+                      </div>
+                    )}
                     {entries?.items.map((entry) => (
                       <p key={entry.version}>
                         <strong>
                           {entry.action === "flag" ? "Flagged · " : ""}
                           {reasonText[entry.reason]}
                         </strong>
-                        <br />
+                        <br />v{entry.version} ·{" "}
                         {zoned(entry.changed_at, entry.zone)} ·{" "}
                         {interval(entry.days)}
                         {entry.due_at && (
@@ -521,7 +558,6 @@ export function PrivilegeReviews({
                         )}
                       </p>
                     ))}
-                    {entries?.more && "Showing the latest 20 changes."}
                   </div>
                 )}
               </div>

@@ -68,19 +68,30 @@ func (s *Server) privilegeReviews(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for key, values := range q {
-		if len(values) != 1 || (key != "history" && key != "view" && key != "after") {
+		if len(values) != 1 || (key != "history" && key != "view" && key != "after" && key != "before") {
 			w.WriteHeader(400)
 			return
 		}
 	}
 	if q.Has("history") {
 		d, i, ok := privilegePair(q.Get("history"))
-		if !ok || len(q) != 1 {
+		if !ok || q.Has("after") || q.Has("view") {
 			w.WriteHeader(400)
 			return
 		}
-		rows, err := s.db.QueryContext(ctx, `SELECT version,changed_at,action,reason,zone,review_days,previous_due_at,due_at,flagged
-    FROM privilege_history WHERE workspace_id=? AND location_id=? AND directory_id=? AND identity_id=? ORDER BY version DESC LIMIT 21`, s.workspace, s.location, d, i)
+		query := `SELECT version,changed_at,action,reason,zone,review_days,previous_due_at,due_at,flagged
+    FROM privilege_history WHERE workspace_id=? AND location_id=? AND directory_id=? AND identity_id=?`
+		args := []any{s.workspace, s.location, d, i}
+		if q.Has("before") {
+			before, valid := privilegeNumber(q.Get("before"))
+			if !valid {
+				w.WriteHeader(400)
+				return
+			}
+			query += " AND version<?"
+			args = append(args, before)
+		}
+		rows, err := s.db.QueryContext(ctx, query+" ORDER BY version DESC LIMIT 21", args...)
 		if err != nil {
 			reply(w, nil, err)
 			return
@@ -102,6 +113,10 @@ func (s *Server) privilegeReviews(w http.ResponseWriter, r *http.Request) {
 			entries = append(entries, v)
 		}
 		reply(w, map[string]any{"items": entries, "more": more}, rows.Err())
+		return
+	}
+	if q.Has("before") {
+		w.WriteHeader(400)
 		return
 	}
 	if q.Get("view") == "summary" {

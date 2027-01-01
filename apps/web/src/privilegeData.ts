@@ -88,6 +88,16 @@ export function demoReminder(data: Demo): Reminder {
     checked_at: new Date().toISOString(),
   };
 }
+export function demoLedger(data: Demo, id: string, before?: string): Ledger {
+  const changes = data.history[id] ?? [];
+  const offset = before
+    ? changes.findIndex((entry) => entry.version === before) + 1
+    : 0;
+  return {
+    items: changes.slice(offset, offset + 20),
+    more: changes.length > offset + 20,
+  };
+}
 export function demoPage(data: Demo, view: View, after?: string): Page {
   const all = data.rows.filter(
     (item) => view === "all" || (view === "due" ? item.ready : item.flagged),
