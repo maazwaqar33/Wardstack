@@ -296,6 +296,14 @@ Both callbacks receive the fixed scope and trace. Consent is required at creatio
 
 Capture is manual and excludes content by construction. Limit each buffer to 1–256 actions and 1–300,000 ms. Both elapsed and wall clocks constrain access even when timers are delayed. Failed consent, expiry and page hide clear the buffer. Call `clear()` directly on sign-out or withdrawal. The example player uses fictional actions only and pauses in a hidden tab. Real recording remains disabled pending independent privacy and access review.
 
+## Interaction timing and diagnostic links
+
+Select a checkout occurrence to compare desktop and mobile web examples. The timing bar runs from input to paint. Its three durations cover input to send, send to receive, and receive to paint. The error offset is relative to input. **Open CPU profile** and **Open sample replay** expand the relevant view and move keyboard focus to its summary. Other occurrences can lack a match.
+
+[interactionTiming](../packages/observability/interactionTiming.ts) accepts a diagnostic report, selected occurrence and up to 10,000 local readings. Each contains project, environment, release, trace, numeric operation, device (desktop or mobile) and five ordered millisecond timestamps within the report window. Use a shared clock for inputAt, sentAt, receivedAt, faultAt and paintedAt, at most five minutes apart overall. Duplicate matches are ambiguous. A linked profile requires a unique matching HTTP span contained in the request interval and a matching runtime profile. Multiple spans or clock skew can leave the link unavailable.
+
+The sample player models the selected checkout timeline. No timing match grants access to [restricted action replay](#restricted-action-replay). Synthetic timing is separate from field metrics, native device measurements and task usability benchmarks. No client instrumentation runs on preview visitors.
+
 ## Approved report coverage
 
 In **Compare releases**, expand **Report coverage** for the selected release. The synthetic Store API register covers a website, an API and two containers. Each resource shows its numeric owner, expected source, item count and available report dates. The header counts only unexpired reports with all expected items.

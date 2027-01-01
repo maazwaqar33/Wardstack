@@ -669,6 +669,32 @@
 .ah-span small {
   grid-column: 1 / -1;
 }
+.ah-interaction {
+  margin-block: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  border-radius: 10px;
+}
+.ah-interaction > div {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 6px;
+  margin: 10px 0;
+}
+.ah-interaction i { background: #5584dc; }
+.ah-interaction i:nth-child(2) { background: var(--violet); }
+.ah-interaction i:last-child { background: #15968b; }
+.ah-interaction small { display: block; }
+.ah-interaction button {
+  color: var(--link);
+  font-weight: 600;
+  margin-right: 12px;
+  min-height: 44px;
+  font-size: 13px;
+}
+.ah-interaction button:hover { text-decoration: underline; }
 .ah-profiler {
   font-size: 13px;
   margin-top: 16px;

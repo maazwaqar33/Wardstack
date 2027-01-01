@@ -87,6 +87,8 @@ type Cause = Pick<Event, "at" | "operation" | "runtime"> & {
   line: number | null;
 };
 type Occurrence = {
+  operation: number;
+  runtime: Scope["runtime"];
   causes: Cause[];
   at: number;
   release: string;
@@ -469,6 +471,8 @@ export function diagnostics(
         totals.last = at;
         group.releases.set(release, totals);
         group.occurrences.push({
+          operation: row.operation,
+          runtime: row.runtime,
           causes: causeChain(row),
           at,
           release,

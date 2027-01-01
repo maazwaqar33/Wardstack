@@ -18,6 +18,10 @@ import {
 } from "../../../packages/observability";
 import { Tip } from "./Primitives";
 import {
+  interactionTiming,
+  type InteractionTiming,
+} from "../../../packages/observability/interactionTiming";
+import {
   diagnostics,
   releaseHealth,
   type SessionBucket,
@@ -299,8 +303,10 @@ function SessionHealth({
 
 function ProfileView({
   profile,
+  target,
 }: {
   profile: Diagnostics["profiles"][number];
+  target?: React.Ref<HTMLDetailsElement>;
 }) {
   const { frames, samples, totalUs, intervalsUs, runtime, release } = profile;
   const [selected, pick] = useState(0);
@@ -309,7 +315,7 @@ function ProfileView({
   const name = (entry: typeof frame) => entry.label ?? "Symbol " + entry.symbol;
   const depth = Math.max(...frames.map((f) => f.depth)) + 1;
   return (
-    <details className="ah-profiler">
+    <details className="ah-profiler" ref={target}>
       <summary>
         CPU profile · {runtime} · {samples} samples
         {profile.request
@@ -372,7 +378,15 @@ function ProfileView({
 }
 
 // Sample-only action history. The preview never records its own visitors.
-function SampleReplay({ duration }: { duration: number }) {
+function SampleReplay({
+  duration,
+  delayMs,
+  target,
+}: {
+  duration: number;
+  delayMs: number;
+  target: React.Ref<HTMLDetailsElement>;
+}) {
   const actions: ReplayStep[] = [
     { action: "view", code: 1, offsetMs: 0 },
     { action: "select", code: 2, offsetMs: 1120 },
@@ -380,11 +394,11 @@ function SampleReplay({ duration }: { duration: number }) {
     {
       action: "request",
       code: 1,
-      offsetMs: 2400 + duration,
+      offsetMs: 2400 + delayMs + duration,
       durationMs: duration,
     },
-    { action: "warning", code: 17, offsetMs: 2432 + duration },
-    { action: "fault", code: 11, offsetMs: 2444 + duration },
+    { action: "warning", code: 17, offsetMs: 2432 + delayMs + duration },
+    { action: "fault", code: 11, offsetMs: 2444 + delayMs + duration },
   ];
   const labels = {
     view: "Checkout opened",
@@ -417,6 +431,7 @@ function SampleReplay({ duration }: { duration: number }) {
   }, [index, delay, playing, end]);
   return (
     <details
+      ref={target}
       className="ah-profiler"
       onToggle={(e) => {
         if (!e.currentTarget.open) play(false);
@@ -473,7 +488,9 @@ function SampleReplay({ duration }: { duration: number }) {
 function Occurrences({
   group,
   data,
+  timings,
 }: {
+  timings: InteractionTiming[];
   group: Diagnostics["groups"][number];
   data: Diagnostics;
 }) {
@@ -487,9 +504,18 @@ function Occurrences({
     .slice(-8);
   const otherLogs = logs.filter((row) => !breadcrumbs.includes(row));
   const timeline = data.timelines.find((t) => t.trace === event.trace);
-  const request = timeline?.entries.find((e) => e.category === "http");
+  const timing = interactionTiming(data, event, timings);
+  const replayRef = useRef<HTMLDetailsElement>(null),
+    profileRef = useRef<HTMLDetailsElement>(null);
+  function jump(target: HTMLDetailsElement | null) {
+    if (!target) return;
+    target.open = true;
+    target.querySelector("summary")?.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "nearest" });
+  }
+  const replay = timing?.request && timing.operation === 1;
   const profiles = data.profiles.filter(
-    (p) => p.trace && p.trace === event.trace,
+    (p) => p.trace && p.trace === event.trace && p.release === event.release,
   );
   const peak = Math.max(...group.trend);
   const bin = (data.to - data.from) / group.trend.length;
@@ -532,6 +558,43 @@ function Occurrences({
           ))}
         </select>
       </div>
+      {timing ? (
+        <section
+          className="ah-interaction"
+          aria-label="Sample interaction timing"
+        >
+          <strong>
+            {timing.device === "mobile" ? "Mobile web" : "Desktop web"} ·{" "}
+            {timing.total} ms to paint
+          </strong>
+          <div aria-hidden="true">
+            {[timing.input, timing.network, timing.paint].map((ms, i) => (
+              <i key={i} style={{ flexGrow: ms }} />
+            ))}
+          </div>
+          <small>
+            Input {timing.input} ms · Request {timing.network} ms · Paint{" "}
+            {timing.paint} ms
+          </small>
+          <small>Error at +{timing.fault} ms · Sample timing</small>
+          {timing.profile ? (
+            <button type="button" onClick={() => jump(profileRef.current)}>
+              Open CPU profile
+            </button>
+          ) : (
+            <small>No matching profile</small>
+          )}
+          {replay ? (
+            <button type="button" onClick={() => jump(replayRef.current)}>
+              Open sample replay
+            </button>
+          ) : (
+            <small>No linked replay</small>
+          )}
+        </section>
+      ) : (
+        <small>No unique interaction timing for this occurrence.</small>
+      )}
       {event.causes.length > 0 && (
         <>
           <h3>Reported causes</h3>
@@ -589,13 +652,19 @@ function Occurrences({
           </ol>
         </>
       )}
-      {request && request.operation === 1 && (
-        <SampleReplay key={event.trace} duration={request.ms} />
+      {replay && timing && (
+        <SampleReplay
+          key={event.trace}
+          duration={timing.network}
+          delayMs={timing.input}
+          target={replayRef}
+        />
       )}
       {profiles.map((p) => (
         <ProfileView
           key={[p.trace, p.runtime, p.operation, p.release].join("/")}
           profile={p}
+          target={p === timing?.profile ? profileRef : undefined}
         />
       ))}
       <h3>Related activity</h3>
@@ -687,6 +756,7 @@ function samples(now: number) {
   }
   const links = new Map<Event, Event>();
   const observations = new Map<Event, ServiceObservation>();
+  const timings: InteractionTiming[] = [];
   function base(
     minutes: number,
     operation: number,
@@ -708,6 +778,22 @@ function samples(now: number) {
   ].entries()) {
     const trace = (i + 1).toString(16).padStart(32, "0");
     const error = base(minutes, 1, "browser");
+    const mobile = i % 2 === 1;
+    const receivedAt = error.at - 44,
+      sentAt = receivedAt - (420 + i * 17);
+    timings.push({
+      project: error.project,
+      environment: error.environment,
+      release: error.release,
+      trace,
+      operation: 1,
+      device: mobile ? "mobile" : "desktop",
+      inputAt: sentAt - (mobile ? 65 : 20),
+      sentAt,
+      receivedAt,
+      faultAt: error.at,
+      paintedAt: error.at + (mobile ? 80 : 26),
+    });
     rows.push(
       {
         ...base(minutes, 1),
@@ -869,7 +955,7 @@ function samples(now: number) {
       });
     }
   }
-  return { rows, links, observations, readings, sessions };
+  return { rows, links, observations, readings, sessions, timings };
 }
 const minute = 60000;
 
@@ -1484,6 +1570,7 @@ export default function Health({ period }: { period: number }) {
                     key={[group.id, release, period].join("/")}
                     group={group}
                     data={detail}
+                    timings={sample.timings}
                   />
                 )}
               </div>
