@@ -1,16 +1,17 @@
 // Called inside the receiver's write transaction. Keep aggregates separate
 // from expiring raw observations. No error messages or free text in history.
-import { issueID } from "./index.ts";
+import { faultNames, issueID } from "./index.ts";
 import { createHmac, hkdfSync } from "node:crypto";
 
 const limit = 10000;
 const invalid = new Error("Issue unavailable");
 const alias = (n) => Number.isSafeInteger(n) && n > 0 && n <= 65535;
-const validID = (value) =>
-  typeof value === "string" &&
-  /^(browser|node|php)-[1-9][0-9]{0,4}-(TypeError|RangeError|SyntaxError|Timeout|Exception)-(0|[1-9][0-9]{0,4})$/.test(
-    value,
-  );
+const issuePattern = new RegExp(
+  "^(browser|node|php)-[1-9][0-9]{0,4}-(" +
+    faultNames.join("|") +
+    ")-(0|[1-9][0-9]{0,4})$",
+);
+const validID = (value) => typeof value === "string" && issuePattern.test(value);
 
 export function issueLedger(db, key, scope, seal, unseal) {
   const indexKey = hkdfSync(

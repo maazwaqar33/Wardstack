@@ -56,6 +56,31 @@ $app->span(3, 'db', 81);
 $app->check(3, 'job', true, 160);
 ```
 
+## Browser and React capture
+
+Use the [browser adapter](../packages/observability/browser.ts) in an approved client application. Obtain a browser policy with **Errors** enabled and a bounded synchronous sink. Upgrade the receiving decoder and issue ledger before using the new request categories. Older receivers reject them.
+
+```tsx
+import { browserMonitor } from "./packages/observability/browser.ts";
+import { MonitoringBoundary } from "./apps/web/src/MonitoringBoundary";
+
+const app = browserMonitor(policy, acceptLine);
+const load = () => app.request(12, sendApprovedRequest);
+
+function Panel() {
+  return (
+    <MonitoringBoundary monitor={app} operation={13}
+      fallback={<p role="alert">Panel unavailable.</p>}>
+      <Summary />
+    </MonitoringBoundary>
+  );
+}
+```
+
+- Wrap only the approved request function. It runs once. The caller receives the same response or rejection reason. HTTP 400–499 and 500–599 produce `Http4xx` and `Http5xx` respectively. Thrown or rejected requests, including cancellations, produce `RequestFailed`. A status of zero is unclassified. No request arguments, exact status, response body or rejection details enter these events.
+- Use the [React boundary](../apps/web/src/MonitoringBoundary.tsx) for rendering failures. It reports only a fault category with an empty frame list and renders the supplied fallback. Remount with a new key to retry. Handle event handlers and asynchronous work separately with `app.exception(operation, error)`. Avoid reporting a wrapped request twice.
+- Supply an approved trace to `request` as its third argument or to the boundary via `trace`. Project sampling and revocation apply when reporting, including after a pending request settles. Call `app.revoke()` to stop future capture and inspect `app.counts()` for drops. The adapter installs no global hooks. The sample dashboard does not activate it.
+
 ## Accepted data
 
 Each event contains a numeric project and operation (1–65535), environment (development, staging or production), release (three dot-separated numeric components, up to six digits each), runtime (browser, node or php) and Unix milliseconds. Use stable numeric IDs from a reviewed local codebook. Never encode personal data or secrets into IDs. Where permitted, correlate an operation using a fresh, nonzero, lowercase 32-digit hexadecimal trace ID. Deployment markers do not take a trace ID. Keep the codebook private.
@@ -205,7 +230,7 @@ Reviewed 1 January 2027 against the application health guide and the implementat
 
 ### Compatibility and review gates
 
-- **Browser and React.** The TypeScript adapter requires explicit calls. React boundaries, request hooks, browser performance capture and tested version ranges are open.
+- **Browser and React.** [Explicit request and render boundaries](#browser-and-react-capture) are available. Browser performance capture and tested version ranges remain open.
 - **Node.** The optional Linux Node 24 workers require a trusted host. A local receipt does not establish authenticated network delivery.
 - **PHP.** The PHP 8.3 [adapter](../packages/observability/Monitor.php) takes a host sink. Verify supported kinds and runtime overhead independently of TypeScript.
 - **Other runtimes.** Mobile, native, desktop, game and additional server adapters are outside the current implementation. Do not claim support through a shared event format alone.

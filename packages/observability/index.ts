@@ -5,8 +5,17 @@ export type Scope = {
   release: string;
   runtime: "browser" | "node" | "php";
 };
-export type Fault =
-  "TypeError" | "RangeError" | "SyntaxError" | "Timeout" | "Exception";
+export const faultNames = Object.freeze([
+  "TypeError",
+  "RangeError",
+  "SyntaxError",
+  "Timeout",
+  "Exception",
+  "Http4xx",
+  "Http5xx",
+  "RequestFailed",
+] as const);
+export type Fault = (typeof faultNames)[number];
 type Frame = [symbol: number, line: number];
 export type Signal =
   | { kind: "error"; fault: Fault; frames: Frame[] }
@@ -68,13 +77,7 @@ export function decode(input: unknown): Event {
     case "error":
       fields.push("fault", "frames");
       ok =
-        [
-          "TypeError",
-          "RangeError",
-          "SyntaxError",
-          "Timeout",
-          "Exception",
-        ].includes(row.fault) &&
+        faultNames.includes(row.fault) &&
         Array.isArray(row.frames) &&
         row.frames.length <= 12 &&
         Array.from(row.frames).every(
