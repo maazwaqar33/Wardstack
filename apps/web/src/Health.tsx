@@ -26,6 +26,11 @@ import {
   type ReplayStep,
 } from "../../../packages/observability/diagnostics";
 import { ProjectSetup } from "./ProjectSetup";
+import {
+  ServiceSummary,
+  serviceName,
+  type SavedServiceView,
+} from "./ServiceSummary";
 import { ScheduleEditor, defaultSchedule, routes } from "./ScheduleEditor";
 import { OperationalSignals } from "./OperationalSignals";
 import "./health.css";
@@ -89,71 +94,6 @@ const books: DiagnosticWindow["books"] = ["2.7.3", "2.8.0"].flatMap(
 );
 
 type Diagnostics = ReturnType<typeof diagnostics>;
-function serviceName(id: number) {
-  return (
-    (
-      {
-        1: "Store API",
-        2: "Pricing",
-        3: "Catalog",
-        4: "Receipt worker",
-      } as Record<number, string>
-    )[id] ?? "Service " + id
-  );
-}
-
-function ServiceSummary({
-  data,
-  close,
-}: {
-  data: Diagnostics["services"];
-  close: () => void;
-}) {
-  return (
-    <section className="panel ah-checks" aria-label="Service timing">
-      <div>
-        <h2>Service timing</h2>
-        <button onClick={close}>Close timing</button>
-      </div>
-      <p>
-        Traced spans in this view, slowest p95 first. Rates use known outcomes
-        only.
-        {data.unmapped > 0 && " Unmapped spans excluded · " + data.unmapped}
-      </p>
-      {data.routes.map((r) => (
-        <article key={r.key} className="ah-route">
-          <div>
-            <b>
-              {!r.root &&
-                (r.parent ? serviceName(r.parent) : "Unknown parent") + " → "}
-              {serviceName(r.service)}
-            </b>
-            <small>
-              {operations[r.operation]} · {r.category.toUpperCase()} · {r.count}{" "}
-              spans
-            </small>
-          </div>
-          <div>
-            <b>
-              p50 {r.p50} ms · p95 {r.p95} ms
-            </b>
-            <small>
-              {r.failureRatio === null
-                ? "Failure rate unknown"
-                : (r.failureRatio * 100).toFixed(1) +
-                  "% failed (" +
-                  r.failed +
-                  "/" +
-                  r.known +
-                  ")"}
-              {r.count !== r.known && " · " + (r.count - r.known) + " unknown"}
-            </small>
-          </div>
-        </article>
-      ))}
-    </section>
-  );
-}
 
 const vitalLabels = {
   LCP: "Largest Contentful Paint",
@@ -998,6 +938,7 @@ export default function Health({ period }: { period: number }) {
     uptime: defaultSchedule("uptime", now),
   }));
   const [release, setRelease] = useState("");
+  const [views, saveViews] = useState<SavedServiceView[]>([]);
   const [environment, setEnvironment] = useState("production");
   const [selected, pick] = useState("");
   const [resolved, showResolved] = useState(false);
@@ -1207,6 +1148,13 @@ export default function Health({ period }: { period: number }) {
           </div>
           {details === "services" && (
             <ServiceSummary
+              key={environment}
+              operations={operations}
+              release={release}
+              environment={environment}
+              saved={views}
+              save={saveViews}
+              selectRelease={setRelease}
               data={detail.services}
               close={() => showDetails(null)}
             />

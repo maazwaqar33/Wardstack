@@ -308,6 +308,32 @@
 .ah-checks h2 {
   font-size: 16px;
 }
+.ah-service-options {
+  display: grid;
+  gap: 14px;
+  padding: 10px 0 14px;
+}
+.ah-service-options summary {
+  cursor: pointer;
+  color: var(--link);
+  padding: 8px 0;
+  font-size: 13px;
+}
+.ah-service-options .ah-tools {
+  gap: 16px;
+}
+.ah-service-options .ah-tools button {
+  margin: 0;
+}
+.ah-route .ah-rule {
+  font-weight: 600;
+}
+.ah-rule[data-alert="true"] {
+  color: var(--dismiss, #b52d46);
+}
+[data-theme="dark"] .ah-rule[data-alert="true"] {
+  color: #ffa0ad;
+}
 .ah-route {
   display: flex;
   gap: 8px;

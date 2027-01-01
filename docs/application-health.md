@@ -183,6 +183,12 @@ Open **Operations** in App health. The active release, environment and period ap
 
 Each family retains up to 128 series in observation order from a diagnostic batch of up to 10,000 events. Additional observations for untracked series count as omitted. This view does not store measurements, export them or start a collector.
 
+## Saved service views and alert previews
+
+Open **Checkout p95**. Choose a destination service and operation in the timing panel. **Alert preview** sets inclusive p95 latency and failure thresholds plus a minimum sample count. The initial example uses 500 ms, 5% failures and five samples. A path with too few durations stays unevaluated. With enough durations but too few known outcomes, only latency can trigger. This preview sends no notifications.
+
+**Save view** keeps the current filters, thresholds and release selection for this environment. Choose a saved view to restore them using the current time period. Each view reruns against the current observations. **Reset filters** restores the panel defaults and leaves the release filter unchanged. Select a saved view to remove it. Up to eight unique views per environment last while App health is mounted. Shared storage, user permissions and delivery remain open.
+
 ## Service relationships and latency
 
 Select **Checkout p95** to open service timing for the active period, environment and release filter. The card measures Checkout HTTP spans. The panel compares mapped traced spans across operations, slowest p95 first. The occurrence timeline uses the same service names and observed outcomes. The sample represents selected traces and cannot estimate site-wide availability.
@@ -307,8 +313,8 @@ Reviewed 1 January 2027 against the application health guide and the implementat
 | ID and workflow | Minimum input and boundary | Current evidence and remaining work | Acceptance check |
 | --- | --- | --- | --- |
 | C01 · Uptime and jobs | Approved operation, schedule, grace, duration, outcome and maintenance intervals. | Local [schedule editor](#uptime-and-job-schedule-controls) and [passive monitor evaluation](#evaluate-passive-schedules). Managed schedules and notification handoff remain open. | Simulate a missed check, planned maintenance, escalation and recovery. Distinguish unknown coverage. |
-| C02 · Search and dashboards | Scoped aggregates and validated filter definitions. Recheck access before each query. | Sample views and filters. Shared application dashboards, saved queries and export controls are open. | Switch deployments and confirm old data, cached counts and shortcuts disappear. |
-| C03 · Alerts and integrations | Bounded rule, approved destination alias and delivery result. No raw telemetry in notifications. | Local routing decisions. Phase 1 incident delivery is separate. Application delivery and integrations are open. | Deduplicate repeated failures, simulate a failed route and verify one recovery alert. |
+| C02 · Search and dashboards | Scoped aggregates and validated filter definitions. Recheck access before each query. | Local [saved filters](#saved-service-views-and-alert-previews). Shared dashboards, query storage and export controls are open. | Switch deployments and confirm old data, cached counts and shortcuts disappear. |
+| C03 · Alerts and integrations | Bounded rule, approved destination alias and delivery result. No raw telemetry in notifications. | Local thresholds and routing decisions. Phase 1 incident delivery is separate. Application delivery and integrations are open. | Deduplicate repeated failures, simulate a failed route and verify one recovery alert. |
 | C04 · Administration | Membership, roles, scope, quotas and audit metadata. Restrict administrative changes to approved actors. | Open for application projects. Installation roles alone do not grant app data access. | Revoke one project, verify other scopes remain independent and review audit entries. |
 | C05 · Instrumentation health | Last accepted and attempted times, loss counters and explicit project status. | Sample empty state. Distinguish never enabled, delayed, disconnected and healthy deployments. | Stop an adapter during normal traffic. Show missing signals independently of reported errors. |
 
