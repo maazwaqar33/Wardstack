@@ -40,6 +40,7 @@ import {
 import { Activity, Coverage, Metrics } from "./Charts";
 import { DeliveryExamples, useSampleDelivery } from "./Delivery";
 import { AccessReviews } from "./AccessReviews";
+import { EmergencyPreview } from "./EmergencyPreview";
 import { CaseTimeline } from "./CaseTimeline";
 import { EndpointReview } from "./EndpointReview";
 import { sampleReviews, matches } from "./reviewData";
@@ -236,6 +237,7 @@ function App() {
   const active = incidents.filter((i) => activeCase(log, i.id));
   const [empty, setEmpty] = useState(false);
   const [disconnected, setDisconnected] = useState(false);
+  const [revokedPhone, revokePhone] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
   const data = series(period);
@@ -646,7 +648,23 @@ function App() {
           </>
         );
       case "reviews":
-        return <AccessReviews sample={reviews} change={setReviews} />;
+        return (
+          <AccessReviews
+            sample={reviews}
+            change={setReviews}
+            emergency={
+              <EmergencyPreview
+                revoked={revokedPhone}
+                revoke={revokePhone}
+                unavailable={empty || disconnected}
+                total={active.length}
+                critical={
+                  active.filter((item) => item.level === "Critical").length
+                }
+              />
+            }
+          />
+        );
       case "health":
         return (
           <>

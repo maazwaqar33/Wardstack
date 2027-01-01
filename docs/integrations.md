@@ -340,6 +340,19 @@ In **Access reviews → Application and database roles**, select **Preview chang
 
 Execution, rollback, last-admin verification, service continuity checks and actual approval separation require independently approved operational work. No change or recovery commands are generated.
 
+## Mobile emergency access preview
+
+Open **Access reviews → Mobile emergency access** on the sample dashboard. A fictional registered duty phone with a verified reviewer and private connection can display the sample site's active and critical incident counts for 60 seconds. The example exposes no evidence, names, tokens, decisions or exports. Changing scenarios, hiding the page, closing the panel, losing connectivity or selecting **Revoke sample phone** closes the view. Local revocation lasts across panel changes until **Reset example** or page reload. The browser timer demonstrates a design choice only.
+
+This component lives in the sample entry point. The owner console has no emergency endpoint. A working device enrollment for ordinary inventory access confers no emergency privileges.
+
+Before production consideration, require the following evidence.
+
+1. A separately approved device and operator with minimal location scope, private connectivity, recent passkey verification, a device-bound key where available, and a short server-enforced deadline. Check authority on every read and fail closed on uncertainty.
+2. A server-side revocation path that immediately denies new reads, ends active access and invalidates pending approvals. Record grants, denials, expiry and revocation in the audit history. Exclude sensitive content from caches, notifications and logs.
+3. A lost-device exercise with independent revocation, review of recent access, verified removal and fresh enrollment for any replacement. Keep offline access disabled. Confirm retirement of old credentials and privacy of app switching and lock screens on supported devices.
+4. Any future consequential request needs a separate signed, scoped approval design and independent review. This preview has no action channel.
+
 ### Compare Linux account snapshots
 
 Open **Access reviews → Compare Linux accounts**. The sample dashboard shows a built-in example. The owner console accepts two approved, de-identified files from the same source. Choose the earlier snapshot first, then the later one. Results appear automatically. **New admins** filters to confirmed additions or a change from no admin rights to admin rights. **Clear files** and closing the comparison discard the selected inputs and results.

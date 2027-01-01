@@ -23,7 +23,11 @@ import type { Scope } from "./grants";
 import "./reviews.css";
 
 type Source =
-  | { sample: Sample; change: (data: Sample) => void }
+  | {
+      sample: Sample;
+      change: (data: Sample) => void;
+      emergency?: React.ReactNode;
+    }
   | { expired: () => void; scope: Scope; approveAccounts: Approval };
 const tabs: View[] = ["due", "flagged", "all"];
 function status(a: Agent) {
@@ -325,6 +329,7 @@ export function AccessReviews(props: Source) {
     : ledger;
   return (
     <div className="access-reviews">
+      {"sample" in props && props.emergency}
       <AccountSnapshots owner={"scope" in props ? props : undefined} />
       <GrantReview scope={"scope" in props ? props.scope : undefined} />
       <IdentitySources

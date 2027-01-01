@@ -1,0 +1,33 @@
+.emergency-demo select {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+.emergency-demo [role="status"] {
+  margin-block: 10px;
+}
+.emergency-context {
+  background: var(--soft);
+  padding: 12px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.emergency-context b {
+  display: inline-flex;
+  align-items: center;
+  color: var(--review-ink);
+  gap: 6px;
+}
+.emergency-context strong, .emergency-context small { flex-basis: 100%; }
+.emergency-context strong { font-size: 16px; }
+.emergency-context span, .emergency-context small { color: var(--muted); font-size: 12px; }
+.emergency-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.emergency-actions button { flex: 1 1 148px; }
+.access-reviews .emergency-demo :is(button,select) { min-height: 44px; }
+.access-reviews .emergency-demo .revoke-example {
+  border: 1px solid var(--review-line);
+  color: var(--review-alert);
+}
