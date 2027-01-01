@@ -4,9 +4,9 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development.** Module test
 
 ## Contributor handoff
 
-See the [integration history](#integration-history) for incoming branch changes and follow-up work on `main`.
+See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Incident review.** The latest implementation is [1.48b](#dismissal-reason-filter--1-january-2027). **Next proposed implementation · [1.49a, find unassigned incidents and inactive assignments](#pick-up-149a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Incident review.** The latest implementation is [1.49a](#assignment-review--1-january-2027). **Next proposed implementation · [1.49b, assign from the owner incident list](#pick-up-149b).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -63,18 +63,20 @@ See the [integration history](#integration-history) for incoming branch changes 
 | 1.48a · [Dismissal reasons](incidents.md#dismissal-reasons) | Implemented, acceptance pending | Owners see the current dismissal reason or an explicit unavailable label in the list and detail. Deploy access before web. |
 | 1.48b · [Dismissal reason filter](incidents.md#filter-by-dismissal-reason) | Implemented, acceptance pending | Filter dismissed cases by their current reason across pages. Deploy access before web. |
 | 1.48c · Dismissal review acceptance | Deferred | Verify [reason labels](#dismissal-reasons--1-january-2027) and [filtering](#dismissal-reason-filter--1-january-2027) across reopening, pagination, retention and restore. |
-| 1.49a · Assignment review | Proposed next | Help owners find active incidents with no assignee or an operator who no longer has permission to view the case. |
+| 1.49a · [Assignment review](incidents.md#filter-by-assignment) | Implemented, acceptance pending | Filter unassigned and inactive assignments separately across active incident pages. Deploy access before web. |
+| 1.49b · Assign from the owner incident list | Proposed next | Let owners assign or reassign a single active incident without navigating away from the filtered list. |
+| 1.49c · Assignment review acceptance | Deferred | Verify [filtering and permission changes](#assignment-review--1-january-2027), assignment actions, page boundaries, operator isolation and keyboard return. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 1.49a
+### Pick up 1.49b
 
-1. Extend the [owner incident list](../internal/access/incidents.go) with distinct filters for unassigned incidents and inactive assignments in Open, In review and Blocked. Reuse the existing operator permission check for the same workspace and location.
-2. Apply the filter before pagination, keep it in the scoped cursor and support the existing delivery failure filter. Preserve assignment permissions, decisions, history and the separate operator view.
-3. In [Incident review](../apps/web/src/OwnerResponses.tsx), distinguish missing assignments from inactive ones. Keep reassignment in the existing case controls. Clear the filter when leaving active states and preserve keyboard focus on return.
-4. Update the [assignment guide](incidents.md#scoped-assignment) and tracker. When testing resumes, cover revocation, re-enrollment, reassignment, stale pages, closing and reopening, scope isolation and narrow screens.
+1. In the [owner incident list](../apps/web/src/OwnerResponses.tsx), offer a compact assignment action beside the existing decision control for active cases. Keep bulk selection separate and avoid placing a button inside the case link.
+2. Load the selected case and its eligible operators only on demand. Check ID, version and state before reusing the detail assignment form. Preserve the [existing grant and version checks](../internal/access/assignments.go).
+3. After a change, refresh the filtered list and return focus to the case or the assignment filter. Handle stale permissions, conflicts, cancellation, missing candidates and session expiry. Keep assignment independent of review and notification delivery.
+4. Update the [assignment guide](incidents.md#scoped-assignment) and tracker. Keep operator summaries and sample data separate. Defer acceptance to 1.49c.
 
 | Area | Entry point |
 | --- | --- |
@@ -96,7 +98,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 
 ## Integration history
 
-| Date | Source | Base → tip | Changes on main | Outstanding work |
+| Date | Source | Base → tip | Integrated changes | Outstanding work |
 | --- | --- | --- | --- | --- |
 | 31 December 2026 | `ui/accessible-incident-review` | [`23764c1`](https://github.com/maazwaqar33/Wardstack/commit/23764c1a9f16e272f00954645fc09ab4fa506eee) → [`076b1fd`](https://github.com/maazwaqar33/Wardstack/commit/076b1fd4fe4905036d7b1f0b8b1b452e54a4f350) | Fast-forwarded [12 commits](https://github.com/maazwaqar33/Wardstack/compare/23764c1a9f16e272f00954645fc09ab4fa506eee...076b1fd4fe4905036d7b1f0b8b1b452e54a4f350). Owner rehearsal rechecks (1.35b), collector health and permissions (1.36a–b), reporting gaps and evidence (1.37a–b), delivery failures and route history (1.38a–b), attempt and incident evidence (1.39a–b), pagination and lookup (1.41a–b), incident delivery details (1.42a). | Module acceptance deferred. Keep the original commits for review. |
 | 31 December 2026 | `main` | [`076b1fd`](https://github.com/maazwaqar33/Wardstack/commit/076b1fd4fe4905036d7b1f0b8b1b452e54a4f350) → [`c28670e`](https://github.com/maazwaqar33/Wardstack/commit/c28670e96cda310137631eace7b8774744b7533e) | [1.42b](#delivery-failures-in-the-incident-list--31-december-2026) adds the owner list indicator and aligns report ordering with current route outcomes. | Deploy access and web together. Acceptance deferred under 1.42c. Follow-up in [1.43a](#owner-incident-failure-filter--31-december-2026). |
@@ -111,7 +113,9 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `main` | [`1d42176`](https://github.com/maazwaqar33/Wardstack/commit/1d421763fbcc33f907d01ff79ddbf3c24b75c3f5) → [`f2085a0`](https://github.com/maazwaqar33/Wardstack/commit/f2085a015307c36d7872839e2fcb1a380b0353b6) | [1.47a](#independent-failure-alerts--1-january-2027) adds optional persistent failure and recovery alerts with separate credentials and durable retry state. No incoming branch changes. | Leave the sender disabled until [receiver setup and reconciliation](notifications.md#independent-failure-alerts) are approved. Acceptance deferred. Follow-up in [1.47b](#local-alert-status--1-january-2027). |
 | 1 January 2027 | `main` | [`ebb9cf9`](https://github.com/maazwaqar33/Wardstack/commit/ebb9cf9f8f9ea96f73557842b421a6a09dc29e3c) → [`50c145a`](https://github.com/maazwaqar33/Wardstack/commit/50c145aa88a22371741c97de232aaf89b77c6798) | [1.47b](#local-alert-status--1-january-2027) adds read-only episode and retry inspection with an offline Compose profile. No incoming branch changes. | Update the sender binary and Compose file together. No migration or grants required. Acceptance deferred under 1.47c. Follow-up in [1.48a](#dismissal-reasons--1-january-2027). |
 | 1 January 2027 | `main` | [`8dd5bdd`](https://github.com/maazwaqar33/Wardstack/commit/8dd5bddbb66c682fa4a3b515d00b6bb7547de48f) → [`f7909af`](https://github.com/maazwaqar33/Wardstack/commit/f7909afd49a71b9899fcabf17b521f6dc214750e) | [1.48a](#dismissal-reasons--1-january-2027) shows the current dismissal reason in the owner list and detail. No incoming branch changes. | Deploy access before web. No migration or grant changes. Acceptance deferred. Follow-up in [1.48b](#dismissal-reason-filter--1-january-2027). |
-| 1 January 2027 | `main` | [`974d7c3`](https://github.com/maazwaqar33/Wardstack/commit/974d7c37da590a377bd8de0b9f503f7296e47f2e) → [`5129159`](https://github.com/maazwaqar33/Wardstack/commit/51291596c16c3882f2a2acba62b689cac5bfd0b1) | [1.48b](#dismissal-reason-filter--1-january-2027) filters dismissed incidents by their current reason across all matching pages. No incoming branch changes. | Deploy access before web. No migration or grant changes. Acceptance deferred under 1.48c. Next proposal is [1.49a, assignment review](#pick-up-149a). |
+| 1 January 2027 | `main` | [`974d7c3`](https://github.com/maazwaqar33/Wardstack/commit/974d7c37da590a377bd8de0b9f503f7296e47f2e) → [`5129159`](https://github.com/maazwaqar33/Wardstack/commit/51291596c16c3882f2a2acba62b689cac5bfd0b1) | [1.48b](#dismissal-reason-filter--1-january-2027) filters dismissed incidents by their current reason across all matching pages. No incoming branch changes. | Deploy access before web. No migration or grant changes. Acceptance deferred under 1.48c. Follow-up in [1.49a](#assignment-review--1-january-2027). |
+| 1 January 2027 | `origin/main` → `ui/accessible-incident-review` | [`076b1fd`](https://github.com/maazwaqar33/Wardstack/commit/076b1fd4fe4905036d7b1f0b8b1b452e54a4f350) → [`8c2ba61`](https://github.com/maazwaqar33/Wardstack/commit/8c2ba61eda45f00e3d308e759927a690bcfce65d) | Fast-forwarded [26 commits](https://github.com/maazwaqar33/Wardstack/compare/076b1fd4fe4905036d7b1f0b8b1b452e54a4f350...8c2ba61eda45f00e3d308e759927a690bcfce65d) through 1.48b, including delivery failure filters, monitoring, local alerts and dismissal review. | Existing rollout and acceptance steps remain open. |
+| 1 January 2027 | `ui/accessible-incident-review` | [`8c2ba61`](https://github.com/maazwaqar33/Wardstack/commit/8c2ba61eda45f00e3d308e759927a690bcfce65d) → [`661f462`](https://github.com/maazwaqar33/Wardstack/commit/661f462234c6d115bfa748f03a3d345131f61e9b) | [1.49a](#assignment-review--1-january-2027) adds assignment filters for active owner incidents. | Deploy access before web. Acceptance under 1.49c. Next is [inline assignment](#pick-up-149b). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -133,7 +137,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [assignment review](#pick-up-149a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [assignment from the incident list](#pick-up-149b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -150,7 +154,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | --- | --- | --- | --- |
 | 1 | 1A · Owner and operator access | Guided setup, source permissions, operator invitations, device registration, inventory roles and scheduled account review | Verify scope and role limits, recovery, expiry, source permissions, revocation, account export approvals, evidence gaps and re-enrollment after restore |
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, collector health, reading coverage, reporting history, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
-| 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, dismissal reasons and filtering, blocking, resuming review, scoped assignments, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
+| 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, dismissal reasons and filtering, blocking, resuming review, scoped assignments and assignment filters, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
 | 4 | 1D · Delivery and response | Paginated reports, exact incident lookup, incident list failure indicators, current delivery in incident details, route history, attempt and incident evidence, failed route counts and incident filter, isolated monitoring reader, independent failure alerts and local status, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify monitoring grants and exit codes, scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, timing, delivery review, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
@@ -416,6 +420,14 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Assignment review · 1 January 2027
+
+Milestone 1.49a adds [assignment filters](incidents.md#filter-by-assignment) to Open, In review and Blocked. The [owner list query](../internal/access/incidents.go) checks missing assignments separately from recorded assignments whose original operator grant is no longer active. The same workspace, location, name, grant and registration checks determine both the filter and the row label. Filtering happens before pagination, including the extra row used to decide whether another page exists.
+
+The [owner console](../apps/web/src/OwnerResponses.tsx) supports combining assignment and delivery failures. It clears selected cases and resets pagination on filter changes, clears assignment filters on closed states and rejects results that disagree with the filter. Returning from a case restores focus to the row or the selected assignment filter. Assignment changes still use the existing case controls.
+
+Deploy access before web. No migration, new grant or change to operator summaries is required. Acceptance remains deferred under 1.49c. Cover revoked and reissued grants, same-name registration, reassignment, clearing, closing and reopening, combined filters, invalid parameters, cursor isolation, stale pages, query cost, keyboard return and narrow screens. Verified totals are unchanged.
 
 ## Dismissal reason filter · 1 January 2027
 
