@@ -25,11 +25,17 @@ Reloading resets sample decisions. **Blocked** describes the review only and has
 
 ## Navigate incidents in detail
 
-Open a case from a page with multiple incidents in owner **Incident review**. Use **Previous incident** or **Next incident** beside **Back** to move through that page. The position, for example **2 of 10**, follows the order when you opened the list item. Navigation stops at each end. Direct number lookups, delivery links and bulk result links open a single case.
+Open a case from the list in owner **Incident review**. Use **Previous incident** or **Next incident** beside **Back** to move through matching cases. The position, for example **Page 2 · 2 of 10**, follows the order when you opened that page. Direct number lookups, delivery links and bulk result links open a single case.
 
 The console reads each case again before displaying its details. If a case has changed elsewhere, return to the list to see the latest version. Saving a decision updates the case in this review sequence. Moving to another incident discards unsaved choices. Navigation pauses while a save is pending.
 
-**Back** or **Escape** reloads your filtered page. Focus returns to the last incident viewed, or to a filter or search if that case has left the page.
+**Back** or **Escape** reloads your current filtered page. Focus returns to the last incident viewed, or to a filter or search if that case has left the page.
+
+### Cross-page incident navigation
+
+At a page boundary the arrow takes you to the first incident on the next page or the last incident on the preceding page. The console requests the adjacent page only when you choose that arrow. It uses the same filters and checks the current case version before showing details.
+
+If the page is empty or cannot be read, your original page remains selected. Retry the arrow or return to the list and refresh. **Back** cancels a pending page request. Page contents can change as other users work.
 
 ## Copy an incident number
 

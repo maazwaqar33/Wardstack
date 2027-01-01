@@ -192,6 +192,82 @@ function selectedOperator(assignment: string) {
   return assignment.startsWith("@") ? assignment.slice(1) : "";
 }
 
+async function readPage(
+  filter: Filter,
+  after: string | undefined,
+  signal: AbortSignal,
+  expired: () => void,
+) {
+  const assignee = selectedOperator(filter.assignment);
+  const params = new URLSearchParams(matchingQuery(filter));
+  params.set("limit", "10");
+  if (assignee) params.set("assignee", assignee);
+  else if (filter.assignment) params.set("assignment", filter.assignment);
+  if (filter.dismissalReason)
+    params.set("dismissal_reason", filter.dismissalReason);
+  const data = await readCases<Page>(
+    after ? "cursor=" + encodeURIComponent(after) : params.toString(),
+    signal,
+    expired,
+  );
+  signal.throwIfAborted();
+  if (
+    !Array.isArray(data.incidents) ||
+    data.incidents.length > 10 ||
+    data.incidents.some(
+      (row) =>
+        row.state !== filter.state ||
+        !row.id ||
+        typeof row.version !== "string" ||
+        !row.version ||
+        incidentNumber("#" + row.id) !== row.id,
+    ) ||
+    (data.next !== undefined &&
+      (typeof data.next !== "string" || !data.next || data.next === after))
+  )
+    throw Error();
+  if (
+    filter.assignment &&
+    data.incidents.some((row) =>
+      assignee
+        ? assignmentStatus(row) !== "assigned" || row.assignee !== assignee
+        : assignmentStatus(row) !== filter.assignment,
+    )
+  )
+    throw new PreviewError(
+      "Couldn’t verify assignments. Refresh or choose All assignments.",
+    );
+  if (
+    filter.dismissalReason &&
+    data.incidents.some(
+      (row) =>
+        row.state !== "dismissed" ||
+        row.dismissal_reason !== filter.dismissalReason,
+    )
+  )
+    throw new PreviewError(
+      "Couldn’t verify dismissal reasons. Refresh or choose All reasons.",
+    );
+  if (
+    filter.failuresOnly &&
+    data.incidents.some(
+      (row) => row.delivery_failed !== true || row.state !== filter.state,
+    )
+  )
+    throw new PreviewError(
+      "Couldn’t verify delivery failures. Refresh the list or clear the filter.",
+    );
+  return data;
+}
+
+function caseLinks(page: Page): CaseLink[] {
+  return page.incidents.map(({ id, state, version }) => ({
+    id,
+    state,
+    version,
+  }));
+}
+
 function AssignmentLabel({ row }: { row: Case }) {
   if (!isActive(row.state)) return null;
   switch (assignmentStatus(row)) {
@@ -384,6 +460,7 @@ type CaseTarget = (
 ) & {
   fromSearch?: boolean;
   siblings?: CaseLink[];
+  nextPage?: string;
 };
 export function OwnerResponses({
   expired,
@@ -414,6 +491,9 @@ export function OwnerResponses({
   const [saving, busy] = useState(false);
   const [revision, update] = useState(0);
   const sending = useRef<AbortController | null>(null);
+  const pageRequest = useRef<AbortController | null>(null);
+  const [changingPage, setChangingPage] = useState(false);
+  const [pageNotice, setPageNotice] = useState("");
   const expiredRef = useRef(expired);
   const heading = useRef<HTMLDivElement>(null);
   const searchField = useRef<HTMLInputElement>(null);
@@ -442,7 +522,13 @@ export function OwnerResponses({
       ? label
       : label + " (" + count.toLocaleString() + ")";
   }
-  useEffect(() => () => sending.current?.abort(), []);
+  useEffect(
+    () => () => {
+      sending.current?.abort();
+      pageRequest.current?.abort();
+    },
+    [],
+  );
   const readAssignment = useCallback(
     async (id: string, signal: AbortSignal) => {
       try {
@@ -466,12 +552,14 @@ export function OwnerResponses({
     update((n) => n + 1);
   }
   function openCase(link: CaseTarget, moving = false) {
+    setPageNotice("");
     setLookup("");
     editAssignment("");
     select([]);
     pick({
       fromSearch: target?.fromSearch,
       siblings: target?.siblings,
+      nextPage: target?.nextPage,
       ...link,
     });
     show(null);
@@ -482,12 +570,9 @@ export function OwnerResponses({
   }
   function openRow(index: number) {
     // Keep the order of this page, but never navigate using cached case data.
-    const siblings = rows.map(({ id, state, version }) => ({
-      id,
-      state,
-      version,
-    }));
-    openCase({ ...siblings[index], siblings });
+    if (!page) return;
+    const siblings = caseLinks(page);
+    openCase({ ...siblings[index], siblings, nextPage: page.next });
   }
   function finishBulk(items: BulkResult[]) {
     report(items);
@@ -524,6 +609,10 @@ export function OwnerResponses({
   function back() {
     if (!target || saving) return;
     if (linked) return linked.back();
+    pageRequest.current?.abort();
+    pageRequest.current = null;
+    setChangingPage(false);
+    setPageNotice("");
     restore.current = target.fromSearch ? "search" : target.id;
     pick(null);
     show(null);
@@ -568,56 +657,13 @@ export function OwnerResponses({
             );
           show(data);
         } else {
-          const params = new URLSearchParams(matching);
-          params.set("limit", "10");
-          if (assignee) params.set("assignee", assignee);
-          else if (filter.assignment)
-            params.set("assignment", filter.assignment);
-          if (filter.dismissalReason)
-            params.set("dismissal_reason", filter.dismissalReason);
-          const data = await readCases<Page>(
-            after ? "cursor=" + encodeURIComponent(after) : params.toString(),
+          const data = await readPage(
+            filter,
+            after,
             signal,
             expiredRef.current,
           );
-          if (signal.aborted) return;
-          if (!Array.isArray(data.incidents)) throw Error();
-          if (
-            filter.assignment &&
-            data.incidents.some(
-              (row) =>
-                row.state !== filter.state ||
-                (assignee
-                  ? assignmentStatus(row) !== "assigned" ||
-                    row.assignee !== assignee
-                  : assignmentStatus(row) !== filter.assignment),
-            )
-          )
-            throw new PreviewError(
-              "Couldn’t verify assignments. Refresh or choose All assignments.",
-            );
-          if (
-            filter.dismissalReason &&
-            data.incidents.some(
-              (row) =>
-                row.state !== "dismissed" ||
-                row.dismissal_reason !== filter.dismissalReason,
-            )
-          )
-            throw new PreviewError(
-              "Couldn’t verify dismissal reasons. Refresh or choose All reasons.",
-            );
-          if (
-            filter.failuresOnly &&
-            data.incidents.some(
-              (row) =>
-                row.delivery_failed !== true || row.state !== filter.state,
-            )
-          )
-            throw new PreviewError(
-              "Couldn’t verify delivery failures. Refresh the list or clear the filter.",
-            );
-          setPage(data);
+          if (!signal.aborted) setPage(data);
         }
       } catch (err) {
         if (!signal.aborted)
@@ -633,10 +679,17 @@ export function OwnerResponses({
       window.clearTimeout(t);
       controller.abort();
     };
-  }, [target, filter, after, revision, matching]);
+  }, [target, filter, after, revision]);
 
   async function save(record: Case, choice: Choice, onConflict?: () => void) {
-    if (sending.current || error || selected.length || bulk) return;
+    if (
+      sending.current ||
+      pageRequest.current ||
+      error ||
+      selected.length ||
+      bulk
+    )
+      return;
     const inline =
       !target && (choice.action === "assign" || choice.action === "unassign");
     if (inline && assigning !== record.id) return;
@@ -748,10 +801,60 @@ export function OwnerResponses({
   const rows = page?.incidents ?? [];
   const siblings = target?.siblings ?? [];
   const position = siblings.findIndex((item) => item.id === target?.id);
-  function move(offset: -1 | 1) {
+  const navigationBusy = saving || changingPage || (!detail && !error);
+  const canGoBack = position > 0 || !!after;
+  const canGoForward = position < siblings.length - 1 || !!target?.nextPage;
+  async function move(offset: -1 | 1) {
+    if (
+      !target ||
+      position < 0 ||
+      navigationBusy ||
+      sending.current ||
+      pageRequest.current
+    )
+      return;
     const adjacent = siblings[position + offset];
-    if (position < 0 || !adjacent || saving || sending.current) return;
-    openCase(adjacent, true);
+    if (adjacent) return openCase(adjacent, true);
+    if (offset === 1 ? !target.nextPage : !after) return;
+    const trail =
+      offset === 1 && target.nextPage
+        ? [...cursor, target.nextPage]
+        : cursor.slice(0, -1);
+    const controller = new AbortController();
+    pageRequest.current = controller;
+    setChangingPage(true);
+    setPageNotice("");
+    try {
+      const next = await readPage(
+        filter,
+        trail.at(-1),
+        controller.signal,
+        expiredRef.current,
+      );
+      if (controller.signal.aborted) return;
+      const links = caseLinks(next);
+      const destination = links.at(offset === 1 ? 0 : -1);
+      if (!destination || destination.id === target.id) {
+        setPageNotice(
+          "The matching list changed. Return to the list and refresh.",
+        );
+        return;
+      }
+      setCursor(trail);
+      openCase({ ...destination, siblings: links, nextPage: next.next }, true);
+    } catch (err) {
+      if (!controller.signal.aborted)
+        setPageNotice(
+          err instanceof PreviewError
+            ? err.message
+            : "Couldn’t load that page. Try again.",
+        );
+    } finally {
+      if (pageRequest.current === controller) {
+        pageRequest.current = null;
+        setChangingPage(false);
+      }
+    }
   }
   const canNavigate = !target && !saving && !assigning && !bulk;
   const canFocusResult =
@@ -854,25 +957,41 @@ export function OwnerResponses({
                   ? "search"
                   : states[filter.state].toLowerCase()}
             </button>
-            {position >= 0 && siblings.length > 1 && (
-              <div role="group" aria-label="Incidents on this page">
+            {position >= 0 && (canGoBack || canGoForward) && (
+              <div role="group" aria-label="Matching incidents">
                 <button
                   type="button"
-                  title="Previous incident"
-                  aria-label="Previous incident"
-                  aria-disabled={saving || position === 0}
+                  title={
+                    position === 0 && after
+                      ? "Last incident on previous page"
+                      : "Previous incident"
+                  }
+                  aria-label={
+                    position === 0 && after
+                      ? "Last incident on previous page"
+                      : "Previous incident"
+                  }
+                  aria-disabled={navigationBusy || !canGoBack}
                   onClick={() => move(-1)}
                 >
                   <ChevronLeft size={17} aria-hidden="true" />
                 </button>
                 <span role="status" aria-atomic="true">
-                  {position + 1} of {siblings.length}
+                  Page {cursor.length + 1} · {position + 1} of {siblings.length}
                 </span>
                 <button
                   type="button"
-                  title="Next incident"
-                  aria-label="Next incident"
-                  aria-disabled={saving || position === siblings.length - 1}
+                  title={
+                    position === siblings.length - 1 && target.nextPage
+                      ? "First incident on next page"
+                      : "Next incident"
+                  }
+                  aria-label={
+                    position === siblings.length - 1 && target.nextPage
+                      ? "First incident on next page"
+                      : "Next incident"
+                  }
+                  aria-disabled={navigationBusy || !canGoForward}
                   onClick={() => move(1)}
                 >
                   <ChevronRight size={17} aria-hidden="true" />
@@ -881,6 +1000,8 @@ export function OwnerResponses({
             )}
           </div>
         )}
+        {changingPage && <div role="status">Loading matching incidents…</div>}
+        {pageNotice && <div role="alert">{pageNotice}</div>}
         {notice && (
           <div role="status" className="success">
             {notice}
@@ -1287,7 +1408,7 @@ export function OwnerResponses({
           aria-label="Loading incident data"
         />
       )}
-      {detail && c && (
+      {!changingPage && detail && c && (
         <>
           <h2>
             {rules[c.rule]} · {states[c.state]}
