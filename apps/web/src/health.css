@@ -413,6 +413,41 @@
   padding: 4px 0;
   color: var(--body);
 }
+.ws-mail {
+  font-size: 13px;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: center;
+}
+.ws-mail caption {
+  text-align: left;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.ws-mail th, .ws-mail td {
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+  padding: 7px 2px;
+}
+.ws-mail th:first-child {
+  text-align: left;
+}
+.ws-report {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.ws-report select {
+  border: 1px solid var(--border);
+  color: var(--body);
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 8px;
+  max-width: 100%;
+  min-height: 38px;
+}
 .ws-network {
   padding-inline: 18px;
 }

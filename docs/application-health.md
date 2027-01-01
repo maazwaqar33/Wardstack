@@ -206,6 +206,14 @@ The [traffic comparison](../packages/observability/network.ts) uses one validate
 
 These are example thresholds. Missing or partial input stays unclassified. An expected busy hour retains its check failures and timeouts. Counts come from the same project, environment and period across releases. Identical simultaneous check-ins count once and conflicting results are rejected. An hour with no checks has unknown availability. A correlation does not establish cause. No traffic controls or external notices are enabled.
 
+## Mail authentication and reports
+
+Open **Mail review** in the App health toolbar. The sample uses one approved production gateway across releases. Review separate pass, fail and unknown counts for SPF, DKIM and DMARC. Filter by **Held** or **Reported**. To flag an item choose a reason and select **Report**. **Withdraw report** removes the local reason. Reports last while this environment stays mounted. They do not change the gateway outcome.
+
+The [metadata reader](../packages/observability/mail.ts) accepts independently authorized project, environment and gateway aliases, a time window up to 31 days, and up to 2,000 item records and 2,000 coded reports. The start is inclusive and the end exclusive. References are numeric and scoped to this source. Each item has a timestamp, three normalized authentication results, a gateway warning category and its held, delivered or rejected outcome. Matching duplicates count once. Conflicts and reports without matching evidence invalidate the batch.
+
+Statuses are supplied by the gateway. A user report and an impersonation warning are separate signals. Neither authorizes delivery. No sender or recipient address, message, subject, header, attachment, URL or mailbox credential enters the sample. Live gateway authorization, normalization, audit and retention controls remain separate work.
+
 ## Approved report coverage
 
 In **Compare releases**, expand **Report coverage** for the selected release. The synthetic Store API register covers a website, an API and two containers. Each resource shows its numeric owner, expected source, item count and available report dates. The header counts only unexpired reports with all expected items.

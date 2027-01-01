@@ -37,6 +37,7 @@ import {
 import { ScheduleEditor, defaultSchedule, routes } from "./ScheduleEditor";
 import { OperationalSignals } from "./OperationalSignals";
 import { NetworkSummary } from "./NetworkSummary";
+import { MailReview } from "./MailReview";
 import "./health.css";
 
 const operations: Record<number, string> = {
@@ -1084,6 +1085,12 @@ export default function Health({ period }: { period: number }) {
           <option>2.7.3</option>
         </select>
         <ProjectSetup />
+        <MailReview
+          key={environment}
+          environment={scopeWindow.environment}
+          from={scopeWindow.from}
+          to={scopeWindow.to}
+        />
         {deploy && (
           <span>
             <GitBranch size={15} />v{deploy.release} deployed {age(deploy.at)}
