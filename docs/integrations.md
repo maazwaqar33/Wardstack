@@ -134,6 +134,26 @@ Revoked sources leave the active list. Redeeming a replacement certificate inval
 | flag | `unknown_owner`, `unexpected` or `missing_evidence` |
 | recheck | `follow_up` for an active flagged schedule |
 
+### Read-only identity sources
+
+Open **Access reviews → Directory and local accounts**. The dashboard uses synthetic aliases. In the owner console, choose two approved exports and confirm their source IDs and link authorization. Results stay in the tab. **Needs review** highlights unlinked records, unknown owners, inconsistent account types and uncertain or differing states. A missing record in a partial snapshot is inconclusive. Review both timestamps because the exports may differ in age.
+
+#### Permission and removal checklist
+
+- [ ] Confirm workspace, location, two distinct authorized source IDs, comparison purpose and the permitted identity mapping with the data owner. Use a read-only export role. Do not grant password, key material, mailbox or directory write access.
+- [ ] Verify both exports' provenance outside the application. Strip names, email addresses, paths, raw identifiers and authentication data. Keep the private alias map outside Wardstack.
+- [ ] Select a directory `.wsd` file and the corresponding local [WSA1 snapshot](#compare-linux-account-snapshots). Approve this pair and choose **Compare accounts**. Changing either file or ID clears the result and approval.
+- [ ] After review, select **Clear files** or close the comparison. This invalidates pending reads and discards selections and results. Revoke export permissions and remove retained copies according to the approved retention and hold policy. No scheduled or remote connector is installed.
+
+The [WSD1 reader](../apps/web/src/directorySnapshot.ts) uses the same ASCII, ID, timestamp, completeness and size restrictions as WSA1. Use these comma-separated fields without quoting or spaces.
+
+| Record | Fields in order |
+| --- | --- |
+| Header | `WSD1`, workspace, location, directory source, local source, UTC timestamp, `complete` or `partial`, exact row count |
+| Identity | Identity alias, local account alias or `-` when unlinked, `person` or `service`, `enabled` or `locked` or `unknown`, responsible owner alias or `-` |
+
+Each identity and each supplied local link must be unique. Resolve multi-account relationships outside this one-to-one comparison. Equal numeric aliases alone never establish a link. The file readers validate structure and scope only. They do not authenticate an exporter, store account data on a server, schedule reads or modify access.
+
 ### Compare Linux account snapshots
 
 Open **Access reviews → Compare Linux accounts**. The sample dashboard shows a built-in example. The owner console accepts two approved, de-identified files from the same source. Choose the earlier snapshot first, then the later one. Results appear automatically. **New admins** filters to confirmed additions or a change from no admin rights to admin rights. **Clear files** and closing the comparison discard the selected inputs and results.

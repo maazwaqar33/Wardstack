@@ -234,6 +234,29 @@
   color: var(--error);
   margin: 6px 0;
 }
+.identity-files {
+  display: grid;
+  gap: 0 12px;
+  grid-template-columns: minmax(116px, 1fr) minmax(0, 2fr);
+}
+.grant-review .identity-consent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.access-reviews .identity-consent input[type="checkbox"] {
+  min-height: 16px;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 0;
+}
+@media (max-width: 540px) {
+  .identity-files {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .grant-review button[aria-pressed="true"] {
   background: var(--soft);
   text-decoration: underline;

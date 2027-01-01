@@ -13,6 +13,7 @@ import {
   type View,
 } from "./reviewData";
 import { GrantReview } from "./GrantReview";
+import { IdentitySources } from "./IdentitySources";
 import { AccountSnapshots, type Approval } from "./AccountSnapshots";
 import type { Scope } from "./grants";
 import "./reviews.css";
@@ -322,6 +323,14 @@ export function AccessReviews(props: Source) {
     <div className="access-reviews">
       <AccountSnapshots owner={"scope" in props ? props : undefined} />
       <GrantReview scope={"scope" in props ? props.scope : undefined} />
+      <IdentitySources
+        key={
+          "scope" in props
+            ? props.scope.workspace + "/" + props.scope.location
+            : "sample"
+        }
+        scope={"scope" in props ? props.scope : undefined}
+      />
       <h2 className="agent-schedule-title">Agent permissions</h2>
       <div className="review-meta">
         {sample && "Sample data · "}Review each agent’s permission to submit

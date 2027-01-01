@@ -26,7 +26,9 @@ const invalid = () => new Error("Invalid snapshot");
 const id = (value: string) =>
   /^[1-9][0-9]{0,19}$/.test(value) && BigInt(value) <= 18446744073709551615n;
 
-function parse(text: string, scope: Scope): Snapshot {
+export { id as validAlias };
+
+export function parseSnapshot(text: string, scope: Scope): Snapshot {
   if (text.length > maxSize || !/^[a-zA-Z0-9,:|.\r\n-]+$/.test(text))
     throw invalid();
   const lines = text.replaceAll("\r\n", "\n").replace(/\n$/, "").split("\n");
@@ -91,8 +93,8 @@ function membership(before: Set<string>, after: Set<string>) {
 }
 
 export function compare(before: string, after: string, scope: Scope) {
-  const a = parse(before, scope),
-    b = parse(after, scope);
+  const a = parseSnapshot(before, scope),
+    b = parseSnapshot(after, scope);
   if (a.source !== b.source || a.time >= b.time) throw invalid();
   const items: Change[] = [];
   const ids = new Set([...a.accounts.keys(), ...b.accounts.keys()]);
