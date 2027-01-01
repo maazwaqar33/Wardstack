@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { ListChecks } from "lucide-react";
+import { PermissionPreview } from "./PermissionPreview";
 import { maxSize, type Scope } from "./grants";
 import { reconcileRoles, sources, type RoleSources } from "./roleSnapshot";
 
@@ -53,12 +54,10 @@ function RoleResults({ result }: { result: Result }) {
       label: "Needs review",
       items: matching.filter((row) => row.issues.length),
     },
-    ...sources
-      .slice(1)
-      .map((label) => ({
-        label,
-        items: matching.filter((row) => row.target === label),
-      })),
+    ...sources.slice(1).map((label) => ({
+      label,
+      items: matching.filter((row) => row.target === label),
+    })),
   ];
   const items = views.find((view) => view.label === filter)!.items;
   return (
@@ -114,7 +113,10 @@ function RoleResults({ result }: { result: Result }) {
           : "No matching assignments"}
       </p>
       {items.slice(offset, offset + 10).map((row) => (
-        <div key={row.key} className="review-agent">
+        <div
+          key={filter + "/" + alias + "/" + row.key}
+          className="review-agent"
+        >
           <strong>
             Identity {row.identity} · {row.target} resource {row.resource} ·
             Role {row.role}
@@ -129,6 +131,9 @@ function RoleResults({ result }: { result: Result }) {
             <div className="review-flag">{row.issues.join(" · ")}</div>
           ) : (
             <div className="review-meta">Reported assignments match</div>
+          )}
+          {row.actual && (
+            <PermissionPreview row={row} reports={result.reports} />
           )}
         </div>
       ))}
@@ -149,6 +154,7 @@ function RoleResults({ result }: { result: Result }) {
   );
 }
 export function RoleReview({ scope }: { scope?: Scope }) {
+  const [open, toggle] = useState(false);
   const [result, show] = useState<Result | null>(() =>
     scope ? null : sampleRoles(),
   );
@@ -190,6 +196,7 @@ export function RoleReview({ scope }: { scope?: Scope }) {
     <details
       className="grant-review"
       onToggle={(event) => {
+        toggle(event.currentTarget.open);
         if (!event.currentTarget.open && scope) form.current?.reset();
       }}
     >
@@ -256,7 +263,7 @@ export function RoleReview({ scope }: { scope?: Scope }) {
           )}
         </form>
       )}
-      {result && <RoleResults result={result} />}
+      {open && result && <RoleResults result={result} />}
     </details>
   );
 }

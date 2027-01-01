@@ -265,6 +265,21 @@
   gap: 8px;
   margin-bottom: 10px;
 }
+.permission-preview {
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 12px;
+}
+.permission-preview select {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin-top: 4px;
+}
+.permission-preview .identity-consent {
+  margin: 2px 0;
+  width: 100%;
+}
 .access-reviews .identity-consent input[type="checkbox"] {
   min-height: 16px;
   width: 16px;

@@ -312,6 +312,18 @@ Use positive decimal unsigned 64-bit aliases, ASCII, at most 1 MiB, UTC times to
 
 The [comparison](../apps/web/src/restoreEvidence.ts) evaluates backup age at interruption or window end. It measures data loss from the last confirmed continuous observation to interruption. Recovery time runs until verified reopening, including service checks and retries. Limits are inclusive. When reliable clock order is unconfirmed, timing results remain unknown. Resolve missing or conflicting evidence with the recovery owner. No automatic verification, restoration or reopening occurs. Clear the file, switch views or close the panel after review. Keep source evidence under the approved custody and retention rules.
 
+### Permission change previews
+
+In **Access reviews → Application and database roles**, select **Preview change** on an observed assignment. Confirm the workspace, location, directory, identity, target, resource, role and owner against the [role comparison](#role-reconciliation). Every preview is local. No permission, account, approval record or history entry changes.
+
+- Compare a hypothetical 15-minute suspension with removal of the selected grant. A separate authorized restoration would be required after removal. Other paths may still provide access.
+- A partial directory or target report, future timestamp, unresolved owner or path conflict, unknown owner or indirect grant puts the preview on hold. For a missing directory assignment, check authorization and the exact source version independently.
+- Review the external decision for this action, scope, duration and version. Use private register aliases only. The reviewer must differ from the requester, owner and affected identity. The [preview](../apps/web/src/PermissionPreview.tsx) checks the supplied aliases and reported decision. It cannot establish identity, independence, approval validity or effective rights.
+- Confirm protection status, another verified administrator, service continuity, current evidence, absence of conflicting changes, and a recovery plan with a verification window. Leave uncertain checks blank. **Check proposal** lists missing safeguards. Never use this result as authorization.
+- Changing the action clears the checklist. Editing answers invalidates the result. **Cancel preview**, Escape within the preview, changing the selected records or closing the comparison discards the local review. The preview expires after five minutes. A new review requires rechecking current evidence. Withdraw external proposals separately.
+
+Execution, rollback, last-admin verification, service continuity checks and actual approval separation require independently approved operational work. No change or recovery commands are generated.
+
 ### Compare Linux account snapshots
 
 Open **Access reviews → Compare Linux accounts**. The sample dashboard shows a built-in example. The owner console accepts two approved, de-identified files from the same source. Choose the earlier snapshot first, then the later one. Results appear automatically. **New admins** filters to confirmed additions or a change from no admin rights to admin rights. **Clear files** and closing the comparison discard the selected inputs and results.
