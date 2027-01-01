@@ -312,6 +312,9 @@ function ProfileView({
     <details className="ah-profiler">
       <summary>
         CPU profile · {runtime} · {samples} samples
+        {profile.request
+          ? " · " + profile.request.ms + " ms request"
+          : " · Trace only"}
       </summary>
       <p>
         v{release} · {intervalsUs.join(", ")} µs sampling interval · Estimated
@@ -348,12 +351,20 @@ function ProfileView({
       <details>
         <summary>Call tree</summary>
         {frames.map((entry, i) => (
-          <div className="ah-call" key={i}>
-            <code style={{ paddingInlineStart: entry.depth * 10 }}>
+          <button
+            type="button"
+            className="ah-call"
+            key={i}
+            aria-pressed={i === selected}
+            onClick={() => pick(i)}
+          >
+            <code
+              style={{ paddingInlineStart: Math.min(60, entry.depth * 10) }}
+            >
               {name(entry)}
             </code>
             <span>{(entry.inclusiveUs / 1000).toFixed(1)} ms</span>
-          </div>
+          </button>
         ))}
       </details>
     </details>
@@ -753,6 +764,7 @@ function samples(now: number) {
       rows.push({
         ...base(minutes, 1),
         kind: "profile",
+        at: error.at - 50,
         mode: "transaction",
         trace,
         stack: [...stack],

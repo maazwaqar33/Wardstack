@@ -130,8 +130,25 @@ type Branch = {
   children: Map<number, Branch>;
 };
 
-function profile(stacks: Stack[], symbols?: Map<number, string>) {
+function profile(
+  stacks: Stack[],
+  symbols?: Map<number, string>,
+  requests: Span[] = [],
+) {
   const { runtime, operation, release, mode, trace } = stacks[0];
+  const first = stacks[0].at,
+    last = stacks[stacks.length - 1].at;
+  const matches = requests.filter(
+    (span) =>
+      span.category === "http" &&
+      span.runtime === runtime &&
+      span.operation === operation &&
+      span.release === release &&
+      span.at - span.ms <= first &&
+      span.at >= last,
+  );
+  const request =
+    matches.length === 1 ? { at: matches[0].at, ms: matches[0].ms } : null;
   const roots = new Map<number, Branch>();
   const intervals = new Set<number>();
   let totalUs = 0,
@@ -185,6 +202,7 @@ function profile(stacks: Stack[], symbols?: Map<number, string>) {
     totalUs,
     samples,
     intervalsUs: Array.from(intervals),
+    request,
     frames,
   };
 }
@@ -317,6 +335,9 @@ export function diagnostics(
   const groups = new Map<string, Group>();
   const spans = new Map<string, Span[]>();
   const stacks = new Map<string, Stack[]>();
+  const requests = new Map<string, Span[]>();
+  const requestKey = (row: Span | Stack) =>
+    [row.trace, row.release, row.runtime, row.operation].join("/");
   let stackBudget = 50000;
   const logs: (Extract<Event, { kind: "log" }> & { label: string | null })[] =
     [];
@@ -383,6 +404,12 @@ export function diagnostics(
           const list = spans.get(row.trace) ?? [];
           list.push(row);
           spans.set(row.trace, list);
+          if (row.category === "http") {
+            const key = requestKey(row),
+              group = requests.get(key) ?? [];
+            group.push(row);
+            requests.set(key, group);
+          }
         }
         break;
       }
@@ -473,6 +500,7 @@ export function diagnostics(
       profile(
         list,
         books.get(list[0].release + "/" + list[0].runtime)?.symbols,
+        list[0].trace ? requests.get(requestKey(list[0])) : undefined,
       ),
     ),
     releases: Array.from(releases.values(), (r) => ({
