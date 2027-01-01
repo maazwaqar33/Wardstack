@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development.** Module test
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Application health.** The latest implementation is [2.01](#application-monitoring-comparison--1-january-2027). **Next proposed implementation · [2.02, project onboarding and permissions](#pick-up-202).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Application health.** The latest implementation is [2.02](#project-onboarding-and-permissions--1-january-2027). **Next proposed implementation · [2.03e, local inbox permissions](#pick-up-203e).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -79,18 +79,19 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 1.53b · [Cross-page incident navigation](incidents.md#cross-page-incident-navigation) | Implemented, acceptance pending | Review the first or last matching case on the adjacent page without returning to the list. |
 | 1.53c · Navigation acceptance | Deferred | Verify fresh reads, filtered cursors, conflicts, cancellations and keyboard return across pages. |
 | 2.01 · [Application monitoring comparison](application-health.md#application-monitoring-coverage) | Coverage review complete | Map 19 workflows to implementation evidence, privacy boundaries and acceptance checks. |
-| 2.02 · Project onboarding and permissions | Proposed next | Show the deployment scope and exact telemetry fields before the operator approves a local policy. |
+| 2.02 · [Project onboarding and permissions](application-health.md#configure-the-project) | Implemented, acceptance pending | Review the deployment, fields and sampling before approval. Edits discard consent and output. |
+| 2.03e · Local inbox permissions | Proposed next | Require host authorization on each receipt, raw read and expiry request. Keep issue review permissions separate. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 2.02
+### Pick up 2.03e
 
-1. Extend [Project setup](../apps/web/src/ProjectSetup.tsx) with a preview of the project, service, runtime, environment, release and sampling rate.
-2. List the common and signal-specific fields from the [capture contract](../packages/observability/index.ts). Explain exclusions and the difference between a policy and active capture.
-3. Clear prior approval and generated output on any configuration change. Require explicit approval of the current configuration. Keep the policy local.
-4. Update the [application guide](application-health.md) and tracker. Defer functional checks and keep live instrumentation disabled.
+1. Inspect [delivery](../packages/observability/delivery.mjs) and the [journal](../packages/observability/journal.mjs) for host authorization boundaries.
+2. Require service authorization against the approved deployment at admission. Reject missing, mismatched or revoked access before queuing work.
+3. Keep raw event reads, deletions and issue review distinct. Document host migration, denial behavior and in-flight limits.
+4. Update the [application guide](application-health.md) and handoff. Keep all data local and defer acceptance checks.
 
 | Area | Entry point |
 | --- | --- |
@@ -139,7 +140,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`332eae6`](https://github.com/maazwaqar33/Wardstack/commit/332eae659f2091ebceb833597d141b8469e00e86) → [`da287e0`](https://github.com/maazwaqar33/Wardstack/commit/da287e0635fba1779f40f3329e3f41f83699e279) | [1.52b](#copy-an-incident-number--1-january-2027) adds copyable incident numbers. No incoming branch changes. | Web bundle only. Acceptance under 1.52c. Follow-up in [1.53a](#navigate-incidents-in-detail--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`242a9a2`](https://github.com/maazwaqar33/Wardstack/commit/242a9a286676f9f1accb61fd5c0d41369f8a6057) → [`55c674a`](https://github.com/maazwaqar33/Wardstack/commit/55c674ae1086e8aa153860ec2074ae60c8c263ef) | [1.53a](#navigate-incidents-in-detail--1-january-2027) adds previous and next incident controls. No incoming branch changes. | Web bundle only. Acceptance under 1.53c. Follow-up in [1.53b](#cross-page-incident-navigation--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`9c2b22a`](https://github.com/maazwaqar33/Wardstack/commit/9c2b22a2ee3c8761d3b3a09b8cf1d4b6b866bfa8) → [`d61b76c`](https://github.com/maazwaqar33/Wardstack/commit/d61b76c567628d4d04c6e6ffc2278f2dd910377f) | [1.53b](#cross-page-incident-navigation--1-january-2027) extends navigation across filtered pages. No incoming branch changes. | Web bundle only. Acceptance under 1.53c. Follow-up in [2.01](#application-monitoring-comparison--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`c86978a`](https://github.com/maazwaqar33/Wardstack/commit/c86978ad9781536fdabf7cc46900452fa1770ff1) → [`d18b897`](https://github.com/maazwaqar33/Wardstack/commit/d18b8976207de0a30f652df5bd3cc6a9f199809c) | [2.01](#application-monitoring-comparison--1-january-2027) documents application monitoring coverage. No incoming branch changes. | Documentation only. Checks under Phase 2 module review. Next proposal is [project onboarding and permissions](#pick-up-202). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`c86978a`](https://github.com/maazwaqar33/Wardstack/commit/c86978ad9781536fdabf7cc46900452fa1770ff1) → [`d18b897`](https://github.com/maazwaqar33/Wardstack/commit/d18b8976207de0a30f652df5bd3cc6a9f199809c) | [2.01](#application-monitoring-comparison--1-january-2027) documents application monitoring coverage. No incoming branch changes. | Documentation only. Checks under Phase 2 module review. Follow-up in [2.02](#project-onboarding-and-permissions--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`184ab6d`](https://github.com/maazwaqar33/Wardstack/commit/184ab6d70efea7795df4bedc75324962387cd20c) → [`9468e8d`](https://github.com/maazwaqar33/Wardstack/commit/9468e8dce1656f4855a3323fdaf567b96ad26474) | [2.02](#project-onboarding-and-permissions--1-january-2027) adds a local deployment and field preview with approval tied to current settings. No incoming branch changes. | Web bundle only. Checks under Phase 2 module review. Next proposal is [local inbox permissions](#pick-up-203e). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -161,7 +163,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [project onboarding and permissions](#pick-up-202). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [local inbox permissions](#pick-up-203e). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -181,7 +183,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, saved owner filters, keyboard search navigation, incident number lookup and copying, detail navigation across filtered pages, owner decisions, dismissal reasons and filtering, blocking, resuming review, inline assignment, assignment filters and counts by operator, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
 | 4 | 1D · Delivery and response | Paginated reports, exact incident lookup, incident list failure indicators, current delivery in incident details, route history, attempt and incident evidence, failed route counts and incident filter, isolated monitoring reader, independent failure alerts and local status, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify monitoring grants and exit codes, scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, timing, delivery review, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
-| 6 | 2A · Adapter and intake | [Monitoring coverage](application-health.md#application-monitoring-coverage), [project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
+| 6 | 2A · Adapter and intake | [Monitoring coverage](application-health.md#application-monitoring-coverage), [policy preview and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
 | 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, release codebooks, occurrence trends, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
 | 8 | 2D · Reliability | Passive deadlines, maintenance and routing decisions | Verify conflicts, repeated reports and delivery handoff before connecting a route |
 | 9 | 2E · Approved integrations | Requirements listed below | Implement and review authorized inputs separately before combined acceptance |
@@ -444,6 +446,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Project onboarding and permissions · 1 January 2027
+
+Milestone 2.02 adds a [policy preview](application-health.md#configure-the-project) for browser and Node deployments. Review common fields, signal details, trace rules, exclusions and sampling exceptions. The form starts with no signals selected. Closing clears the draft and capture stays off.
+
+Acceptance remains deferred under Phase 2 module review. Check every signal, zero sampling, invalid deployment values, changed selections, keyboard use and reopening. Verified totals are unchanged.
 
 ## Application monitoring comparison · 1 January 2027
 
