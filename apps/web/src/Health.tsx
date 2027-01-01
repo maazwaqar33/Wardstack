@@ -24,6 +24,7 @@ import {
   type ReplayStep,
 } from "../../../packages/observability/diagnostics";
 import { ProjectSetup } from "./ProjectSetup";
+import { OperationalSignals } from "./OperationalSignals";
 import "./health.css";
 
 const operations: Record<number, string> = {
@@ -87,9 +88,14 @@ const books: DiagnosticWindow["books"] = ["2.7.3", "2.8.0"].flatMap(
 type Diagnostics = ReturnType<typeof diagnostics>;
 function serviceName(id: number) {
   return (
-    ({ 1: "Store API", 2: "Pricing", 3: "Catalog" } as Record<number, string>)[
-      id
-    ] ?? "Service " + id
+    (
+      {
+        1: "Store API",
+        2: "Pricing",
+        3: "Catalog",
+        4: "Receipt worker",
+      } as Record<number, string>
+    )[id] ?? "Service " + id
   );
 }
 
@@ -646,14 +652,40 @@ function samples(now: number) {
       ok,
       ms: ok ? 56 + ((i * 17) % 68) : 3000,
     });
-    if (i % 4 === 0)
+    if (i % 4 === 0) {
+      const run = base(i === 12 ? 127 : minutes, 5);
+      const trace = (20000 + i).toString(16).padStart(32, "0");
+      const ms = 880 + ((i * 7) % 130);
+      const work: Event = {
+        ...run,
+        kind: "span",
+        category: "work",
+        trace,
+        ms,
+        span: "0000000000000001",
+      };
+      const db: Event = {
+        ...run,
+        kind: "span",
+        category: "db",
+        trace,
+        ms: i === 0 ? 430 : 125,
+        at: run.at - 50,
+        span: "0000000000000002",
+        parent: work.span,
+      };
+      observations.set(work, { service: 4, ok: i !== 0 });
+      observations.set(db, { service: 4, ok: i !== 0 });
+      rows.push(db, work);
       rows.push({
         // One late check-in, followed by a normal run on the original schedule.
-        ...base(i === 12 ? 127 : minutes, 5),
+        ...run,
+        trace,
         kind: "job",
         ok: i !== 0,
-        ms: 880 + ((i * 7) % 130),
+        ms,
       });
+    }
   }
   return { rows, links, observations };
 }
@@ -1123,6 +1155,7 @@ export default function Health({ period }: { period: number }) {
               )}
             </section>
           )}
+          <OperationalSignals data={detail.signals} names={operations} />
           <ReleaseComparison data={compare} />
           <div className="panel ah-work">
             <div className="ah-list">

@@ -1,4 +1,5 @@
 import { decode, issueID, type Event, type Scope } from "./index.ts";
+import { operationalSignals } from "./operations.ts";
 
 type Alias = [id: number, label: string];
 type Book = Pick<Scope, "runtime" | "release"> & {
@@ -467,6 +468,7 @@ export function diagnostics(
     to,
     timelines,
     services: serviceMetrics(timelines),
+    signals: operationalSignals(rows, logs),
     profiles: Array.from(stacks.values(), (list) =>
       profile(
         list,

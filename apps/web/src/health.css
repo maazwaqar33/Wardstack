@@ -403,6 +403,13 @@
   gap: 10px;
   margin: 10px 0 16px;
 }
+.ah-signal {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
 .ah-compare article {
   padding: 12px;
   background: var(--soft);
