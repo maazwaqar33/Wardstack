@@ -734,13 +734,23 @@ export type ReplayStep = {
   durationMs?: number;
 };
 
+type ReplayScope = Readonly<
+  Pick<Scope, "project" | "environment" | "release"> & { trace: string }
+>;
+export type ReplayPolicy = {
+  actions: readonly (readonly [ReplayStep["action"], number])[];
+  lifetimeMs: number;
+  maxSteps: number;
+};
+
 // Manual, content-free action history for a single approved browser trace.
 // The application supplies permission checks. No DOM, input or console hooks.
 export function interactionHistory(
   scope: Pick<Scope, "project" | "environment" | "release">,
   trace: string,
-  consent: () => boolean,
-  mayReview: () => boolean,
+  consent: (context: ReplayScope) => boolean,
+  mayReview: (context: ReplayScope) => boolean,
+  policy: ReplayPolicy,
 ) {
   const { project, environment, release } = scope;
   decode({
@@ -755,19 +765,65 @@ export function interactionHistory(
     level: "info",
     at: Date.now(),
   });
+  const invalid = new Error("Invalid action replay policy");
+  if (!exact(policy, ["actions", "lifetimeMs", "maxSteps"])) throw invalid;
+  const { actions, lifetimeMs, maxSteps } = policy;
+  if (
+    !Array.isArray(actions) ||
+    actions.length < 1 ||
+    actions.length > 128 ||
+    !Number.isInteger(lifetimeMs) ||
+    lifetimeMs < 1 ||
+    lifetimeMs > 300000 ||
+    !Number.isInteger(maxSteps) ||
+    maxSteps < 1 ||
+    maxSteps > 256
+  )
+    throw invalid;
+  const codes = new Map<string, Set<number>>();
+  for (const pair of actions) {
+    if (!Array.isArray(pair) || pair.length !== 2) throw invalid;
+    const [action, code] = pair;
+    if (
+      !["view", "select", "submit", "request", "warning", "fault"].includes(
+        action,
+      ) ||
+      !validID(code)
+    )
+      throw invalid;
+    const group = codes.get(action) ?? new Set<number>();
+    if (group.has(code)) throw invalid;
+    group.add(code);
+    codes.set(action, group);
+  }
+  const context = Object.freeze({ project, environment, release, trace });
   const steps: ReplayStep[] = [];
+  const opened = Date.now();
   const started = performance.now();
   let closed = false;
-  const expiry = setTimeout(clear, 300000);
+  const expiry = setTimeout(clear, lifetimeMs);
+  if (typeof window !== "undefined")
+    window.addEventListener("pagehide", clear, { once: true });
   function clear() {
     closed = true;
     steps.length = 0;
     clearTimeout(expiry);
+    if (typeof window !== "undefined")
+      window.removeEventListener("pagehide", clear);
+  }
+  function current() {
+    const wall = Date.now() - opened,
+      elapsed = performance.now() - started;
+    return (
+      !closed &&
+      wall >= 0 &&
+      elapsed >= 0 &&
+      Math.max(wall, elapsed) < lifetimeMs
+    );
   }
   function allowed() {
     try {
-      if (!closed && performance.now() - started < 300000 && consent() === true)
-        return true;
+      if (current() && consent(context) === true && current()) return true;
     } catch {
       // Permission callback failures end capture.
     }
@@ -780,11 +836,8 @@ export function interactionHistory(
     mark(action: ReplayStep["action"], code: number, durationMs?: number) {
       if (
         !allowed() ||
-        steps.length >= 256 ||
-        !validID(code) ||
-        !["view", "select", "submit", "request", "warning", "fault"].includes(
-          action,
-        )
+        steps.length >= maxSteps ||
+        !codes.get(action)?.has(code)
       )
         return false;
       if (action === "request") {
@@ -796,7 +849,11 @@ export function interactionHistory(
         )
           return false;
       } else if (durationMs !== undefined) return false;
-      const offsetMs = Math.round(performance.now() - started);
+      const offsetMs = Math.floor(performance.now() - started);
+      if (offsetMs >= lifetimeMs) {
+        clear();
+        return false;
+      }
       steps.push({
         action,
         code,
@@ -805,10 +862,11 @@ export function interactionHistory(
       });
       return true;
     },
-    review() {
-      if (!allowed()) return null;
+    review(index: number) {
+      if (!allowed() || !Number.isInteger(index) || index < 0) return null;
       try {
-        if (mayReview() !== true) return null;
+        if (mayReview(context) !== true || !allowed() || index >= steps.length)
+          return null;
       } catch {
         return null;
       }
@@ -817,7 +875,9 @@ export function interactionHistory(
         environment,
         release,
         trace,
-        steps: steps.map((step) => ({ ...step })),
+        index,
+        total: steps.length,
+        step: { ...steps[index] },
       };
     },
   };

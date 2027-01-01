@@ -401,6 +401,13 @@ function SampleReplay({ duration }: { duration: number }) {
   const next = actions[index + 1];
   const delay = next ? Math.max(500, next.offsetMs - current.offsetMs) : 0;
   useEffect(() => {
+    function pause() {
+      if (document.hidden) play(false);
+    }
+    document.addEventListener("visibilitychange", pause);
+    return () => document.removeEventListener("visibilitychange", pause);
+  }, []);
+  useEffect(() => {
     if (!playing || !delay) return;
     const timer = window.setTimeout(() => {
       if (index + 1 === end) play(false);
@@ -454,7 +461,10 @@ function SampleReplay({ duration }: { duration: number }) {
             Jump to error
           </button>
         </div>
-        <small>Example actions only. Short gaps slowed for readability.</small>
+        <small>
+          Sample {index + 1} of {actions.length} · No visitor recording. Short
+          gaps slowed for readability.
+        </small>
       </div>
     </details>
   );

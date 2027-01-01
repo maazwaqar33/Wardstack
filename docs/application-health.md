@@ -288,6 +288,14 @@ One instance admits at most 512 observations in five seconds, 16 frames each, 64
 
 **CPU profile** shows a duration only when exactly one HTTP span on that trace matches runtime, release and operation and contains every aggregate timestamp. Ambiguous and absent matches stay trace-only. Select a frame from the flame graph or call tree to compare inclusive and self time. Aggregated timestamps describe submission, so even an exact match is contextual evidence.
 
+## Restricted action replay
+
+The local [interactionHistory](../packages/observability/diagnostics.ts) helper now **requires a fifth argument**. Migrate any external prototype from bulk reads to individual frames. For example, pass `{actions: [["view",1],["request",2]], lifetimeMs:60000, maxSteps:40}` after the two permission callbacks. The copied allowlist permits up to 128 distinct action and numeric code pairs. Approve aliases for the exact project, environment, release and trace before constructing the buffer. Use stable operation aliases only. Never encode people, input values or content in a number.
+
+Both callbacks receive the fixed scope and trace. Consent is required at creation, on each mark and during review. The host must independently authorize playback on every frame. Use `review(0)` and then `review(index)` for zero-based seeks. Each returns one step plus index, total and scope. On null, stop playback and remove the displayed data. A denied reviewer cannot inspect the buffer. Grant withdrawal, page exit and logout require the host to clear its own rendered state and copies immediately. No callback can recall an already returned value.
+
+Capture is manual and excludes content by construction. Limit each buffer to 1–256 actions and 1–300,000 ms. Both elapsed and wall clocks constrain access even when timers are delayed. Failed consent, expiry and page hide clear the buffer. Call `clear()` directly on sign-out or withdrawal. The example player uses fictional actions only and pauses in a hidden tab. Real recording remains disabled pending independent privacy and access review.
+
 ## Approved report coverage
 
 In **Compare releases**, expand **Report coverage** for the selected release. The synthetic Store API register covers a website, an API and two containers. Each resource shows its numeric owner, expected source, item count and available report dates. The header counts only unexpired reports with all expected items.
@@ -358,9 +366,9 @@ Run `node packages/observability/report.mjs --diagnostics < "$PRIVATE_BATCH"` wi
 
 ## Review a short action history
 
-The optional browser helper `interactionHistory(scope, trace, consent, mayReview)` in `diagnostics.ts` accepts project, environment and release, plus one trace ID. Provide separate permission callbacks. Call `mark(action, code, durationMs?)` only for approved numeric codes. Allowed actions are view, select, submit, request, warning and fault. Only request accepts a duration and requires one. No DOM, text fields, URL, screenshot, console content or automatic event capture is involved.
+The optional browser helper `interactionHistory(scope, trace, consent, mayReview, policy)` in `diagnostics.ts` accepts project, environment and release, plus one trace ID. Provide separate permission callbacks and a [restricted replay policy](#restricted-action-replay). Call `mark(action, code, durationMs?)` only for approved numeric codes. Allowed actions are view, select, submit, request, warning and fault. Only request accepts a duration and requires one. No DOM, text fields, URL, screenshot, console content or automatic event capture is involved.
 
-The in-memory buffer stops at 256 actions and expires after five minutes. A failed consent check deletes the buffer. Call `clear()` immediately on withdrawal, sign-out or navigation. The host must authorize each `review()` and discard any returned copy when access ends. The helper has no remote viewer, playback service or durable storage. Real replay remains disabled pending privacy and access review.
+Use the [per-frame playback contract](#restricted-action-replay). The helper has no remote viewer, playback service or durable storage.
 
 ## Queue approved Node events locally
 
