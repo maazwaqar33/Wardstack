@@ -74,6 +74,37 @@ Use the same positive workload alias, replay schedule, application version, hard
 
 The report rejects differing scopes, durations, targets, methods in the wrong order or mixed currencies. It displays the submitted totals but leaves the signed difference from native null for missing coverage, different minute-by-minute offered loads or exceeded service targets. A negative difference indicates a lower submitted cost for that window only. Independently compare recovery, operator workload and maintenance before making an architecture decision. The command neither estimates costs nor installs infrastructure.
 
+## Enterprise acceptance plan
+
+Use this release review after the [module checks](progress.md#module-testing-order). A build, a synthetic preview and an approved deployment provide different evidence. Keep site records, private manifests, exercise scripts, screenshots containing operational data and approval records outside the repository. Link only the sanitized decision and remaining limitations from the [phase exit review](progress.md#phase-exit-review).
+
+### Evidence for a decision
+
+Record the following once per candidate and repeat affected reviews after a change.
+
+| Record | Required detail |
+| --- | --- |
+| Candidate | Commit, package and image digests, verified origin, operating systems, migration range, configuration revision, previous working release |
+| Scope | Approved test environment, location aliases, included features, disabled integrations, roles, reviewer and service owner |
+| Result | Pre-agreed objective, method, workload and duration, observed value with units, missing intervals and independent evidence reference |
+| Exceptions | Failed or unverified behavior, impact, mitigation, responsible owner, due date, retest revision and decision authority |
+| Decision | Hold or approve the specific scope, record when and by whom, define rollback triggers and name the support contact |
+
+### Release review order
+
+| Area | Evidence needed before sign-off | Hold the release when |
+| --- | --- | --- |
+| Installation and data | [Migration procedure](integrations.md#prepare-an-installation), matching service versions, isolated upgrade and empty-target recovery with counts and holds reconciled | A schema, grant, backup or recovery mismatch remains |
+| Permissions and privacy | [Device and role boundaries](integrations.md#team-roles-and-management-devices), data minimization, deletion, operator separation and [audit continuity](#scoped-audit-checkpoints) | Unapproved data is captured, access persists after revocation, or evidence cannot be reconciled |
+| Operator workflows | Complete incident, assignment, delivery and recovery tasks by keyboard, assistive technology and touch. Compare steps, elapsed time, errors, focus return and cancellation against the same baseline | A critical task is inaccessible or loses decisions, scope or required confirmation |
+| Performance and cost | [Single-node coverage](#single-node-capacity-review) and [matched deployment results](#deployment-cost-comparison) with CPU, memory, queue, storage, latency, failure and cost targets | Measurements are incomplete, targets are missed or the proposed distribution has no demonstrated need |
+| Continuity | [Queue reconciliation](#disconnected-delivery-reconciliation), [recovery objectives](#failover-recovery-objectives), isolated failover, safe return and [delivery checks](notifications.md#recovery-limits) | Unknown source coverage, inconsistent state, duplicate effects or unresolved delivery uncertainty remains |
+| Offline change | [Stage review](integrations.md#staged-offline-upgrade-review), verified fallback, trust rotation, interrupted update and restored service | A site lacks an independently verified package, rollback path or prior-stage decision |
+| Platform coverage | [Windows validation](integrations.md#windows-agent-packaging) and [mobile device loss](integrations.md#mobile-emergency-access-preview) only for platforms proposed for support | An unsigned candidate or fictional access scenario is the only evidence for a proposed platform |
+| Support | Named on-call owner and escalation path, approved diagnostic fields, redaction, known limits, supported versions, license notices and a handover rehearsal with a second operator | The receiving operator cannot identify a failure, escalate or recover without developer-only material |
+
+A hold applies to the proposed release scope. Keep optional capabilities disabled unless separately approved. Before widening a rollout, reconcile the prior site's results with the approved inventory and recheck the recovery plan. An acceptance record alone never enables a data source, mobile access or response execution.
+
 ## Restoring duplicate incident groups
 
 From migrations 041–042, backups include scoped links and reciprocal history. Restore with the matching build. Restore checks the group limit of 20 duplicates and rejects nested links, cycles and self-links. Each case retains its own closing date. Expiring either endpoint removes the current link. Expiring a primary leaves surviving members independent. The surviving case keeps its own decision history, including the other ID and reviewed version, until its own expiry. Linking does not copy observations or extend retention.
