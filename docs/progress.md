@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development.** Module test
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Application health.** The latest implementation is [2.11a](#web-vitals-by-release--1-january-2027). **Next proposed implementation · [2.12a, uptime and job schedule controls](#pick-up-212a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Application health.** The latest implementation is [2.12a](#uptime-and-job-schedule-controls--1-january-2027). **Next proposed implementation · [2.13a, saved service views and alert previews](#pick-up-213a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -89,18 +89,19 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.09a · [Service relationships and latency](application-health.md#service-relationships-and-latency) | Implemented, acceptance pending | Compare traced service paths by p50, p95 and known failure outcomes from the Checkout p95 card. |
 | 2.10a · [Operational signals](application-health.md#operational-signals) | Implemented, acceptance pending | Filter coded log counts and inspect database distributions and the latest linked job runs. |
 | 2.11a · [Web Vitals by release](application-health.md#web-vitals-by-release) | Implemented, acceptance pending | Compare p75 browser measurements and sample counts for the same page across releases. |
-| 2.12a · Uptime and job schedule controls | Proposed next | Let operators preview passive schedule, maintenance and recovery changes from the check history. |
+| 2.12a · [Uptime and job schedule controls](application-health.md#uptime-and-job-schedule-controls) | Implemented, acceptance pending | Preview and apply separate uptime and job schedules, maintenance windows, escalation and recovery decisions. |
+| 2.13a · Saved service views and alert previews | Proposed next | Filter service timing, save a scoped view and preview alert thresholds against observed outcomes. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 2.12a
+### Pick up 2.13a
 
-1. Review [passive schedules](application-health.md#evaluate-passive-schedules) and the existing App health check history.
-2. Make interval, grace, timeout, maintenance and route controls available in context with a local preview.
-3. Keep job and uptime settings separate. Require confirmation before applying to the sample and support reset.
-4. Document coverage and limits. Keep outbound notices and active probes disabled. Defer acceptance.
+1. Use the [service timing panel](application-health.md#service-relationships-and-latency) for service and operation selection.
+2. Save and restore validated sample filters in memory, including release scope. Keep saved views isolated by environment.
+3. Preview latency and failure alerts with minimum sample counts. Show missing data separately and send no notifications.
+4. Document sample limits. Leave coded feedback for the next implementation and defer runtime checks.
 
 | Area | Entry point |
 | --- | --- |
@@ -159,7 +160,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`3cc517b`](https://github.com/maazwaqar33/Wardstack/commit/3cc517be53f89ad102609cac7911325670f5d81e) → [`7d4c339`](https://github.com/maazwaqar33/Wardstack/commit/7d4c33999665e3af8456654b677e086f666ce50c) | [2.08a](#issue-review-across-releases--1-january-2027) links affected releases and keeps review history with the sample group. No incoming branch changes. | Sample application view only. Checks under Phase 2 module review. Follow-up in [2.09a](#service-relationships-and-latency--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`9cfb961`](https://github.com/maazwaqar33/Wardstack/commit/9cfb96154c1febce88d6deb5a0d4a4d94b568104) → [`490b86b`](https://github.com/maazwaqar33/Wardstack/commit/490b86bff548719dcc3dab2de56ecdb9ced0c89b) | [2.09a](#service-relationships-and-latency--1-january-2027) adds parent-linked service timing with explicit failure denominators. No incoming branch changes. | Sample view and local diagnostics. Checks under Phase 2 module review. Follow-up in [2.10a](#operational-signals--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`b9eedad`](https://github.com/maazwaqar33/Wardstack/commit/b9eedad062bce437f78fa29418d702062ac33a90) → [`fe797ba`](https://github.com/maazwaqar33/Wardstack/commit/fe797ba43bc7183c99fc5ce43493e66368c8670e) | [2.10a](#operational-signals--1-january-2027) derives bounded log, job and database metrics in the current scope. No incoming branch changes. | Sample view and local diagnostics. Checks under Phase 2 module review. Follow-up in [2.11a](#web-vitals-by-release--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`15e3100`](https://github.com/maazwaqar33/Wardstack/commit/15e31004ad1a887d2cce24561a9bdcc7a915fe41) → [`ef1195c`](https://github.com/maazwaqar33/Wardstack/commit/ef1195cd6850980c90aa9915bb3618cdafeb11c2) | [2.11a](#web-vitals-by-release--1-january-2027) adds local Web Vitals comparisons and explicit missing samples. No incoming branch changes. | Sample view and local diagnostics. Checks under Phase 2 module review. Next proposal is [uptime and job schedule controls](#pick-up-212a). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`15e3100`](https://github.com/maazwaqar33/Wardstack/commit/15e31004ad1a887d2cce24561a9bdcc7a915fe41) → [`ef1195c`](https://github.com/maazwaqar33/Wardstack/commit/ef1195cd6850980c90aa9915bb3618cdafeb11c2) | [2.11a](#web-vitals-by-release--1-january-2027) adds local Web Vitals comparisons and explicit missing samples. No incoming branch changes. | Sample view and local diagnostics. Checks under Phase 2 module review. Follow-up in [2.12a](#uptime-and-job-schedule-controls--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`b9e4eae`](https://github.com/maazwaqar33/Wardstack/commit/b9e4eaeeb2e0d126f9f40f1f5543a3e34378824a) → [`addb033`](https://github.com/maazwaqar33/Wardstack/commit/addb033c14ebe45102d8352ae9f42b4b9ec3e2e4) | [2.12a](#uptime-and-job-schedule-controls--1-january-2027) adds inline access to the passive schedule editor. No incoming branch changes. | Sample web view. Checks under Phase 2 module review. Next proposal is [saved service views and alert previews](#pick-up-213a). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -181,7 +183,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [uptime and job schedule controls](#pick-up-212a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [saved service views and alert previews](#pick-up-213a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -203,7 +205,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, timing, delivery review, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Monitoring coverage](application-health.md#application-monitoring-coverage), [policy preview, browser and React capture, PHP policies and Node journals](application-health.md) with per-operation grants, bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
 | 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, sample cross-release review, release codebooks, Web Vitals, occurrence trends, reported causes, breadcrumbs, service timing, operational metrics, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
-| 8 | 2D · Reliability | Passive deadlines, maintenance and routing decisions | Verify conflicts, repeated reports and delivery handoff before connecting a route |
+| 8 | 2D · Reliability | Passive deadlines, schedule editor, maintenance and routing previews | Verify conflicts, repeated reports and delivery handoff before connecting a route |
 | 9 | 2E · Approved integrations | Requirements listed below | Implement and review authorized inputs separately before combined acceptance |
 
 ### Evidence recorded before testing was deferred
@@ -464,6 +466,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Uptime and job schedule controls · 1 January 2027
+
+Milestone 2.12a adds a [schedule editor](application-health.md#uptime-and-job-schedule-controls) to each sample check history. It compares the draft to existing check-ins and previews notices and recoveries. Changes remain in memory. No active probes or delivery start.
+
+Acceptance remains deferred under Phase 2 module review. Check conflicting routes, bad grace values, maintenance boundaries, repeated checks, cancellation and reset. Verified totals are unchanged.
 
 ## Web Vitals by release · 1 January 2027
 
