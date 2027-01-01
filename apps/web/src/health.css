@@ -149,6 +149,38 @@
   font-size: 14px;
   margin: 24px 0 10px;
 }
+.ah-versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 12px;
+}
+.ah-versions button,
+.ah-review summary {
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ah-versions button {
+  padding-inline: 10px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.ah-versions button:hover,
+.ah-versions button[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--link);
+}
+.ah-review summary {
+  padding-block: 9px;
+}
+.ah-review strong {
+  color: var(--dismiss, #b52d46);
+}
+[data-theme="dark"] .ah-review strong {
+  color: #ffa0ad;
+}
 .ah-stack {
   background: var(--soft);
   margin: 0;

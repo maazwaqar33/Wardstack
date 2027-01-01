@@ -9,6 +9,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import {
+  issueID,
   report,
   reliability,
   type MonitorPolicy,
@@ -315,14 +316,6 @@ function Occurrences({
         {group.occurrences.length} reported · {Math.round(bin / 3600000)}h
         intervals
       </small>
-      {group.releases.length > 1 && (
-        <p>
-          Seen in{" "}
-          {group.releases
-            .map((r) => "v" + r.release + " (" + r.count + ")")
-            .join(" · ")}
-        </p>
-      )}
       <div className="ah-occurrence">
         <label htmlFor="ah-event">Occurrence</label>
         <select
@@ -697,7 +690,114 @@ function CheckSchedule({
   );
 }
 
-type Decision = { assigned?: boolean; resolved?: boolean };
+type Change = { assigned: boolean } | { resolved: boolean };
+type Review = {
+  assigned?: boolean;
+  resolved?: boolean;
+  history: { at: number; label: string; release?: string }[];
+  regression?: string;
+};
+
+// The sample contains a past resolution. Replay observations across releases
+// before applying display filters so filtering cannot reopen a group.
+function sampleReviews(rows: Event[], now: number): Record<string, Review> {
+  const errors = rows
+    .filter((row) => row.kind === "error")
+    .sort((a, b) => a.at - b.at);
+  const resolvedAt = now - 100 * 60000;
+  const original = errors.find(
+    (row) =>
+      row.operation === 1 && row.runtime === "browser" && row.at <= resolvedAt,
+  );
+  if (!original) return {};
+  const id = issueID(original);
+  const review: Review = {
+    resolved: true,
+    history: [
+      {
+        at: resolvedAt,
+        label: "Resolved by reviewer",
+        release: original.release,
+      },
+    ],
+  };
+  const later = errors.find(
+    (row) => row.at > resolvedAt && issueID(row) === id,
+  );
+  if (later) {
+    review.regression = later.release;
+    review.resolved = false;
+    review.history.unshift({
+      at: later.at,
+      label: "Reopened by a new occurrence",
+      release: later.release,
+    });
+  }
+  return { [id]: review };
+}
+
+function ReviewContext({
+  review,
+  releases,
+  release,
+  select,
+}: {
+  review?: Review;
+  releases: Diagnostics["groups"][number]["releases"];
+  release: string;
+  select: (value: string) => void;
+}) {
+  return (
+    <>
+      <div
+        className="ah-versions"
+        role="group"
+        aria-label="Affected releases in this period"
+      >
+        <button aria-pressed={!release} onClick={() => select("")}>
+          All releases
+        </button>
+        {releases.map((r) => (
+          <button
+            key={r.release}
+            aria-pressed={r.release === release}
+            onClick={() => select(r.release)}
+          >
+            v{r.release} ({r.count})
+          </button>
+        ))}
+      </div>
+      {review && (
+        <details className="ah-review">
+          <summary>
+            {review.regression ? (
+              <strong>Regression in v{review.regression}</strong>
+            ) : (
+              review.history[0].label
+            )}
+            {" · "}Review history ({review.history.length})
+          </summary>
+          <small>
+            Applies to this issue across all releases · Latest 32 decisions and
+            changes
+          </small>
+          <ol className="ah-stack ah-context">
+            {review.history.map((item, i) => (
+              <li key={i}>
+                <div>
+                  {item.label}
+                  {item.release && " · v" + item.release}
+                </div>
+                <span>{stamp(item.at)}</span>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </>
+  );
+}
+
 export default function Health({ period }: { period: number }) {
   const evidence = useRef<HTMLDivElement>(null);
   const [details, showDetails] = useState<"uptime" | "job" | null>(null);
@@ -706,7 +806,6 @@ export default function Health({ period }: { period: number }) {
   const [environment, setEnvironment] = useState("production");
   const [selected, pick] = useState("");
   const [resolved, showResolved] = useState(false);
-  const [decisions, update] = useState<Record<string, Decision>>({});
   const [notice, announce] = useState("");
   const scopeWindow = useMemo<DiagnosticWindow>(
     () => ({
@@ -719,6 +818,7 @@ export default function Health({ period }: { period: number }) {
     [period, environment, now],
   );
   const sample = useMemo(() => samples(now), [now]);
+  const [decisions, update] = useState(() => sampleReviews(sample.rows, now));
   const history = useMemo(
     () =>
       sample.rows.filter(
@@ -750,30 +850,39 @@ export default function Health({ period }: { period: number }) {
   );
   const issue = visible.find((i) => i.id === selected) ?? visible[0];
   const group = detail.groups.find((g) => g.id === issue?.id);
+  const affected = compare.groups.find((g) => g.id === issue?.id);
   const assigned = issue && decisions[issue.id]?.assigned;
   const age = (at: number) => ago(Math.round((now - at) / 60000));
   const deploy = data.deployments.at(-1);
   const check = data.checks.find((c) => c.kind === "uptime");
   const job = data.checks.find((c) => c.kind === "job");
   const http = data.timings.find((t) => t.key === "node/1/http");
-  function decide(change: Decision) {
-    update((prev) => ({
-      ...prev,
-      [issue.id]: { ...prev[issue.id], ...change },
-    }));
+  function decide(change: Change) {
+    const at = Date.now();
+    const label =
+      "resolved" in change
+        ? change.resolved
+          ? "Resolved by you"
+          : "Reopened by you"
+        : change.assigned
+          ? "Assigned to you"
+          : "Unassigned by you";
+    update((prev) => {
+      const current = prev[issue.id];
+      return {
+        ...prev,
+        [issue.id]: {
+          ...current,
+          ...change,
+          regression: "resolved" in change ? undefined : current?.regression,
+          history: [{ at, label }, ...(current?.history ?? [])].slice(0, 32),
+        },
+      };
+    });
     announce(
-      operations[issue.operation] +
-        " · " +
-        (change.resolved !== undefined
-          ? change.resolved
-            ? "Resolved"
-            : "Reopened"
-          : change.assigned
-            ? "Assigned to you"
-            : "Unassigned"),
+      operations[issue.operation] + " · " + label + " across all releases",
     );
-    if (change.resolved !== undefined && visible.length === 1)
-      showResolved(!resolved);
+    if ("resolved" in change && visible.length === 1) showResolved(!resolved);
   }
   return (
     <section
@@ -966,6 +1075,8 @@ export default function Health({ period }: { period: number }) {
                   <b>{row.count}</b>
                   <small>
                     {operations[row.operation]} · {row.runtime}
+                    {decisions[row.id]?.assigned && " · Yours"}
+                    {decisions[row.id]?.regression && " · Regressed"}
                   </small>
                   <small>{age(row.last)}</small>
                 </button>
@@ -1002,6 +1113,23 @@ export default function Health({ period }: { period: number }) {
                     </button>
                   </div>
                 </div>
+                {affected && (
+                  <ReviewContext
+                    key={issue.id}
+                    review={decisions[issue.id]}
+                    releases={affected.releases}
+                    release={release}
+                    select={(value) => {
+                      pick(issue.id);
+                      setRelease(value);
+                      announce(
+                        issue.fault +
+                          " · " +
+                          (value ? "v" + value : "All releases"),
+                      );
+                    }}
+                  />
+                )}
                 {group && (
                   <Occurrences
                     key={[group.id, release, period].join("/")}

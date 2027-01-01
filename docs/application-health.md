@@ -143,6 +143,14 @@ For a private offline batch, prepend one compact JSON policy line, then run `nod
 
 The optional `reliability` result includes the current state, missed counts, outage history and deterministic notice IDs. Evaluation uses only the supplied batch. Keep the full episode and the same policy when comparing repeated runs. Nothing is sent, scheduled in the background or persisted across invocations.
 
+## Issue review across releases
+
+In **App health**, select the browser **Checkout** error. Its sample history contains a resolution followed by a new occurrence in v2.8.0. Open **Review history** to see both. A later observation of the same group reopens it in the example. Manually resolving and reopening records a reviewer decision instead. Assignment leaves the regression indicator in place.
+
+Select a version under the issue title to filter the application and keep that issue selected. Counts beside the versions reflect this period across all releases. Choose **All releases** to clear the release filter. Assignment, resolution and the latest 32 review entries apply to the whole group across releases. Changing a filter never creates a decision.
+
+This is an in-memory example with a fixed set of observations. Reloading resets edits. The [Node issue ledger](#triage-a-local-inbox) operates within one deployment. Persistent cross-deployment review and shared assignment remain open.
+
 ## Occurrence causes and breadcrumbs
 
 In **App health**, select **Checkout** and the newest browser TypeError. **Reported causes** shows the explicitly linked server error with its numeric frame or approved label. **Before the error** lists up to eight earlier coded logs from the same release and trace in timestamp order. Other logs remain under related activity. Switch occurrences to see how the evidence changes.
@@ -251,7 +259,7 @@ Reviewed 1 January 2027 against the application health guide and the implementat
 | ID and workflow | Minimum input and boundary | Current evidence and remaining work | Acceptance check |
 | --- | --- | --- | --- |
 | B01 · Error grouping | Fault category, operation, runtime and numeric frames. Exclude messages, source and locals. | Local [grouping](../packages/observability/index.ts) and [explicit local causes](#occurrence-causes-and-breadcrumbs). Private release artifact mapping remains open. | Repeat a fault across builds. Verify group identity, unknown symbols and frame order. |
-| B02 · Issue ownership | Group, version, approved actor alias, state and coded note. Check permission per action. | Local [issue history](../packages/observability/issues.mjs) and sample assignment. Local merges are supported. Shared review and cross-deployment reconciliation remain open. | Resolve then receive a later occurrence. Verify reopening, history and stale edit rejection. |
+| B02 · Issue ownership | Group, version, approved actor alias, state and coded note. Check permission per action. | Local [issue history](../packages/observability/issues.mjs) and [sample cross-release review](#issue-review-across-releases). Local merges are supported. Shared review and cross-deployment reconciliation remain open. | Resolve then receive a later occurrence. Verify reopening, history and stale edit rejection. |
 | B03 · Impact and releases | Deployment markers, release, time and outcome counts. User and session counts need separate permission. | Local diagnostics and sample filters. Adoption, denominators and reliable release comparison are open. | Compare two releases with different traffic and missing intervals. Do not imply a rate without a denominator. |
 | B04 · Traces and slow calls | Random trace reference, numeric operation, category and elapsed time. Exclude query values and arguments. | Local [diagnostics](../packages/observability/diagnostics.ts) and timing percentiles. Service relationships, span parents and slow-operation views remain open. | Correlate a render, request, database call and fault. Keep unrelated traces separate. |
 | B05 · Logs and metrics | Log level and code. Limit metric dimensions to an approved set. | Local coded logs. Search, aggregation and bounded counters, gauges and distributions are open. | Reject unknown dimensions and raw messages. Compare aggregate counts to supplied samples. |
