@@ -418,6 +418,26 @@
 .ah-compare p {
   margin: 2px 0 0;
 }
+.ah-compare label {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ah-vitals {
+  margin: 10px 0;
+  font-size: 13px;
+}
+.ah-vitals div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+  padding: 8px 0;
+}
+.ah-vitals dd {
+  margin: 0;
+}
 .ah-frequency {
   display: flex;
   gap: 3px;

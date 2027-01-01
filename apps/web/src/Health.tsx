@@ -19,6 +19,8 @@ import {
 import { Tip } from "./Primitives";
 import {
   diagnostics,
+  webVitals,
+  type VitalReading,
   type DiagnosticWindow,
   type ServiceObservation,
   type ReplayStep,
@@ -152,7 +154,36 @@ function ServiceSummary({
   );
 }
 
-function ReleaseComparison({ data }: { data: Diagnostics }) {
+const vitalLabels = {
+  LCP: "Largest Contentful Paint",
+  INP: "Interaction to Next Paint",
+  CLS: "Cumulative Layout Shift",
+};
+
+function ReleaseComparison({
+  data,
+  readings,
+  scope,
+}: {
+  data: Diagnostics;
+  readings: VitalReading[];
+  scope: DiagnosticWindow;
+}) {
+  const [page, setPage] = useState(1);
+  const vitals = useMemo(
+    () =>
+      webVitals(
+        readings.filter(
+          (row) =>
+            row.environment === scope.environment &&
+            row.at >= scope.from &&
+            row.at < scope.to,
+        ),
+        scope,
+        page,
+      ),
+    [readings, scope, page],
+  );
   return (
     <details className="panel ah-compare">
       <summary>Compare releases · {data.releases.length}</summary>
@@ -160,6 +191,17 @@ function ReleaseComparison({ data }: { data: Diagnostics }) {
         All releases in this period. Failure percentages use recorded checks
         only.
       </p>
+      <label className="ah-tools">
+        Web Vitals · p75
+        <select
+          aria-label="Page for Web Vitals"
+          value={page}
+          onChange={(e) => setPage(Number(e.target.value))}
+        >
+          <option value={1}>Checkout</option>
+          <option value={2}>Product search</option>
+        </select>
+      </label>
       <div>
         {data.releases.map((r) => (
           <article key={r.release}>
@@ -171,6 +213,32 @@ function ReleaseComparison({ data }: { data: Diagnostics }) {
                 ? "Deployed " + stamp(r.deployments.at(-1)!)
                 : "No deployment marker"}
             </p>
+            <dl className="ah-vitals">
+              {(["LCP", "INP", "CLS"] as const).map((metric) => {
+                const result = vitals.get(r.release)?.[metric];
+                return (
+                  <div key={metric}>
+                    <dt>
+                      <abbr title={vitalLabels[metric]}>{metric}</abbr>
+                    </dt>
+                    <dd>
+                      {!result || result.p75 === null ? (
+                        "No samples"
+                      ) : (
+                        <>
+                          <b>
+                            {metric === "CLS"
+                              ? result.p75.toFixed(3)
+                              : Math.round(result.p75) + " ms"}
+                          </b>
+                          <small> · {result.count} samples</small>
+                        </>
+                      )}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
             {r.checks.map((c) => (
               <p key={[c.runtime, c.kind, c.operation].join("/")}>
                 {operations[c.operation]} · {c.failed}/{c.total} failed (
@@ -520,6 +588,37 @@ function Occurrences({
 
 function samples(now: number) {
   const rows: Event[] = [];
+  const readings: VitalReading[] = [];
+  for (const page of [1, 2]) {
+    for (const age of [10, 25, 50, 65, 80, 110, 125, 140, 160, 175]) {
+      const old = age > 90;
+      const scope = {
+        project: 1,
+        environment: "production" as const,
+        release: old ? "2.7.3" : "2.8.0",
+        page,
+        at: now - age * 60000,
+      };
+      readings.push(
+        {
+          ...scope,
+          metric: "LCP",
+          value: (old ? 2470 : 1920) + page * (age % 35) * 10,
+        },
+        {
+          ...scope,
+          metric: "CLS",
+          value: (old ? 0.09 : 0.04) + (age % 13) / 1000,
+        },
+      );
+      if (!old || page !== 2)
+        readings.push({
+          ...scope,
+          metric: "INP",
+          value: (old ? 228 : 165) + page * (age % 15),
+        });
+    }
+  }
   const links = new Map<Event, Event>();
   const observations = new Map<Event, ServiceObservation>();
   function base(
@@ -687,7 +786,7 @@ function samples(now: number) {
       });
     }
   }
-  return { rows, links, observations };
+  return { rows, links, observations, readings };
 }
 const minute = 60000;
 const routes: Record<number, string> = {
@@ -1156,7 +1255,11 @@ export default function Health({ period }: { period: number }) {
             </section>
           )}
           <OperationalSignals data={detail.signals} names={operations} />
-          <ReleaseComparison data={compare} />
+          <ReleaseComparison
+            data={compare}
+            readings={sample.readings}
+            scope={scopeWindow}
+          />
           <div className="panel ah-work">
             <div className="ah-list">
               <div className="ah-tabs">

@@ -491,6 +491,82 @@ export function diagnostics(
   };
 }
 
+export type VitalReading = Pick<
+  Scope,
+  "project" | "environment" | "release"
+> & {
+  at: number;
+  page: number;
+  metric: "LCP" | "INP" | "CLS";
+  value: number;
+};
+
+/** Local, consented, final readings only. No page addresses or visitor IDs. */
+export function webVitals(
+  readings: readonly VitalReading[],
+  window: DiagnosticWindow,
+  page: number,
+) {
+  const books = loadBooks(window);
+  if (!validID(page) || !Array.isArray(readings) || readings.length > 10000)
+    throw Error("Invalid performance batch");
+  const groups = new Map<string, Record<VitalReading["metric"], number[]>>();
+  for (const row of readings) {
+    if (
+      !exact(row, [
+        "project",
+        "environment",
+        "release",
+        "at",
+        "page",
+        "metric",
+        "value",
+      ]) ||
+      row.project !== window.project ||
+      row.environment !== window.environment ||
+      typeof row.release !== "string" ||
+      !books.has(row.release + "/browser") ||
+      !Number.isSafeInteger(row.at) ||
+      row.at < window.from ||
+      row.at >= window.to ||
+      !validID(row.page) ||
+      !["LCP", "INP", "CLS"].includes(row.metric) ||
+      !Number.isFinite(row.value) ||
+      row.value < 0 ||
+      row.value > (row.metric === "CLS" ? 1000 : 86400000)
+    )
+      throw Error("Invalid performance reading");
+    if (row.page !== page) continue;
+    let values = groups.get(row.release);
+    if (!values) {
+      values = { LCP: [], INP: [], CLS: [] };
+      groups.set(row.release, values);
+    }
+    values[row.metric as VitalReading["metric"]].push(row.value);
+  }
+  function summarize(values: number[]) {
+    values.sort((a, b) => a - b);
+    return {
+      count: values.length,
+      p75: values.length ? values[Math.ceil(values.length * 0.75) - 1] : null,
+    };
+  }
+  return new Map(
+    Array.from(
+      groups,
+      ([release, values]) =>
+        [
+          release,
+          {
+            LCP: summarize(values.LCP),
+            INP: summarize(values.INP),
+            CLS: summarize(values.CLS),
+          },
+        ] as const,
+    ),
+  );
+}
+
 export type ReplayStep = {
   action: "view" | "select" | "submit" | "request" | "warning" | "fault";
   code: number;

@@ -157,6 +157,14 @@ In **App health**, select **Checkout** and the newest browser TypeError. **Repor
 
 The optional third argument to [diagnostics](../packages/observability/diagnostics.ts) is a local map from each error object to its immediate cause in the input batch. Supply only reviewed links. Each cause must be an earlier error on the same trace and release. Up to four links are allowed, nearest first. A filtered endpoint ends the chain. The batch must match one project, environment and time window. Each error counts as its own observation. Timing and log order alone never establish cause. No extra fields are sent by adapters.
 
+## Web Vitals by release
+
+Expand **Compare releases**, then select **Checkout** or **Product search**. Each release shows its deployment marker when available, error totals, check results and Web Vitals for the chosen page. The comparison uses all releases in the current environment and period even when the issue list is filtered to one version.
+
+The [webVitals helper](../packages/observability/diagnostics.ts) accepts up to 10,000 local final readings with exactly project, environment, release, timestamp (`at`), numeric page code, metric and value. Require a matching browser release codebook and an approved numeric page alias. LCP (Largest Contentful Paint) and INP (Interaction to Next Paint) are milliseconds up to one day. CLS (Cumulative Layout Shift) is unitless up to 1,000. All values must be finite and nonnegative. These bounds validate inputs and do not grade performance.
+
+Each metric uses its own sample count and nearest-rank 75th percentile. Product search on v2.7.3 deliberately lacks INP. Missing values stay unknown. The small synthetic sample cannot establish a deployment effect. No performance observer, automatic capture, visitor IDs or URLs are involved.
+
 ## Operational signals
 
 Open **Operations** in App health. The active release, environment and period apply to all three columns. Filter logs by level without leaving the issue list. The [local projection](../packages/observability/operations.ts) derives three metric families from decoded events without accepting arbitrary names, dimensions or free text.
@@ -283,7 +291,7 @@ Reviewed 1 January 2027 against the application health guide and the implementat
 | B05 · Logs and metrics | Log level and code. Limit metric dimensions to an approved set. | Local [log counters, job gauges and database distributions](#operational-signals). Shared search and storage remain open. | Reject unknown dimensions and raw messages. Compare aggregate counts to supplied samples. |
 | B06 · Profiling | Numeric stacks, sample weights, interval and mode. Require separate sampling approval. | Sample flame graph and call tree with local aggregation. Runtime samplers and continuous overhead controls are open. | Compare self and inclusive time, recursion and unknown frames against a known stack. |
 | B07 · Interaction context | Explicit consent, trace, numeric action and timing. Separate capture and review permission. | Local [action history](#review-a-short-action-history) and sample playback. Real session recording remains disabled. | Withdraw consent mid-session. Check deletion, expiry and denial of unauthorized review. |
-| B08 · Frontend performance | Approved page code, paint, interaction and layout measurements. Exclude URLs, selectors and text. | Open. Render spans alone cannot measure the full browser experience. | Use a slow synthetic route and verify missing readings stay unknown. |
+| B08 · Frontend performance | Approved page code, paint, interaction and layout measurements. Exclude URLs, selectors and text. | Local [Web Vitals comparison](#web-vitals-by-release). Browser measurement integration remains open. | Use a slow synthetic route and verify missing readings stay unknown. |
 | B09 · User feedback | Optional issue reference and coded feedback. Require consent and retention limits. | Open. Avoid free text, uploads and contact fields by default. | Decline consent, then submit a coded report and exercise deletion. |
 
 ### Reliability and administration
@@ -298,7 +306,7 @@ Reviewed 1 January 2027 against the application health guide and the implementat
 
 ### Compatibility and review gates
 
-- **Browser and React.** [Explicit request and render boundaries](#browser-and-react-capture) are available. Browser performance capture and tested version ranges remain open.
+- **Browser and React.** [Explicit request and render boundaries](#browser-and-react-capture) are available. Automatic browser performance capture and tested version ranges remain open.
 - **Node.** The optional Linux Node 24 [lifecycle adapter](#node-adapter-lifecycle) requires a trusted host. A local receipt does not establish authenticated network delivery.
 - **PHP.** The [PHP 8.3 policy adapter](#php-capture-policy) accepts a host sink. Verify overhead with capture off, enabled and the sink unavailable.
 - **Other runtimes.** Mobile, native, desktop, game and additional server adapters are outside the current implementation. Do not claim support through a shared event format alone.
