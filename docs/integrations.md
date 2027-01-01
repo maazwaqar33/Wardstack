@@ -200,6 +200,28 @@ The server compares UTC instants at read time. Refresh after a due time passes. 
 
 **Upgrade.** Follow the [retention and backup upgrade](recovery.md#upgrade-to-policy-aware-retention) through migration 046. Privilege history has a separate retention period. Schedule records including cancelled rows persist for version continuity and unresolved follow-up. Approve this storage before enabling the workflow.
 
+### Database audit evidence
+
+Open **Access reviews → Database evidence**. The dashboard uses sample events. The owner console reads approved `.wdb` files in the tab. **Activity** includes attempts and failed operations. **Data changes** includes only successful writes explicitly reported as confirmed by the approved source. A successful query, schema edit, role change or export is never counted as a confirmed row change on its own. Filters overlap. **Needs review** highlights unknown attribution, unconfirmed effects, failures and activity outside the reported policy.
+
+#### Source approval and removal
+
+- [ ] Record the responsible owner, approved workspace, location, source alias, engine, allowed resources, export window and retention period. The reader accepts normalized MySQL and PostgreSQL audit reports. It has no native database driver or network access.
+- [ ] Use an approved exporter with a dedicated read-only identity limited to the authorized audit view. Keep it on permitted private networks. Exclude row data, raw queries, credentials, hostnames and personal identifiers. Keep change-stream and administrative access separate.
+- [ ] Verify provenance, policy labels, time window and actor, application and resource aliases before opening a report. Preserve unknown attribution. Mark incomplete or filtered coverage as partial when the authorized window has gaps.
+- [ ] Select **Clear file** or close the panel. Remove retained copies under the approved policy and any holds. Withdraw exporter access at the source and verify cessation separately. No upload, persistent connection, automatic action or local archive is created.
+
+#### Database audit format
+
+Use ASCII comma-separated fields without quoting. Positive decimal unsigned 64-bit aliases, UTC timestamps to seconds, no more than 5,000 events and 1 MiB per file. The header scope must match the active workspace, location and entered source. The [reader](../apps/web/src/databaseAudit.ts) checks structure and consistency only.
+
+| WDB1 record | Fields in order |
+| --- | --- |
+| Header | `WDB1`, workspace, location, source, start, end, `complete` or `partial`, row count, `mysql` or `postgresql` |
+| Event | Unique event ID, timestamp within the inclusive window, actor, application, resource, operation, outcome, data effect, privilege, policy |
+
+Use `-` for an unknown actor, application or resource and for the resource on sign-in events. Operations are `login`, `read`, `export`, `write`, `schema` and `role`. Outcomes are `success`, `failure` and `unknown`. Report the row data effect as `confirmed`, `none` or `unknown`. Privilege is `standard`, `privileged` or `unknown`. Policy is `expected`, `unexpected` or `unknown`. An empty or partial report cannot establish that no activity occurred.
+
 ### Compare Linux account snapshots
 
 Open **Access reviews → Compare Linux accounts**. The sample dashboard shows a built-in example. The owner console accepts two approved, de-identified files from the same source. Choose the earlier snapshot first, then the later one. Results appear automatically. **New admins** filters to confirmed additions or a change from no admin rights to admin rights. **Clear files** and closing the comparison discard the selected inputs and results.

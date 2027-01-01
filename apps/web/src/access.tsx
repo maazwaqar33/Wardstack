@@ -96,7 +96,7 @@ const actions = [
     "reviews",
     ClipboardCheck,
     "Access reviews",
-    "Schedule reviews and record agent access decisions.",
+    "Review accounts, database activity and agent access.",
   ],
   [
     "inventory",

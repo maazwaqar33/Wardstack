@@ -16,6 +16,7 @@ import { GrantReview } from "./GrantReview";
 import { IdentitySources } from "./IdentitySources";
 import { RoleReview } from "./RoleReview";
 import { PrivilegeReviews } from "./PrivilegeReviews";
+import { DatabaseReview } from "./DatabaseReview";
 import { AccountSnapshots, type Approval } from "./AccountSnapshots";
 import type { Scope } from "./grants";
 import "./reviews.css";
@@ -349,6 +350,14 @@ export function AccessReviews(props: Source) {
         }
         scope={"scope" in props ? props.scope : undefined}
         expired={"expired" in props ? props.expired : undefined}
+      />
+      <DatabaseReview
+        key={
+          "scope" in props
+            ? "database/" + props.scope.workspace + "/" + props.scope.location
+            : "sample-database"
+        }
+        scope={"scope" in props ? props.scope : undefined}
       />
       <h2 className="agent-schedule-title">Agent permissions</h2>
       <div className="review-meta">
