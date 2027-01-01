@@ -2,7 +2,7 @@
 # Keep a reviewed copy of this verifier and the trusted public key off the media.
 set -euo pipefail
 if [[ $# != 4 || ! $2 =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo 'Usage: release.sh verify|extract|install|rollback VERSION PACKAGE.deb TRUSTED_PUBLIC_KEY' >&2
+  echo 'Usage: release.sh verify|verify-digest|extract|install|rollback VERSION PACKAGE.deb TRUSTED_PUBLIC_KEY' >&2
   exit 2
 fi
 mode=$1 version=$2 package=$3 key=$4
@@ -12,7 +12,14 @@ trap 'rm -rf -- "$work"' EXIT
 # Verify the same private copy that dpkg will consume.
 cp -- "$package" "$work/wardstack.deb"
 deb=$work/wardstack.deb
-openssl dgst -sha256 -verify "$key" -signature "$package.sig" "$deb"
+verify_signature() {
+  openssl dgst -sha256 -verify "$key" -signature "$package.sig" "$deb"
+}
+if [[ $mode == verify-digest ]]; then
+  verify_signature >&2
+else
+  verify_signature
+fi
 [[ $(dpkg-deb -f "$deb" Package) == wardstack &&
    $(dpkg-deb -f "$deb" Architecture) == amd64 &&
    $(dpkg-deb -f "$deb" Version) == "$version" ]] || {
@@ -21,6 +28,10 @@ openssl dgst -sha256 -verify "$key" -signature "$package.sig" "$deb"
 }
 case "$mode" in
   verify) exit 0 ;;
+  verify-digest)
+    # Bind the review to this verified copy, even if media are later changed.
+    sha256sum < "$deb" | cut -d ' ' -f 1
+    ;;
   extract)
     destination="wardstack-$version"
     mkdir -m 0700 "$destination"

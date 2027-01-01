@@ -694,6 +694,28 @@ docker compose --profile alert-status run --rm --no-deps -T delivery-alert-statu
 
 The host directory must already exist. A failed mount can prevent the command from producing JSON. For native installations, set the same values including the absolute state path and run `/usr/lib/wardstack/bin/delivery-alert -status` as `wardstack-delivery-alert`.
 
+### Staged offline upgrade review
+
+Build `go build -o bin/rollout ./cmd/rollout` on Linux. Use trusted local tools, the matching protected copy of [release.sh](../deploy/release.sh) and independently approved public keys, expected versions and digests. Keep the site plan separate from removable media. Provide absolute paths. The Linux reviewer invokes only **verify-digest**, which reports SHA-256 for the same private copy that passed the signature, identity, version and architecture checks.
+
+```sh
+bin/rollout "$VERIFIER" "$version" "$deb" "$TRUSTED_PUBLIC_KEY" \
+  "$previous_version" "$previous_deb" "$PREVIOUS_PUBLIC_KEY" < "$PRIVATE_PLAN"
+```
+
+Require approval for any trust rotation. Keep both detached signatures beside the corresponding files with the .sig suffix. The candidate version must be newer than the fallback. Use three numeric version components without leading zeros. Keep the trusted verifier and execution environment under operator control. A valid package alone does not authorize installation.
+
+Prepare one WUP1 plan for all affected sites, one row per positive numeric site alias. Use up to 256 sites and 64 KiB in total, with consecutive stages beginning at one. Use lowercase hexadecimal SHA-256 values. No column labels, quoting or spaces.
+
+```text
+WUP1,siteCount,currentStage,candidateDigest,fallbackDigest
+site,stage,state,backupVerified,queuesReconciled,recoveryVerified,schema
+```
+
+Start with a small isolated stage. Earlier sites require verified status, current sites require prepared status and later sites must remain waiting. A failed site blocks progress. Backup, queue and recovery fields accept yes, no or unknown. Earlier and current sites require yes for all three, with evidence kept separately. Mark schema as compatible, restore or unknown. Unknown blocks earlier and current sites. Restore means the prior package requires a matching empty-target recovery and verified backup. A binary downgrade alone is unsafe for that site.
+
+Inspect the blocked site aliases and reasons. Nonzero exit stops review, including a signature or digest mismatch, missing site declaration or invalid stage. A successful review checks only the supplied plan. Reconcile against the inventory and obtain independent authorization. Verify media again during installation. Record service, owner, queue and delivery evidence after each stage, and halt on any discrepancy. Keep the plan and evidence private. This command cannot upgrade, restore or roll back a site.
+
 ### Verify, upgrade and roll back
 
 Check service logs for startup failures and repeated restarts. Verify the HTTPS name and certificate with the configured trust root. Confirm access setup or sign-in, the enrolled source ID, a fresh heartbeat and a successful detector pass. Use the [coverage reader](#enroll-an-agent) or owner inventory to confirm receipt. With the agent stopped, verify pending, quarantined and refused counts using `agent -status`. Preserve state across restarts. A running process alone is insufficient evidence of delivery.
