@@ -79,7 +79,14 @@ function loadBooks(window: DiagnosticWindow) {
   return books;
 }
 
+type Cause = Pick<Event, "at" | "operation" | "runtime"> & {
+  fault: Extract<Event, { kind: "error" }>["fault"];
+  symbol: number | null;
+  label: string | null;
+  line: number | null;
+};
 type Occurrence = {
+  causes: Cause[];
   at: number;
   release: string;
   trace?: string;
@@ -217,6 +224,7 @@ function timeline(trace: string, spans: Span[]) {
 export function diagnostics(
   events: readonly Event[],
   window: DiagnosticWindow,
+  links: ReadonlyMap<Event, Event> = new Map(),
 ) {
   const books = loadBooks(window);
   if (events.length > 10000) throw Error("Batch too large");
@@ -229,6 +237,38 @@ export function diagnostics(
     [];
   const { from, to, environment, project } = window;
   const rows = events.map(decode).sort((a, b) => a.at - b.at);
+  // Only follow explicitly supplied edges between observations in this view.
+  const included = new Set(rows);
+  function causeChain(error: Event) {
+    const causes: Cause[] = [];
+    let current = error;
+    while (links.has(current)) {
+      const cause = links.get(current)!;
+      if (!included.has(cause)) break;
+      if (
+        cause.kind !== "error" ||
+        !current.trace ||
+        current.trace !== cause.trace ||
+        cause.release !== current.release ||
+        cause.at >= current.at ||
+        causes.length >= 4
+      )
+        throw Error("Invalid cause chain");
+      const [symbol = null, line = null] = cause.frames[0] ?? [];
+      const book = books.get(cause.release + "/" + cause.runtime);
+      causes.push({
+        at: cause.at,
+        runtime: cause.runtime,
+        operation: cause.operation,
+        fault: cause.fault,
+        symbol,
+        line,
+        label: symbol === null ? null : (book?.symbols.get(symbol) ?? null),
+      });
+      current = cause;
+    }
+    return causes;
+  }
   for (const row of rows) {
     if (
       row.project !== project ||
@@ -317,6 +357,7 @@ export function diagnostics(
         totals.last = at;
         group.releases.set(release, totals);
         group.occurrences.push({
+          causes: causeChain(row),
           at,
           release,
           trace: row.trace,

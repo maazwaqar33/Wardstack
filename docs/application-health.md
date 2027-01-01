@@ -143,6 +143,12 @@ For a private offline batch, prepend one compact JSON policy line, then run `nod
 
 The optional `reliability` result includes the current state, missed counts, outage history and deterministic notice IDs. Evaluation uses only the supplied batch. Keep the full episode and the same policy when comparing repeated runs. Nothing is sent, scheduled in the background or persisted across invocations.
 
+## Occurrence causes and breadcrumbs
+
+In **App health**, select **Checkout** and the newest browser TypeError. **Reported causes** shows the explicitly linked server error with its numeric frame or approved label. **Before the error** lists up to eight earlier coded logs from the same release and trace in timestamp order. Other logs remain under related activity. Switch occurrences to see how the evidence changes.
+
+The optional third argument to [diagnostics](../packages/observability/diagnostics.ts) is a local map from each error object to its immediate cause in the input batch. Supply only reviewed links. Each cause must be an earlier error on the same trace and release. Up to four links are allowed, nearest first. A filtered endpoint ends the chain. The batch must match one project, environment and time window. Each error counts as its own observation. Timing and log order alone never establish cause. No extra fields are sent by adapters.
+
 ## Inspect traces and profiles
 
 Run `node packages/observability/report.mjs --diagnostics < "$PRIVATE_BATCH"` with one compact policy line before the events. Use the same project and environment as the stream. For example, this policy names two symbols and a log code for one release.
@@ -244,7 +250,7 @@ Reviewed 1 January 2027 against the application health guide and the implementat
 
 | ID and workflow | Minimum input and boundary | Current evidence and remaining work | Acceptance check |
 | --- | --- | --- | --- |
-| B01 · Error grouping | Fault category, operation, runtime and numeric frames. Exclude messages, source and locals. | Local [grouping](../packages/observability/index.ts) and sample stack view. Add linked causes and private release artifact mapping. | Repeat a fault across builds. Verify group identity, unknown symbols and frame order. |
+| B01 · Error grouping | Fault category, operation, runtime and numeric frames. Exclude messages, source and locals. | Local [grouping](../packages/observability/index.ts) and [explicit local causes](#occurrence-causes-and-breadcrumbs). Private release artifact mapping remains open. | Repeat a fault across builds. Verify group identity, unknown symbols and frame order. |
 | B02 · Issue ownership | Group, version, approved actor alias, state and coded note. Check permission per action. | Local [issue history](../packages/observability/issues.mjs) and sample assignment. Local merges are supported. Shared review and cross-deployment reconciliation remain open. | Resolve then receive a later occurrence. Verify reopening, history and stale edit rejection. |
 | B03 · Impact and releases | Deployment markers, release, time and outcome counts. User and session counts need separate permission. | Local diagnostics and sample filters. Adoption, denominators and reliable release comparison are open. | Compare two releases with different traffic and missing intervals. Do not imply a rate without a denominator. |
 | B04 · Traces and slow calls | Random trace reference, numeric operation, category and elapsed time. Exclude query values and arguments. | Local [diagnostics](../packages/observability/diagnostics.ts) and timing percentiles. Service relationships, span parents and slow-operation views remain open. | Correlate a render, request, database call and fault. Keep unrelated traces separate. |

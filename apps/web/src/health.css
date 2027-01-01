@@ -166,6 +166,19 @@
 .ah-stack li + li {
   border-top: 1px solid var(--border);
 }
+.ah-context li {
+  flex-wrap: wrap;
+  padding-block: 9px;
+  overflow-wrap: anywhere;
+}
+.ah-context small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.ah-context strong {
+  color: var(--link);
+}
 .ah-stack code {
   font-size: 13px;
   overflow-wrap: anywhere;

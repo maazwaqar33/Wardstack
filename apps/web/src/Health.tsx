@@ -270,18 +270,19 @@ function SampleReplay({ duration }: { duration: number }) {
 function Occurrences({
   group,
   data,
-  traces,
 }: {
   group: Diagnostics["groups"][number];
   data: Diagnostics;
-  traces: Record<string, Event[]>;
 }) {
   const [index, select] = useState(0);
   const event = group.occurrences[index];
-  const trace = event.trace ? (traces[event.trace] ?? []) : [];
-  const activity = trace.filter(
-    (row) => row.kind === "span" || row.kind === "log",
-  );
+  const logs = event.trace
+    ? data.logs.filter((row) => row.trace === event.trace)
+    : [];
+  const breadcrumbs = logs
+    .filter((row) => row.release === event.release && row.at < event.at)
+    .slice(-8);
+  const otherLogs = logs.filter((row) => !breadcrumbs.includes(row));
   const timeline = data.timelines.find((t) => t.trace === event.trace);
   const request = timeline?.entries.find((e) => e.category === "http");
   const profiles = data.profiles.filter(
@@ -336,6 +337,32 @@ function Occurrences({
           ))}
         </select>
       </div>
+      {event.causes.length > 0 && (
+        <>
+          <h3>Reported causes</h3>
+          <ol className="ah-stack ah-context">
+            {event.causes.map((cause, i) => (
+              <li key={i}>
+                <div>
+                  <strong>{cause.fault}</strong> · {cause.runtime}
+                  <small>
+                    {operations[cause.operation] ??
+                      "Operation " + cause.operation}
+                    {cause.symbol !== null && (
+                      <>
+                        {" "}
+                        · {cause.label ?? "Symbol " + cause.symbol} · Line{" "}
+                        {cause.line}
+                      </>
+                    )}
+                  </small>
+                </div>
+                <span>{event.at - cause.at} ms before</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
       <h3>Stack trace</h3>
       {event.frames.length ? (
         <ol className="ah-stack">
@@ -348,6 +375,24 @@ function Occurrences({
         </ol>
       ) : (
         <p>No frames supplied.</p>
+      )}
+      {breadcrumbs.length > 0 && (
+        <>
+          <h3>Before the error</h3>
+          <ol className="ah-stack ah-context">
+            {breadcrumbs.map((row, i) => (
+              <li key={i}>
+                <div>
+                  <code>{row.label ?? "Code " + row.code}</code>
+                  <small>
+                    {row.runtime} · {row.level} · {row.code}
+                  </small>
+                </div>
+                <span>{event.at - row.at} ms before</span>
+              </li>
+            ))}
+          </ol>
+        </>
       )}
       {request && request.operation === 1 && (
         <SampleReplay key={event.trace} duration={request.ms} />
@@ -388,28 +433,21 @@ function Occurrences({
           })}
         </>
       )}
-      {activity.length ? (
-        activity.map((row, i) => {
-          if (row.kind !== "log") return null;
-          const log = data.logs.find(
-            (e) =>
-              e.trace === event.trace &&
-              e.at === row.at &&
-              e.release === row.release &&
-              e.runtime === row.runtime &&
-              e.code === row.code,
-          );
-          return (
+      {otherLogs.length > 0 && (
+        <details key={index}>
+          <summary>Other trace logs ({otherLogs.length})</summary>
+          {otherLogs.map((row, i) => (
             <p key={i}>
-              {row.level} {row.code}
-              {log?.label && " · " + log.label}
+              {stamp(row.at)} · v{row.release} · {row.level} {row.code}
+              {row.label && " · " + row.label}
             </p>
-          );
-        })
-      ) : (
+          ))}
+        </details>
+      )}
+      {!timeline && (
         <p>
           {event.trace
-            ? "No spans or logs supplied for this trace."
+            ? "No spans supplied for this trace."
             : "No trace linked to this occurrence."}
         </p>
       )}
@@ -419,6 +457,7 @@ function Occurrences({
 
 function samples(now: number) {
   const rows: Event[] = [];
+  const links = new Map<Event, Event>();
   function base(
     minutes: number,
     operation: number,
@@ -480,6 +519,18 @@ function samples(now: number) {
         trace,
       },
     );
+    if (i === 0) {
+      const cause: Event = {
+        ...base(minutes, 1),
+        at: error.at - 63,
+        trace,
+        kind: "error",
+        fault: "RangeError",
+        frames: [[25, 64]],
+      };
+      links.set(rows[rows.length - 1], cause);
+      rows.push(cause);
+    }
     for (const [stack, count] of [
       [[23, 24], 26],
       [[23, 25], 66 + i],
@@ -540,7 +591,7 @@ function samples(now: number) {
         ms: 880 + ((i * 7) % 130),
       });
   }
-  return rows;
+  return { rows, links };
 }
 const minute = 60000;
 const routes: Record<number, string> = {
@@ -667,27 +718,28 @@ export default function Health({ period }: { period: number }) {
     }),
     [period, environment, now],
   );
+  const sample = useMemo(() => samples(now), [now]);
   const history = useMemo(
     () =>
-      samples(now).filter(
+      sample.rows.filter(
         (e) =>
           e.environment === scopeWindow.environment &&
           e.at >= scopeWindow.from &&
           e.at < scopeWindow.to,
       ),
-    [scopeWindow, now],
+    [scopeWindow, sample],
   );
   const events = useMemo(
     () => (release ? history.filter((e) => e.release === release) : history),
     [history, release],
   );
   const compare = useMemo(
-    () => diagnostics(history, scopeWindow),
-    [history, scopeWindow],
+    () => diagnostics(history, scopeWindow, sample.links),
+    [history, scopeWindow, sample],
   );
   const detail = useMemo(
-    () => (release ? diagnostics(events, scopeWindow) : compare),
-    [events, scopeWindow, release, compare],
+    () => (release ? diagnostics(events, scopeWindow, sample.links) : compare),
+    [events, scopeWindow, release, compare, sample],
   );
   const data = useMemo(() => report(events), [events]);
   const checks = events
@@ -955,7 +1007,6 @@ export default function Health({ period }: { period: number }) {
                     key={[group.id, release, period].join("/")}
                     group={group}
                     data={detail}
-                    traces={data.traces}
                   />
                 )}
               </div>
