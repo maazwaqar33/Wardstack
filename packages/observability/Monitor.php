@@ -8,6 +8,12 @@ final class Monitor
 {
     private int $accepted = 0;
     private int $dropped = 0;
+    private int $suppressed = 0;
+    private int $sampledOut = 0;
+    private bool $disabled = false;
+    private int $samplePercent = 100;
+    private const KINDS = ['error', 'span', 'log', 'uptime', 'job', 'deploy'];
+    private array $kinds = self::KINDS;
 
     public function __construct(
         private readonly int $project,
@@ -15,6 +21,48 @@ final class Monitor
         private readonly string $release,
         private readonly \Closure $sink,
     ) {}
+
+    /** Compare the approved policy with independent host deployment settings. */
+    public static function fromPolicy(array $policy, array $deployment, \Closure $sink): self
+    {
+        $invalid = new \InvalidArgumentException('Invalid capture policy');
+        $fields = ['project', 'service', 'runtime', 'environment', 'release'];
+        if (count($deployment) !== count($fields) || count($policy) !== count($fields) + 3) {
+            throw $invalid;
+        }
+        foreach ($fields as $field) {
+            if (!isset($deployment[$field]) || $deployment[$field] !== ($policy[$field] ?? null)) {
+                throw $invalid;
+            }
+        }
+        $kinds = $policy['kinds'] ?? null;
+        $rate = $policy['samplePercent'] ?? null;
+        if (($policy['approved'] ?? null) !== true || $policy['runtime'] !== 'php'
+            || !is_int($policy['project']) || $policy['project'] < 1 || $policy['project'] > 65535
+            || !is_int($policy['service']) || $policy['service'] < 1 || $policy['service'] > 65535
+            || !in_array($policy['environment'], ['production', 'staging', 'development'], true)
+            || !is_string($policy['release']) || !preg_match('/^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$/D', $policy['release'])
+            || !is_int($rate) || $rate < 0 || $rate > 100
+            || !is_array($kinds) || !array_is_list($kinds) || !$kinds || count($kinds) > count(self::KINDS)) {
+            throw $invalid;
+        }
+        $allowed = [];
+        foreach ($kinds as $kind) {
+            if (!in_array($kind, self::KINDS, true) || in_array($kind, $allowed, true)) {
+                throw $invalid;
+            }
+            $allowed[] = $kind;
+        }
+        $app = new self($policy['project'], $policy['environment'], $policy['release'], $sink);
+        $app->kinds = $allowed;
+        $app->samplePercent = $rate;
+        return $app;
+    }
+
+    public function revoke(): void
+    {
+        $this->disabled = true;
+    }
 
     public function exception(int $operation, \Throwable $error, array $frames = [], ?string $trace = null): bool
     {
@@ -68,7 +116,13 @@ final class Monitor
 
     public function counts(): array
     {
-        return ['accepted' => $this->accepted, 'dropped' => $this->dropped];
+        return [
+            'accepted' => $this->accepted,
+            'dropped' => $this->dropped,
+            'suppressed' => $this->suppressed,
+            'sampledOut' => $this->sampledOut,
+            'disabled' => $this->disabled,
+        ];
     }
 
     private function drop(): bool
@@ -84,6 +138,23 @@ final class Monitor
             || !preg_match('/^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$/D', $this->release)
             || ($trace !== null && (!preg_match('/^[a-f0-9]{32}$/D', $trace) || $trace === str_repeat('0', 32)))) {
             return $this->drop();
+        }
+        if ($this->disabled || !in_array($signal['kind'], $this->kinds, true)) {
+            $this->suppressed++;
+            return $this->drop();
+        }
+        if ($this->samplePercent < 100 && in_array($signal['kind'], ['error', 'span', 'log'], true)) {
+            try {
+                $keep = $trace === null
+                    ? random_int(0, 99) < $this->samplePercent
+                    : hexdec(substr($trace, 0, 8)) / 4294967296 * 100 < $this->samplePercent;
+            } catch (\Throwable) {
+                return $this->drop();
+            }
+            if (!$keep) {
+                $this->sampledOut++;
+                return $this->drop();
+            }
         }
         $signal += [
             'runtime' => 'php',

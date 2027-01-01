@@ -14,7 +14,7 @@ See the [monitoring coverage checklist](#application-monitoring-coverage) for ru
 
 ## Configure the project
 
-**Project setup** creates a local policy for a browser or Node adapter. Use one project ID for the application and one service ID for the source within it. The service travels in the journal configuration, outside the event. Select the environment, runtime and three-part numeric release. Choose the sampling percentage and at least one signal. Review the common fields, selected signal details, trace rules and deployment summary before approving. Any edit clears approval and the generated output. Copy the policy into the private deployment configuration before closing. The form stores nothing, connects to no service and does not start capture.
+**Project setup** creates a local policy for a browser, Node or PHP adapter. Use one project ID for the application and one service ID for the source within it. The service travels in the journal configuration, outside the event. Select the environment, runtime and three-part numeric release. Choose the sampling percentage and at least one signal. Review the common fields, selected signal details, trace rules and deployment summary before approving. Any edit clears approval and the generated output. Copy the policy into the private deployment configuration before closing. The form stores nothing, connects to no service and does not start capture.
 
 Call `projectMonitor(policy, sink)` from the TypeScript module to enforce these choices. Its `record`, `exception` and `start` methods follow the example below. A random trace ID gives consistent sampling across calls within a trace. Unlinked observations are sampled independently. Enabled deployments, jobs and uptime checks bypass random sampling. Clear their checkboxes to omit them. Inspect `counts()` for suppressed and sampled-out records, both included in dropped totals. Calling `revoke()` stops that instance from admitting more events. It does not erase queued evidence or revoke a network credential.
 
@@ -55,6 +55,24 @@ $app = new Wardstack\Monitor(1, 'staging', '1.0.0', $acceptLine);
 $app->span(3, 'db', 81);
 $app->check(3, 'job', true, 160);
 ```
+
+## PHP capture policy
+
+Choose **PHP** in project setup and use [Monitor::fromPolicy](../packages/observability/Monitor.php) on PHP 8.3. Provide an approved policy from private configuration and a separate deployment array from the host. Never derive the expected deployment from the policy being checked. Keep the service ID with the destination configuration.
+
+```php
+$deployment = [
+    'project' => 1, 'service' => 2, 'runtime' => 'php',
+    'environment' => 'staging', 'release' => '1.0.0',
+];
+$app = Wardstack\Monitor::fromPolicy($policy, $deployment, $acceptLine);
+$app->span(3, 'db', 81);
+$app->check(4, 'job', true, 160);
+```
+
+Invalid or mismatched configuration throws before capture. Leave capture disabled on setup failure. The low-level constructor above remains available for isolated examples and applies no policy. Use a synchronous, nonblocking closure that immediately returns false when full or unavailable. The adapter does no transport, queueing or retry.
+
+Errors, spans and coded logs use the policy sample rate. Supplying the same trace ID yields the same decision as the TypeScript adapter. Selected jobs, uptime checks and deployments always bypass sampling. Profiles, parent links and individual span IDs are unsupported. Call `$app->revoke()` to disable the instance. In `$app->counts()`, suppressed and sampled-out events are included in drops. Recreate only after renewed approval. Offline overhead and compatibility checks remain pending.
 
 ## Browser and React capture
 
@@ -250,7 +268,7 @@ Reviewed 1 January 2027 against the application health guide and the implementat
 
 - **Browser and React.** [Explicit request and render boundaries](#browser-and-react-capture) are available. Browser performance capture and tested version ranges remain open.
 - **Node.** The optional Linux Node 24 [lifecycle adapter](#node-adapter-lifecycle) requires a trusted host. A local receipt does not establish authenticated network delivery.
-- **PHP.** The PHP 8.3 [adapter](../packages/observability/Monitor.php) takes a host sink. Verify supported kinds and runtime overhead independently of TypeScript.
+- **PHP.** The [PHP 8.3 policy adapter](#php-capture-policy) accepts a host sink. Verify overhead with capture off, enabled and the sink unavailable.
 - **Other runtimes.** Mobile, native, desktop, game and additional server adapters are outside the current implementation. Do not claim support through a shared event format alone.
 
 Revisit this list at each release review. Record the build, platform, consent settings, negative cases and missing evidence in the [shared tracker](progress.md). Treat external source uploads, hosted processing, visual recording, generative analysis and outbound integrations as separate decisions. Offline operation must remain possible without those services.

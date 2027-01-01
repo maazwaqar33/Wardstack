@@ -19,14 +19,16 @@ const fields = {
 
 function deployment(form: HTMLFormElement) {
   const data = new FormData(form);
+  const runtime = data.get("runtime") as CapturePolicy["runtime"];
+  const kinds = data.getAll("kind") as CapturePolicy["kinds"];
   return {
     project: Number(data.get("project")),
     service: Number(data.get("service")),
-    runtime: data.get("runtime") as CapturePolicy["runtime"],
+    runtime,
     environment: data.get("environment") as CapturePolicy["environment"],
     release: String(data.get("release")),
     samplePercent: Number(data.get("sample")),
-    kinds: data.getAll("kind") as CapturePolicy["kinds"],
+    kinds: runtime === "php" ? kinds.filter((k) => k !== "profile") : kinds,
   };
 }
 
@@ -47,6 +49,7 @@ export function ProjectSetup() {
 }
 
 function PolicyForm() {
+  const [php, setPhp] = useState(false);
   const [preview, setPreview] = useState<ReturnType<typeof deployment>>();
   const [approved, approve] = useState(false);
   const [policy, setPolicy] = useState("");
@@ -85,6 +88,7 @@ function PolicyForm() {
         approve(false);
         const form = event.currentTarget;
         const current = deployment(form);
+        setPhp(current.runtime === "php");
         const valid = !form.querySelector(
           'input:invalid:not([name="approved"])',
         );
@@ -131,6 +135,7 @@ function PolicyForm() {
           <select name="runtime">
             <option value="node">Node</option>
             <option value="browser">Browser</option>
+            <option value="php">PHP</option>
           </select>
         </label>
         <label>
@@ -161,12 +166,18 @@ function PolicyForm() {
           Every signal includes project, environment, runtime, release,
           operation ID, signal type and time. Service ID belongs to the policy.
         </p>
-        {captureKinds.map((kind) => (
-          <label key={kind}>
-            <input type="checkbox" name="kind" value={kind} />{" "}
-            <span>{fields[kind]}</span>
-          </label>
-        ))}
+        {captureKinds
+          .filter((kind) => !php || kind !== "profile")
+          .map((kind) => (
+            <label key={kind}>
+              <input type="checkbox" name="kind" value={kind} />{" "}
+              <span>
+                {php && kind === "span"
+                  ? "Timing · Category and duration"
+                  : fields[kind]}
+              </span>
+            </label>
+          ))}
       </fieldset>
       <div className="ah-preview">
         <strong role="status">
@@ -177,13 +188,14 @@ function PolicyForm() {
         {preview && (
           <p>
             {preview.kinds.length} selected · {preview.samplePercent}% of
-            errors, timing, profiles and logs. Selected jobs, uptime checks and
-            deployments always report, even at 0%.
+            errors, timing, {php ? "" : "profiles "}and logs. Selected jobs,
+            uptime checks and deployments always report, even at 0%.
           </p>
         )}
         <p>
-          Trace IDs are optional except for transaction profiles (required),
-          continuous profiles and deployments (excluded).
+          {php
+            ? "PHP supports optional trace IDs on errors, timing and logs. Profiles are unavailable."
+            : "Trace IDs are optional except for transaction profiles (required), continuous profiles and deployments (excluded)."}
         </p>
         <p>
           Excludes messages, URLs, request bodies, headers, cookies and raw
@@ -209,7 +221,14 @@ function PolicyForm() {
       {error && <p role="alert">{error}</p>}
       {policy && (
         <label className="ah-policy">
-          <span role="status">Local policy · Use with projectMonitor</span>
+          <span role="status">
+            Local policy · Use with{" "}
+            {php
+              ? "Monitor::fromPolicy"
+              : preview?.runtime === "browser"
+                ? "browserMonitor"
+                : "openNodeMonitor"}
+          </span>
           <textarea
             rows={5}
             readOnly
