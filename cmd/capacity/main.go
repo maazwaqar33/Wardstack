@@ -27,6 +27,8 @@ type check struct {
 	First    *int   `json:"first_outside_offset,omitempty"`
 }
 type report struct {
+	Minimum   uint64 `json:"minimum_requests_per_minute"`
+	offered   []uint64
 	Workload  uint64  `json:"workload"`
 	Method    string  `json:"method"`
 	Expected  int     `json:"expected_minutes"`
@@ -66,7 +68,7 @@ func read(input io.Reader, now time.Time) (report, error) {
 		return result, invalid
 	}
 	header := strings.SplitN(s.Text(), ",", 3)
-	if len(header) != 3 || header[0] != "WCB1" || (header[1] != "native" && header[1] != "compose") {
+	if len(header) != 3 || header[0] != "WCB1" || (header[1] != "native" && header[1] != "compose" && header[1] != "kubernetes") {
 		return result, invalid
 	}
 	v, err := fields(header[2], 11)
@@ -79,6 +81,8 @@ func read(input io.Reader, now time.Time) (report, error) {
 	}
 	result.Workload = workload
 	result.Method = header[1]
+	result.Minimum = rate
+	result.offered = make([]uint64, minutes)
 	result.Expected = int(minutes)
 	for i, name := range []string{"p95_ms", "peak_cpu_basis_points", "peak_memory_mib", "peak_queue", "disk_growth_kib", "network_kib", "failure_basis_points"} {
 		result.Checks = append(result.Checks, check{Name: name, Limit: v[i+4]})
@@ -94,6 +98,7 @@ func read(input io.Reader, now time.Time) (report, error) {
 			return report{}, invalid
 		}
 		previous = offset
+		result.offered[offset] = row[2]
 		result.Observed++
 		if row[2] < rate {
 			result.BelowLoad++
@@ -129,11 +134,16 @@ func read(input io.Reader, now time.Time) (report, error) {
 }
 
 func main() {
-	if len(os.Args) != 1 {
-		fmt.Fprintln(os.Stderr, "read a WCB1 summary from standard input")
+	var summary any
+	var err error
+	if len(os.Args) == 1 {
+		summary, err = read(os.Stdin, time.Now())
+	} else if (len(os.Args) == 4 || len(os.Args) == 5) && os.Args[1] == "compare" {
+		summary, err = compareCosts(os.Args[2:], time.Now())
+	} else {
+		fmt.Fprintln(os.Stderr, "supply WCB1 on standard input or use capacity compare NATIVE COMPOSE [KUBERNETES]")
 		os.Exit(2)
 	}
-	summary, err := read(os.Stdin, time.Now())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "capacity input rejected")
 		os.Exit(1)

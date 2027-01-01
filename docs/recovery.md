@@ -8,7 +8,7 @@ Build `go build -o bin/capacity ./cmd/capacity`. Run `bin/capacity < "$PRIVATE_S
 
 Set the workload alias, observation period, minimum offered requests per minute and resource ceilings **before** collecting results. Keep a separate record of the hardware allocation, version, data volume, location mix, operator concurrency, cost, recovery objectives, retention and measurement method. Compare native and Compose only on equivalent workloads. Capture peaks, steady operation, backlog drainage and recovery in separate windows. Include failed attempts in offered counts and latency. Inspect individual minutes rather than averaging percentiles.
 
-Use ordinary decimal integers without signs, whitespace or leading zeros. Supply one header followed by ordered completed minute rows. No column labels or optional fields. The first two fields in the header are literal WCB1 and either native or compose.
+Use ordinary decimal integers without signs, whitespace or leading zeros. Supply one header followed by ordered completed minute rows. No column labels or optional fields. The first two fields in the header are literal WCB1 and one of native, compose or kubernetes.
 
 ```text
 WCB1,method,workload,startUnixSeconds,minutes,minRequests,maxP95Ms,maxCpuBp,maxMemoryMiB,maxQueue,maxGrowthKiB,maxNetworkKiB,maxFailureBp
@@ -59,6 +59,20 @@ Use the WQR1 limits and aliases. Replace state with sent, pending or quarantined
 - Unknown and over-target results require review. A target can be met while late, duplicate or unresolved records still require investigation. The report cannot establish that failover was safe, that duplicate effects were suppressed or that every site was included.
 
 During later exercises, preserve evidence from primary and standby, time the isolation and restart, and verify the same manifests after returning to primary. Retain independent evidence of data consistency, duplicate suppression and approvals before closing the drill.
+
+## Deployment cost comparison
+
+Use `bin/capacity compare "$NATIVE" "$COMPOSE"` with two private regular files. Optionally add `"$KUBERNETES"` as the third file if a measured orchestration candidate exists. Each file starts with this additional line followed by its full [WCB1 capacity report](#single-node-capacity-review).
+
+```text
+WCC1,currency,infrastructure,storage,network,labor,other,operatorMinutes
+```
+
+Use the same three uppercase currency letters and minor unit convention for each run. Supply full-window amounts in integral minor units, each up to 12 digits. Include allocated platform overhead, storage and backup charges, traffic, cost of operator time and other attributable costs such as licensing. Report combined operator minutes separately. Labor already includes their cost. Avoid double counting bundled charges. Zero means a verified zero allocation. If an allocation is missing, defer the comparison. Keep invoices, labor rates, deployment details and cost allocation evidence private.
+
+Use the same positive workload alias, replay schedule, application version, hardware budget, duration, service targets, retention and accounting rules. Capture runs in separate windows if necessary. For a Helm-managed installation use the kubernetes method and record the packaging method separately.
+
+The report rejects differing scopes, durations, targets, methods in the wrong order or mixed currencies. It displays the submitted totals but leaves the signed difference from native null for missing coverage, different minute-by-minute offered loads or exceeded service targets. A negative difference indicates a lower submitted cost for that window only. Independently compare recovery, operator workload and maintenance before making an architecture decision. The command neither estimates costs nor installs infrastructure.
 
 ## Restoring duplicate incident groups
 
