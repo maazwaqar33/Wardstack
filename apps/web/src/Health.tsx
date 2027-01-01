@@ -1243,7 +1243,11 @@ export default function Health({ period }: { period: number }) {
               )}
             </section>
           )}
-          <OperationalSignals data={detail.signals} names={operations} />
+          <OperationalSignals
+            data={detail.signals}
+            names={operations}
+            sampleTime={!release || release === "2.8.0" ? now : undefined}
+          />
           <NetworkSummary
             events={history}
             uptime={schedules.uptime}

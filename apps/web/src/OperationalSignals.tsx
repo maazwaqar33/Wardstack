@@ -1,14 +1,89 @@
 import { useState } from "react";
+import {
+  deliveryHealth,
+  measurementSummary,
+} from "../../../packages/observability/health";
 import type { operationalSignals } from "../../../packages/observability/operations";
 
 type Signals = ReturnType<typeof operationalSignals>;
 
+function AdapterHealth({ now }: { now: number }) {
+  const sample = deliveryHealth(
+    {
+      accepted: 96,
+      dropped: 12,
+      suppressed: 7,
+      sampledOut: 3,
+      disabled: false,
+      lastAttempt: now - 2000,
+      lastAccepted: now - 8000,
+    },
+    {
+      restored: 2,
+      delivered: 94,
+      queued: 3,
+      writing: 1,
+      retries: 2,
+      refused: 1,
+      failedWrites: 0,
+      uncertainWrites: 0,
+      available: true,
+    },
+    1,
+  );
+  const measurements = measurementSummary({
+    runtime: "node",
+    mode: "local",
+    overhead: null,
+    redaction: null,
+    navigation: null,
+  });
+  return (
+    <details className="ah-review">
+      <summary>
+        Node adapter · {sample.pending} pending · Synthetic counters
+      </summary>
+      <section className="ah-preview">
+        <strong>Store API · v2.8.0 · Since sample startup</strong>
+        <p>
+          {sample.attempted} attempts · {sample.admitted} admitted ·{" "}
+          {sample.sampledOut} sampled out · {sample.suppressed} suppressed ·{" "}
+          {sample.denied} denied · {sample.refused} refused ·{" "}
+          {sample.otherDrops} other drops
+        </p>
+        <p>
+          {sample.restored} restored · {sample.delivered} delivered ·{" "}
+          {sample.queued} queued · {sample.writing} writing · {sample.retries}{" "}
+          retries
+        </p>
+        <p>
+          {sample.failedWrites} failed writes · {sample.uncertainWrites}{" "}
+          unconfirmed writes · Balance difference {sample.difference}
+        </p>
+        {sample.lastAttempt && sample.lastAccepted && (
+          <p>
+            Last attempt {new Date(sample.lastAttempt).toLocaleTimeString()} ·
+            Last admission {new Date(sample.lastAccepted).toLocaleTimeString()}
+          </p>
+        )}
+        {!measurements.overhead &&
+          !measurements.redaction &&
+          !measurements.navigation && (
+            <p>Overhead, redaction and navigation measurements pending.</p>
+          )}
+      </section>
+    </details>
+  );
+}
+
 export function OperationalSignals({
   data,
   names,
+  sampleTime,
 }: {
   data: Signals;
   names: Record<number, string>;
+  sampleTime?: number;
 }) {
   const [level, filter] = useState("all");
   const logs = data.logs.filter(
@@ -33,6 +108,7 @@ export function OperationalSignals({
         Operations · {count} log events · {slow} slow database calls ·{" "}
         {data.jobs.length} job series
       </summary>
+      {sampleTime !== undefined && <AdapterHealth now={sampleTime} />}
       {data.omitted > 0 && (
         <p role="status">
           Series limit reached · {data.omitted} observations omitted

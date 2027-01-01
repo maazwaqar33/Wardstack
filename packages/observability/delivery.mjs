@@ -3,6 +3,7 @@
 import { Worker } from "node:worker_threads";
 import { randomBytes } from "node:crypto";
 import { capturePolicy, projectMonitor } from "./index.ts";
+import { deliveryHealth } from "./health.ts";
 
 const unavailable = () => new Error("Telemetry journal unavailable");
 
@@ -186,6 +187,7 @@ export async function openNodeMonitor(options, authorize, deliver) {
     ...app,
     revoke: close,
     close,
+    health: () => deliveryHealth(app.counts(), outbox.counts(), denied.capture),
     counts: () => ({
       capture: app.counts(),
       delivery: outbox.counts(),
@@ -199,6 +201,9 @@ export async function openOutbox(options, deliver) {
   const db = await journal(options, "sender");
   let queued = db.count,
     writing = 0,
+    refused = 0,
+    failedWrites = 0,
+    uncertainWrites = 0,
     dropped = 0,
     delivered = 0,
     retries = 0;
@@ -251,6 +256,7 @@ export async function openOutbox(options, deliver) {
       writing >= 128 ||
       queued + writing >= 2048
     ) {
+      refused++;
       dropped++;
       return false;
     }
@@ -260,11 +266,15 @@ export async function openOutbox(options, deliver) {
       (result) => {
         writing--;
         if (result === "stored") queued++;
-        else dropped++;
+        else {
+          failedWrites++;
+          dropped++;
+        }
         schedule();
       },
       () => {
         writing--;
+        uncertainWrites++;
         dropped++;
       },
     );
@@ -274,6 +284,10 @@ export async function openOutbox(options, deliver) {
   return {
     sink,
     counts: () => ({
+      restored: db.count,
+      refused,
+      failedWrites,
+      uncertainWrites,
       writing,
       queued,
       delivered,

@@ -153,15 +153,19 @@ export function monitor(scope: Scope, sink: (line: string) => boolean) {
   const { project, environment, release, runtime } = scope;
   let accepted = 0;
   let dropped = 0;
+  let lastAttempt: number | null = null;
+  let lastAccepted: number | null = null;
   function record(operation: number, signal: Signal, trace?: string) {
     try {
+      const at = Date.now();
+      lastAttempt = at;
       const row = decode({
         ...signal,
         project,
         environment,
         release,
         runtime,
-        at: Date.now(),
+        at,
         operation,
         ...(trace === undefined ? {} : { trace }),
       });
@@ -174,6 +178,7 @@ export function monitor(scope: Scope, sink: (line: string) => boolean) {
             : row;
       if (sink(JSON.stringify(clean) + "\n") === true) {
         accepted++;
+        lastAccepted = at;
         return true;
       }
     } catch {
@@ -226,7 +231,7 @@ export function monitor(scope: Scope, sink: (line: string) => boolean) {
       return false;
     }
   }
-  return { record, start, exception, counts: () => ({ accepted, dropped }) };
+  return { record, start, exception, counts: () => ({ accepted, dropped, lastAttempt, lastAccepted }) };
 }
 
 export type Issue = {

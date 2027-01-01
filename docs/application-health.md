@@ -222,6 +222,22 @@ The [preview](../packages/observability/mail.ts) binds to a single gateway, depl
 
 This is a sample only. There is no release command, allowlist, write to a gateway or actual approval. A connected workflow still needs source authentication, separate operator permissions, fresh evidence, audit, retention and independent review.
 
+## Adapter health and measurement readiness
+
+Open **Operations → Node adapter** with all releases or v2.8.0 selected. The numbers illustrate one sender since startup. They are synthetic lifetime counters, independent of the chart period. No benchmark results are bundled.
+
+For an approved Node deployment call `app.health()` on the [Node adapter](#node-adapter-lifecycle). Last attempt and admission times are UTC milliseconds. Capture drops include policy suppression, sampling, host denial, queue refusal and other rejected attempts. An admitted record can still fail during asynchronous storage. Never add overlapping drop counters or treat each retry as another lost event.
+
+The balance starts with restored records plus new admissions. Subtract acknowledged deliveries, queued records, writes in progress, explicit storage failures and unconfirmed writes. A nonzero difference needs investigation. Reconcile unconfirmed writes against the journal after restart. Even a zero balance cannot prove receiver retention or rule out loss across a crash.
+
+The [aggregate measurement helper](../packages/observability/health.ts) accepts one runtime and mode per observation. Use null for missing measurement families.
+
+- For overhead, supply equal operation counts and total elapsed microseconds for the baseline and instrumented runs. Compare local, unavailable and connected sinks separately.
+- For redaction, supply the expected, checked and exposed case counts. A coverage percentage alone says nothing about failures.
+- For navigation, supply attempts, completions, total actions and total elapsed milliseconds for completed paths. Means stay unknown without a completion.
+
+Retain the approved build, environment, hardware, workload and scope alongside results outside the repository. Reconcile independent receipts, profile resource usage and exercise redaction and navigation in the deferred acceptance pass. No payloads or visitor activity are required by this summary.
+
 ## Approved report coverage
 
 In **Compare releases**, expand **Report coverage** for the selected release. The synthetic Store API register covers a website, an API and two containers. Each resource shows its numeric owner, expected source, item count and available report dates. The header counts only unexpired reports with all expected items.
@@ -396,7 +412,7 @@ Reviewed 1 January 2027 against the application health guide and the implementat
 | C02 · Search and dashboards | Scoped aggregates and validated filter definitions. Recheck access before each query. | Local [saved filters](#saved-service-views-and-alert-previews). Shared dashboards, query storage and export controls are open. | Switch deployments and confirm old data, cached counts and shortcuts disappear. |
 | C03 · Alerts and integrations | Bounded rule, approved destination alias and delivery result. No raw telemetry in notifications. | Local thresholds and routing decisions. Phase 1 incident delivery is separate. Application delivery and integrations are open. | Deduplicate repeated failures, simulate a failed route and verify one recovery alert. |
 | C04 · Administration | Membership, roles, scope, quotas and audit metadata. Restrict administrative changes to approved actors. | Open for application projects. Installation roles alone do not grant app data access. | Revoke one project, verify other scopes remain independent and review audit entries. |
-| C05 · Instrumentation health | Last accepted and attempted times, loss counters and explicit project status. | Sample empty state. Distinguish never enabled, delayed, disconnected and healthy deployments. | Stop an adapter during normal traffic. Show missing signals independently of reported errors. |
+| C05 · Instrumentation health | Last accepted and attempted times, loss counters and explicit project status. | [Node delivery accounting](#adapter-health-and-measurement-readiness) and synthetic display. Connected health reporting remains open. | Stop an adapter during normal traffic. Show missing signals independently of reported errors. |
 
 ### Compatibility and review gates
 
