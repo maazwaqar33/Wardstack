@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development. Phases 3 and 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Platform support.** The latest implementation is [5.02a](#disconnected-delivery-reconciliation--1-january-2027). **Next proposed implementation · [5.03a, failover recovery objectives](#pick-up-503a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Platform support.** The latest implementation is [5.03a](#failover-recovery-objectives--1-january-2027). **Next proposed implementation · [5.04a, deployment cost comparison](#pick-up-504a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -129,18 +129,19 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 5.01a · [Single-node capacity review](recovery.md#single-node-capacity-review) | Offline report implemented, benchmark pending | Review minute-level capacity targets, workload coverage and pressure without running a benchmark. |
 | 4.04b · [Scoped audit checkpoints](recovery.md#scoped-audit-checkpoints) | Manual checkpoints implemented, acceptance pending | Detect changes to retained audit windows against independently held digests. Include rows without source attribution. |
 | 5.02a · [Disconnected delivery reconciliation](recovery.md#disconnected-delivery-reconciliation) | Offline review implemented, exercises pending | Track contiguous acknowledgments and discrepancies per location, source and queue generation. |
-| 5.03a · Failover recovery objectives | Proposed next | Use contiguous acknowledgments to evaluate recovery point and reopening targets from isolated drill records. |
+| 5.03a · [Failover recovery objectives](recovery.md#failover-recovery-objectives) | Offline review implemented, exercises pending | Evaluate reopening and recovery point targets per drill while retaining unresolved delivery evidence. |
+| 5.04a · Deployment cost comparison | Proposed next | Compare measured workload costs across deployment methods without selecting or deploying a topology. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 5.03a
+### Pick up 5.04a
 
-1. Extend the offline reconciliation report without driving failover.
-2. Require explicit per-stream continuity evidence and clock confidence.
-3. Keep unknown recovery points separate from objective breaches and duplicate receipts.
-4. Leave failover and return-to-primary exercises for the lab.
+1. Extend offline capacity summaries with operator-supplied operating costs.
+2. Require matched workloads, targets, measurement duration and cost units.
+3. Compare native and Compose first. Treat orchestration as optional and flag missing or incomplete coverage.
+4. Defer measured comparisons and any infrastructure decision until approved trials.
 
 | Area | Entry point |
 | --- | --- |
@@ -238,7 +239,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`1dbb253`](https://github.com/maazwaqar33/Wardstack/commit/1dbb25311e43928f1fed6756298408e5b93e0c82) → [`ad20e5f`](https://github.com/maazwaqar33/Wardstack/commit/ad20e5fcff19c8846ec59b6a23612af8e55e0ae9) | [4.10a](#windows-agent-packaging--1-january-2027) adds a separate Windows heartbeat build and shared bounded delivery. No incoming branch changes. | Build separately for the isolated lab only. No installation or migration. Checks under Phase 4 module review. Follow-up in [5.01a](#single-node-capacity-review--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`b76f1b2`](https://github.com/maazwaqar33/Wardstack/commit/b76f1b22d13771f4498562276386ae4788f090f0) → [`e97a55a`](https://github.com/maazwaqar33/Wardstack/commit/e97a55a149990fe3e086db3b5bb65c91fa5faac3) | [5.01a](#single-node-capacity-review--1-january-2027) adds an offline reviewer for single-node measurements, with no deployment changes. No incoming branch changes. | Optional offline capacity command only. Checks under Phase 5 module review. Follow-up in [4.04b](#scoped-audit-checkpoints--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`b5925f2`](https://github.com/maazwaqar33/Wardstack/commit/b5925f27d4ab9a615a62e803ef976353a236cfed) → [`777b852`](https://github.com/maazwaqar33/Wardstack/commit/777b852540a402ed14a7ba8268d75e84b23eea0f) | [4.04b](#scoped-audit-checkpoints--1-january-2027) adds closed-window audit checkpoint and comparison commands. No incoming branch changes. | Rebuild archive and audit labels. No schema or grant change. Checks under Phase 4 module review. Follow-up in [5.02a](#disconnected-delivery-reconciliation--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`ec26021`](https://github.com/maazwaqar33/Wardstack/commit/ec260219298c7af2887347e0a80ebcc7f6e15222) → [`08b3265`](https://github.com/maazwaqar33/Wardstack/commit/08b32659e2c4d4583889961a7bf83452b185ece7) | [5.02a](#disconnected-delivery-reconciliation--1-january-2027) adds site-scoped reconciliation for private queue and receiver manifests. No incoming branch changes. | Optional offline command only. Checks under Phase 5 module review. Next proposal is [failover recovery objectives](#pick-up-503a). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`ec26021`](https://github.com/maazwaqar33/Wardstack/commit/ec260219298c7af2887347e0a80ebcc7f6e15222) → [`08b3265`](https://github.com/maazwaqar33/Wardstack/commit/08b32659e2c4d4583889961a7bf83452b185ece7) | [5.02a](#disconnected-delivery-reconciliation--1-january-2027) adds site-scoped reconciliation for private queue and receiver manifests. No incoming branch changes. | Optional offline command only. Checks under Phase 5 module review. Follow-up in [5.03a](#failover-recovery-objectives--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`0458c11`](https://github.com/maazwaqar33/Wardstack/commit/0458c11eeff57c35733b957108692bcd6599237a) → [`c9753c7`](https://github.com/maazwaqar33/Wardstack/commit/c9753c7e4a6312ce7dd8d708b8438e390ae0a771) | [5.03a](#failover-recovery-objectives--1-january-2027) adds optional drill timing to queue reconciliation. No incoming branch changes. | Rebuild optional reconciliation command only. Checks under Phase 5 module review. Next proposal is [deployment cost comparison](#pick-up-504a). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -260,7 +262,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [failover recovery objectives](#pick-up-503a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phases 3 and 4 isolated pending earlier release decisions.
+1. **Developers** continue with [deployment cost comparison](#pick-up-504a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phases 3 and 4 isolated pending earlier release decisions.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -288,7 +290,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 11 | 3A · Database and information protection | [Database audit](integrations.md#database-audit-evidence), [table changes](integrations.md#selected-table-change-streams) and [export protection](integrations.md#sensitive-data-and-export-review) | Verify source approvals, attribution, masking, checkpoint continuity and removal |
 | 12 | 3C · Cloud and recovery | [Cloud reports](integrations.md#cloud-account-evidence), [assessment guidance](integrations.md#cloud-assessment-guidance) and [recovery evidence](integrations.md#backup-and-restore-evidence) | Verify scope, freshness, exception handling, backup coverage and recovery exercises |
 | 13 | 4 · Investigation and resilience | [Cross-source timeline](incidents.md#cross-source-incident-timeline) and [behavior](incidents.md#behavior-and-reviewed-context), [endpoint evidence](incidents.md#endpoint-evidence-review), [preservation](incidents.md#evidence-preservation-and-custody) with [audit checkpoints](recovery.md#scoped-audit-checkpoints) and [playbooks](incidents.md#versioned-response-playbooks) with [recovery criteria](incidents.md#recovery-verification-criteria), [profiling](application-health.md#bounded-request-profiling) and [action replay](application-health.md#restricted-action-replay) with [interaction timing](application-health.md#interaction-timing-and-diagnostic-links), [Windows lab package](integrations.md#windows-agent-packaging) | Verify evidence scope, missing and contradictory reports, handling and recovery before integration |
-| 14 | 5 · Capacity baseline | [Single-node capacity report](recovery.md#single-node-capacity-review), [queue reconciliation](recovery.md#disconnected-delivery-reconciliation) | Require a measured capacity or recovery need before distributing services |
+| 14 | 5 · Capacity baseline | [Single-node capacity report](recovery.md#single-node-capacity-review), [queue reconciliation](recovery.md#disconnected-delivery-reconciliation), [recovery objectives](recovery.md#failover-recovery-objectives) | Require a measured capacity or recovery need before distributing services |
 
 ### Evidence recorded before testing was deferred
 
@@ -548,6 +550,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Isolated samples awaiting acceptance | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Failover recovery objectives · 1 January 2027
+
+Milestone 5.03a adds [failover recovery objectives](recovery.md#failover-recovery-objectives) to the offline command. WQR2 compares target durations with verified reopening and each stream’s contiguous acknowledged prefix. WQR1 remains supported. Failover and return-to-primary exercises remain open.
+
+Acceptance remains deferred under Phase 5 module review. Confirm time uncertainty, refused records, empty prefixes, sequence gaps, delayed and duplicate delivery, standby isolation and return to primary. Verified totals are unchanged.
 
 ## Disconnected delivery reconciliation · 1 January 2027
 
