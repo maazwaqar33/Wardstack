@@ -593,6 +593,13 @@
 .ah-compare p {
   margin: 2px 0 0;
 }
+.ah-compare .ah-gap {
+  min-height: 44px;
+  color: var(--link);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .ah-compare label {
   margin-top: 8px;
   font-size: 13px;

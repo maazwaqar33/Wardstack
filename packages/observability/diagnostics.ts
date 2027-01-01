@@ -160,12 +160,21 @@ type ObservedChecks = {
   total: number;
   failed: number;
 };
+type FrameCoverage = {
+  runtime: Scope["runtime"];
+  mapped: number;
+  labelOnly: number;
+  unknown: number;
+  missingStacks: number;
+  latestGap: string | null;
+};
 type Release = {
   release: string;
   first: number;
   last: number;
   deployments: number[];
   errors: number;
+  frameCoverage: Map<string, FrameCoverage>;
   checks: Map<string, ObservedChecks>;
 };
 
@@ -445,6 +454,7 @@ export function diagnostics(
         last: at,
         deployments: [],
         errors: 0,
+        frameCoverage: new Map(),
         checks: new Map(),
       };
       releases.set(release, summary);
@@ -521,6 +531,19 @@ export function diagnostics(
         totals.count++;
         totals.last = at;
         group.releases.set(release, totals);
+        const coverage: FrameCoverage = summary.frameCoverage.get(runtime) ?? {
+          runtime,
+          mapped: 0,
+          labelOnly: 0,
+          unknown: 0,
+          missingStacks: 0,
+          latestGap: null,
+        };
+        if (!row.frames.length) {
+          coverage.missingStacks++;
+          coverage.latestGap = id;
+        }
+        summary.frameCoverage.set(runtime, coverage);
         group.occurrences.push({
           operation: row.operation,
           runtime: row.runtime,
@@ -528,12 +551,17 @@ export function diagnostics(
           at,
           release,
           trace: row.trace,
-          frames: row.frames.map(([symbol, line]) => ({
-            symbol,
-            line,
-            original: book?.locations.get(symbol + "/" + line),
-            label: book?.symbols.get(symbol) ?? null,
-          })),
+          frames: row.frames.map(([symbol, line]) => {
+            const original = book?.locations.get(symbol + "/" + line);
+            const label = book?.symbols.get(symbol) ?? null;
+            if (original) coverage.mapped++;
+            else {
+              coverage.latestGap = id;
+              if (label) coverage.labelOnly++;
+              else coverage.unknown++;
+            }
+            return { symbol, line, original, label };
+          }),
         });
         break;
       }
@@ -561,6 +589,7 @@ export function diagnostics(
     ),
     releases: Array.from(releases.values(), (r) => ({
       ...r,
+      frameCoverage: Array.from(r.frameCoverage.values()),
       checks: Array.from(r.checks.values(), (c) => ({
         ...c,
         failureRatio: c.failed / c.total,

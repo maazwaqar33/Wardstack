@@ -118,11 +118,13 @@ const vitalLabels = {
 };
 
 function ReleaseComparison({
+  reviewGap,
   data,
   readings,
   sessions,
   scope,
 }: {
+  reviewGap: (release: string, id: string) => void;
   data: Diagnostics;
   readings: VitalReading[];
   sessions: SessionBucket[];
@@ -221,6 +223,34 @@ function ReleaseComparison({
                 : "No deployment marker"}
             </p>
             <SessionHealth value={health.results.get(r.release)!} />
+            <section className="ah-signal">
+              <strong>Stack coverage</strong>
+              {!r.frameCoverage.length && <p>No errors reported.</p>}
+              {r.frameCoverage.map((c) => (
+                <div key={c.runtime}>
+                  <p>
+                    <b>{c.runtime}</b> · {c.mapped} mapped · {c.labelOnly} label
+                    only · {c.unknown} unknown
+                    {c.missingStacks > 0 &&
+                      " · Missing stacks " + c.missingStacks}
+                  </p>
+                  {c.latestGap && (
+                    <button
+                      type="button"
+                      className="ah-gap"
+                      aria-label={
+                        "Review gap for " + c.runtime + " " + r.release
+                      }
+                      onClick={() =>
+                        c.latestGap && reviewGap(r.release, c.latestGap)
+                      }
+                    >
+                      Review gap
+                    </button>
+                  )}
+                </div>
+              ))}
+            </section>
             <dl className="ah-vitals">
               {(["LCP", "INP", "CLS"] as const).map((metric) => {
                 const result = vitals.get(r.release)?.[metric];
@@ -491,15 +521,28 @@ function SampleReplay({
 }
 
 function Occurrences({
+  startAtGap,
   group,
   data,
   timings,
 }: {
   timings: InteractionTiming[];
+  startAtGap: boolean;
   group: Diagnostics["groups"][number];
   data: Diagnostics;
 }) {
-  const [index, select] = useState(0);
+  const [index, select] = useState(() =>
+    startAtGap
+      ? Math.max(
+          0,
+          group.occurrences.findIndex(
+            (event) =>
+              !event.frames.length ||
+              event.frames.some((frame) => !frame.original),
+          ),
+        )
+      : 0,
+  );
   const event = group.occurrences[index];
   const logs = event.trace
     ? data.logs.filter((row) => row.trace === event.trace)
@@ -1194,8 +1237,20 @@ export default function Health({ period }: { period: number }) {
   const [views, saveViews] = useState<SavedServiceView[]>([]);
   const [environment, setEnvironment] = useState("production");
   const [selected, pick] = useState("");
+  const [gapVisit, visit] = useState<{
+    id: string;
+    release: string;
+    sequence: number;
+  } | null>(null);
   const [resolved, showResolved] = useState(false);
   const [notice, announce] = useState("");
+  useEffect(() => {
+    visit((current) =>
+      current && (current.release !== release || current.id !== selected)
+        ? null
+        : current,
+    );
+  }, [release, selected, environment]);
   const scopeWindow = useMemo<DiagnosticWindow>(
     () => ({
       project: 1,
@@ -1480,6 +1535,21 @@ export default function Health({ period }: { period: number }) {
             hours={(scopeWindow.to - scopeWindow.from) / 3600000}
           />
           <ReleaseComparison
+            reviewGap={(version, id) => {
+              setRelease(version);
+              pick(id);
+              showResolved(!!decisions[id]?.resolved);
+              visit((previous) => ({
+                id,
+                release: version,
+                sequence: (previous?.sequence ?? 0) + 1,
+              }));
+              announce("Showing the latest stack gap in v" + version);
+              requestAnimationFrame(() => {
+                evidence.current?.focus({ preventScroll: true });
+                evidence.current?.scrollIntoView({ block: "nearest" });
+              });
+            }}
             data={compare}
             sessions={sample.sessions}
             readings={sample.readings}
@@ -1586,7 +1656,12 @@ export default function Health({ period }: { period: number }) {
                 )}
                 {group && (
                   <Occurrences
-                    key={[group.id, release, period].join("/")}
+                    key={[group.id, release, period, gapVisit?.sequence].join(
+                      "/",
+                    )}
+                    startAtGap={
+                      gapVisit?.id === group.id && gapVisit.release === release
+                    }
                     group={group}
                     data={detail}
                     timings={sample.timings}

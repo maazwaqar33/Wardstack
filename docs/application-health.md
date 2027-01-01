@@ -452,6 +452,12 @@ To resolve frames in [local diagnostics](#inspect-traces-and-profiles), include 
 
 Use up to 256 unique symbol and reported-line pairs per book. Symbols must be declared in the same book. Lines range from 1 to 10,000,000. Artifact aliases use the symbol label rules. Keep a mapping only when the project, environment, runtime and release identify one immutable build and the reported position is unambiguous. Omit uncertain entries. Unknown positions keep the reported line. Never include source, file paths, URLs or raw source maps. Treat the local policy and report as private.
 
+## Frame coverage by release
+
+Open **App health → Compare releases**. Under **Stack coverage**, each runtime shows exact original positions, labels with no line mapping, and unknown symbols. Counts include each reported frame, including repetitions. An event with no frames contributes to a separate missing-stack count. An embedded cause link never adds another copy of a frame.
+
+Select **Review gap** to open the affected release and issue at its latest incomplete stack. This works for resolved issues without reopening them. The local diagnostics report exposes the same breakdown in each release’s `frameCoverage` list. Coverage describes the submitted errors only. A release with no errors has no stack coverage estimate.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
