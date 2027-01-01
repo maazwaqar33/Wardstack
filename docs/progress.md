@@ -1,12 +1,12 @@
 # Wardstack development checklist
 
-Last reviewed 1 January 2027. **Phases 1 and 2 are in development.** Module testing is deferred by owner request. Release decisions remain in phase order.
+Last reviewed 1 January 2027. **Phases 1 and 2 are in development. Phase 3 has isolated implementation work.** Module testing is deferred by owner request. Release decisions remain in phase order.
 
 ## Contributor handoff
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Application monitoring.** The latest implementation is [2.21a](#adapter-health-and-measurement-readiness--1-january-2027). **Next proposed implementation · [3.01a, read-only identity sources](#pick-up-301a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Identity and access.** The latest implementation is [3.01a](#read-only-identity-sources--1-january-2027). **Next proposed implementation · [3.02a, account history and service ownership](#pick-up-302a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -102,18 +102,19 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.20b · [Quarantine review and exception previews](application-health.md#quarantine-review-and-exception-previews) | Implemented, acceptance pending | Preview a held item decision with a reason, revision, expiry and independent review requirements. |
 | 2.21a · [Adapter health and measurement readiness](application-health.md#adapter-health-and-measurement-readiness) | Implemented, acceptance pending | Reconcile sender counters and summarize optional aggregate SDK overhead, redaction and navigation measurements. |
 | 2.21b · Runtime measurements | Deferred | Benchmark SDK overhead, redaction, loss and interaction cost after implementation. |
-| 3.01a · Read-only identity sources | Proposed next | Connect approved directory and local account snapshots to a scoped, read-only comparison with permission and removal controls. |
+| 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
+| 3.02a · Account history and service ownership | Proposed next | Review changes in local membership, administrative group assignments and responsible owners across approved snapshot pairs. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 3.01a
+### Pick up 3.02a
 
-1. Review the existing [Linux account snapshot contract](integrations.md#compare-linux-account-snapshots) and access review workflow.
-2. Support approved, bounded and de-identified local and directory inputs. Distinguish missing evidence from confirmed accounts.
-3. Document permission checks and removal. Keep live credentials, external accounts and permission changes out of the preview.
-4. Use synthetic examples for the dashboard. Defer acceptance, preserve Phase 2 release gates and update the trackers.
+1. Reuse [approved identity sources](integrations.md#read-only-identity-sources) and local account comparison.
+2. Compare snapshots in time order. Require a common scope and explicitly supplied administrative group aliases.
+3. Show service owner changes, missing links and incomplete observations without inferring rights from missing data.
+4. Document handling, clearing and limitations. Defer runtime checks and keep operational permissions unchanged.
 
 | Area | Entry point |
 | --- | --- |
@@ -184,7 +185,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`e1e8ee0`](https://github.com/maazwaqar33/Wardstack/commit/e1e8ee08bd173198aa677c5e3a4801f8f7534f77) → [`d88d6fa`](https://github.com/maazwaqar33/Wardstack/commit/d88d6fa2a137d992b45ccb4e90612d9455ea4e08) | [2.19a](#traffic-and-availability-review--1-january-2027) adds read-only gateway peak and uptime comparison. No incoming branch changes. | Sample web view and local aggregation. Checks under Phase 2 module review. Follow-up in [2.20a](#mail-authentication-and-reports--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`0ca73eb`](https://github.com/maazwaqar33/Wardstack/commit/0ca73eb005d12f9529957023f4bd5639486c14cc) → [`8f09ea3`](https://github.com/maazwaqar33/Wardstack/commit/8f09ea3480f3b23c002b8dca992807500824fb2b) | [2.20a](#mail-authentication-and-reports--1-january-2027) adds scoped sample mail reports and authentication summaries. No incoming branch changes. | Sample web view and local metadata reader. Checks under Phase 2 module review. Follow-up in [2.20b](#quarantine-review-and-exception-previews--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`23f8cf5`](https://github.com/maazwaqar33/Wardstack/commit/23f8cf57765f5214d32d84c101bc444654277c92) → [`36ecf27`](https://github.com/maazwaqar33/Wardstack/commit/36ecf274adcfaabde526359bf9ec7895ce395437) | [2.20b](#quarantine-review-and-exception-previews--1-january-2027) adds item-specific quarantine previews in Mail review. No incoming branch changes. | Sample UI and local metadata contract. Include the item revision. Checks under Phase 2 module review. Follow-up in [2.21a](#adapter-health-and-measurement-readiness--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`2c4edf7`](https://github.com/maazwaqar33/Wardstack/commit/2c4edf76942acf632bf4168d27a3c7d7ea5ad373) → [`f37c7b6`](https://github.com/maazwaqar33/Wardstack/commit/f37c7b631ddac9bd3515413a112f15cd2d397cef) | [2.21a](#adapter-health-and-measurement-readiness--1-january-2027) adds sender health accounting and a local measurement summary. No incoming branch changes. | Optional Node sender counters, local summaries and web view. Checks under Phase 2 module review. Next proposal is [read-only identity sources](#pick-up-301a). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`2c4edf7`](https://github.com/maazwaqar33/Wardstack/commit/2c4edf76942acf632bf4168d27a3c7d7ea5ad373) → [`f37c7b6`](https://github.com/maazwaqar33/Wardstack/commit/f37c7b631ddac9bd3515413a112f15cd2d397cef) | [2.21a](#adapter-health-and-measurement-readiness--1-january-2027) adds sender health accounting and a local measurement summary. No incoming branch changes. | Optional Node sender counters, local summaries and web view. Checks under Phase 2 module review. Follow-up in [3.01a](#read-only-identity-sources--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`0d77646`](https://github.com/maazwaqar33/Wardstack/commit/0d776468b4214ebed576dd53dda1c0f7e2f1ddaf) → [`7196031`](https://github.com/maazwaqar33/Wardstack/commit/71960310cd033ea8ccdea761d7c872a03e79224d) | [3.01a](#read-only-identity-sources--1-january-2027) adds a read-only directory and account comparison. No incoming branch changes. | Web view only. No server or schema changes. Checks under Phase 3 module review. Next proposal is [account history and service ownership](#pick-up-302a). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -196,7 +198,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 | --- | ---: | ---: | --- |
 | Phase 1 — Core platform | 49 | 36 | In development |
 | Phase 2 — Application monitoring and network protection | 9 | 39 | In development |
-| Phase 3 — Database, identity, cloud and data protection | 0 | 22 | Waiting |
+| Phase 3 — Database, identity, cloud and data protection | 0 | 22 | Isolated development |
 | Phase 4 — Advanced detection, investigation and response | 0 | 13 | Waiting |
 | Phase 5 — Enterprise infrastructure and mobility | 0 | 11 | Waiting |
 | Final integration and handover | 0 | 5 | Waiting |
@@ -206,7 +208,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [read-only identity sources](#pick-up-301a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [account history and service ownership](#pick-up-302a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phase 3 work isolated pending earlier release decisions.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -230,6 +232,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, sample cross-release review, release codebooks, Web Vitals, occurrence trends, reported causes, breadcrumbs, service timing, operational metrics, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
 | 8 | 2D · Reliability | Passive deadlines, schedule editor, saved service views, feedback expiry, threshold and routing previews | Verify conflicts, repeated reports and delivery handoff before connecting a route |
 | 9 | 2E · Approved integrations | [Release inventory](application-health.md#application-dependency-inventory), [reviewed reports](application-health.md#reviewed-advisory-records), [remediation evidence](application-health.md#remediation-evidence-and-owner-status), [report coverage](application-health.md#approved-report-coverage), [network summaries](application-health.md#monitor-only-network-summaries), [peak review](application-health.md#traffic-and-availability-review), [mail review](application-health.md#mail-authentication-and-reports) and [quarantine previews](application-health.md#quarantine-review-and-exception-previews) | Implement and review authorized inputs separately before combined acceptance |
+| 10 | 3B · Identity and access | [Local and directory comparison](integrations.md#read-only-identity-sources) | Verify source approvals, membership history, removal, partial coverage, owner changes and scoped decisions |
 
 ### Evidence recorded before testing was deferred
 
@@ -486,9 +489,15 @@ For **each phase**, record the release revision, environment, approvals, test da
 | --- | --- | --- | --- |
 | 1 | See results below. Operational drills remain. | Hardware, workflow and recovery checks pending | Open |
 | 2 | Earlier offline adapter, scheduling and sample UI evidence. New modules await testing. | Pending | Open |
-| 3 | Pending | Pending | Waiting for Phase 2 |
+| 3 | Isolated comparison awaiting acceptance | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Read-only identity sources · 1 January 2027
+
+Milestone 3.01a adds [Directory and local accounts](integrations.md#read-only-identity-sources) to Access reviews. The owner selects approved de-identified exports in the browser. The sample uses built-in aliases. No external directory, live account or automated source is connected. Phase 2 release approval and benchmarks remain outstanding.
+
+Acceptance remains deferred under Phase 3 module review. Cover wrong source and location, invalid links, partial coverage, file size, cancellation, browser memory and clearing selections. Verified totals are unchanged.
 
 ## Adapter health and measurement readiness · 1 January 2027
 
