@@ -2,6 +2,7 @@
 // The app thread never opens a database or waits for a disk operation.
 import { Worker } from "node:worker_threads";
 import { randomBytes } from "node:crypto";
+import { capturePolicy } from "./index.ts";
 
 const unavailable = () => new Error("Telemetry journal unavailable");
 
@@ -59,26 +60,37 @@ async function journal(
 const bounded = (line) =>
   typeof line === "string" && line.length <= 2049 && line.endsWith("\n");
 
-// Use one instance per authenticated source. Admit callers only after the
-// host resolves the source and project from its own authorization context.
-export async function openInbox(options, authorize) {
-  function reviewer(action) {
-    const actor = authorize?.(action);
-    if (!Number.isSafeInteger(actor) || actor < 1 || actor > 65535)
-      throw unavailable();
-    return actor;
+// Each grant is synchronous and specific to the current host operation.
+// Never accept a policy, service or operator identity from a record.
+export async function openInbox(options, authorize, access = {}) {
+  const policy = capturePolicy(options.policy);
+  Object.freeze(policy.kinds);
+  Object.freeze(policy);
+  function grant(decide) {
+    try {
+      const actor = decide();
+      if (Number.isSafeInteger(actor) && actor > 0 && actor <= 65535)
+        return actor;
+      if (actor instanceof Promise) actor.catch(() => {});
+    } catch {
+      // Keep host errors and identity details out of journal diagnostics.
+    }
+    throw unavailable();
   }
-  const db = await journal(options, "receiver");
+  const reviewer = (action) => grant(() => authorize?.(action, policy));
+  const db = await journal({ ...options, policy }, "receiver");
   let stored = 0,
     duplicates = 0,
     rejected = 0;
   return {
-    async receive({ id, line } = {}) {
+    async receive(record) {
       try {
+        const { id, line } = record;
         if (
           typeof id !== "string" ||
           !/^[a-f0-9]{32}$/.test(id) ||
-          !bounded(line)
+          !bounded(line) ||
+          grant(() => access.receive?.(policy)) !== policy.service
         )
           throw unavailable();
         const result = await db.send("put", { id, line });
@@ -112,8 +124,17 @@ export async function openInbox(options, authorize) {
         decision: { id, version, actor, action, value, targetVersion },
       });
     },
-    read: (after = 0) => db.send("read", { after }),
-    expireBefore: (cutoff) => db.send("expire", { cutoff }),
+    async read(after = 0) {
+      if (!Number.isSafeInteger(after) || after < 0) throw unavailable();
+      grant(() => access.read?.(policy));
+      return db.send("read", { after });
+    },
+    async expireBefore(cutoff) {
+      if (!Number.isSafeInteger(cutoff) || cutoff <= 0 || cutoff > Date.now())
+        throw unavailable();
+      grant(() => access.expire?.(policy, cutoff));
+      return db.send("expire", { cutoff });
+    },
     counts: () => ({ stored, duplicates, rejected, available: db.available() }),
     close: db.close,
   };

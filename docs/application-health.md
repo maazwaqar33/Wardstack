@@ -125,17 +125,32 @@ The optional Linux Node 24 module `delivery.mjs` uses separate SQLite workers. T
 
 1. Prepare different empty files for sender and receiver outside the repository. Each requires an absolute canonical path, an owner-only directory and an owner-only regular file, for example modes 0700 and 0600. Use one running instance per file.
 2. Pass each side its own `{ path, project, environment, source, key, policy }`. Use the approved service ID as `source` and a separate random 32-byte Uint8Array key for each side, kept outside the journal. Supply a locally approved policy at both boundaries. The role, scope and policy are bound to the encrypted records. Drain before changing the policy or release and start new files. Preserve old keys for retained files.
-3. Await `openInbox(receiverOptions)`. For isolated local use, pass `record => inbox.receive(record)` as the second argument of `openOutbox(senderOptions, deliver)`. Await opening and pass `outbox.sink` to `projectMonitor`. A custom transport must honor the second argument, an AbortSignal, and return the exact ID only after durable acceptance.
+3. Await `openInbox(receiverOptions, authorizeIssue, access)`. Supply the [host permissions](#authorize-the-local-inbox) below. For isolated local use, pass `record => inbox.receive(record)` as the second argument of `openOutbox(senderOptions, deliver)`. Await opening and pass `outbox.sink` to `projectMonitor`. A custom transport must honor the second argument, an AbortSignal, and return the exact ID only after durable acceptance.
 4. Read `outbox.counts()` alongside the adapter counters. A successful sink call reserves a memory slot. Up to 128 writes can await commit and a process crash can lose them. The sender holds up to 2,048 events. Disk errors and full buffers increment drops. Retries reuse the ID and back off from one second to one minute. The five-second abort requests cancellation. A transport that ignores cancellation can stall delivery.
 5. The inbox keeps up to 10,000 records and acknowledges identical duplicates. A conflicting ID fails. Page through `await inbox.read(after)` in sequence order, starting at zero and continuing from the last returned `seq`. Each page returns up to 100 records. Avoid logging lines or keys. Await `close()` on both sides, sender first. A later sender instance resumes committed unacknowledged records.
 
 Payloads use AES-256-GCM. File sizes, IDs, sequence and receipt times remain visible locally. Use `inbox.expireBefore(utcMilliseconds)` only for an approved deletion after checking holds and outstanding retries. It deletes up to 100 older receipts per call, including their duplicate protection. Automated holds, key rotation, backup reconciliation and integration with the owner database remain open.
 
+## Authorize the local inbox
+
+**Migration for Node hosts.** Pass a third argument to `openInbox` before resuming receipt, raw reads or expiry. These operations now deny access by default, including for hosts with issue review enabled. An omitted receipt grant causes the sender to retry. Keep the handle and its operational counters inside the trusted host.
+
+Implement each needed callback separately. Resolve identity from the current authenticated host context. Check permission against the complete, read-only policy snapshot for this journal including project, service, release, environment, runtime and permitted signals. A matching number alone cannot establish identity. Use synchronous callbacks and return null to deny.
+
+| Callback | Required grant |
+| --- | --- |
+| `access.receive(policy)` | Return the currently authorized sender's numeric service ID. It must equal the approved service. Check retries as well as first deliveries. |
+| `access.read(policy)` | Return the operator alias authorized to see raw events on this page. |
+| `access.expire(policy, cutoff)` | Return the operator alias authorized to delete receipts older than the given UTC millisecond cutoff after checking holds, retention and outstanding deliveries. |
+| `authorizeIssue(action, policy)` | Return the operator alias for this issue action. Use `read` for summaries and the decision names below for edits. |
+
+Aliases range from 1 to 65,535. Missing, invalid, asynchronous or throwing grants deny the request. Denied receipts increment `rejected` and return null without an acknowledgement. Other denied calls reject with a generic error. Grants apply at admission. Revocation blocks later calls when the host withdraws the grant. Already admitted worker operations can finish. For a hard cutover, stop admitting calls, drain in-flight work and close the inbox. Changing policy requires a new journal.
+
 ## Triage a local inbox
 
 The Node receiver maintains a separate encrypted issue summary for each error group in this deployment. Receipt and grouping commit together. Retried IDs count once while their receipts exist. New observations after resolution reopen the issue and increment its regression count. Older buffered observations increase the count without reopening it. Compare clocks before interpreting a regression.
 
-Pass a synchronous authorization callback as the second argument of `openInbox` to enable issue review. The trusted host must check the current operator and deployment on each call. Return an approved numeric operator alias from 1 to 65,535 for the requested action. Deny by returning null. Issue access is disabled without that callback. Keep the inbox object private. Its raw read, receipt and expiry methods are internal host capabilities.
+Use the [issue grant](#authorize-the-local-inbox) for summaries and decisions. Grant raw access and deletion independently.
 
 Use `await inbox.issues(after)` with zero or the previous page's final sequence number. It returns up to 50 summaries. Supply the current `id` and `version` with every `inbox.decide` call. Reload on a conflict. Actor zero denotes a system event.
 
@@ -159,9 +174,9 @@ Reviewed 1 January 2027 against the application health guide and the implementat
 | ID and workflow | Minimum input and boundary | Current evidence and remaining work | Acceptance check |
 | --- | --- | --- | --- |
 | A01 · Project setup | Numeric project and service, runtime, environment, release, kinds and sampling. Require explicit consent. | Local [policy form](../apps/web/src/ProjectSetup.tsx). Lists fields, sampling rules and scope before approval. Edits invalidate approval and output. | Change the environment and confirm old consent and output are cleared. |
-| A02 · Intake and revocation | Bind each authenticated sender to a source and policy. Reject extra fields before storage. | Local [decoder](../packages/observability/index.ts) and host-supplied delivery. Managed sender verification, revocation and limits are open. | Submit valid, wrong-scope, oversized and revoked records. Count losses without retaining rejected content. |
+| A02 · Intake and revocation | Bind each authenticated sender to a source and policy. Reject extra fields before storage. | Local [decoder](../packages/observability/index.ts) and [per-call host grants](#authorize-the-local-inbox). Managed identity, transport limits and cancellation of admitted work remain open. | Submit valid, wrong-scope, oversized and revoked records. Count losses without retaining rejected content. |
 | A03 · Queue and receipt | Bounded records with opaque receipt ID, separate sender and receiver storage. | Local [Node workers](../packages/observability/delivery.mjs) and [journal](../packages/observability/journal.mjs). Host integration, continuity and capacity checks remain. | Interrupt delivery and restart. Check duplicate handling, conflicting receipts, backoff and overflow counts. |
-| A04 · Data lifecycle | Project-scoped access decisions, expiry, holds and deletion records. Keep key material outside data files. | Local expiry support. Integrate authorization, holds, export and restore across events and derived data. | Hold a record, expire its neighbors and restore into an isolated workspace. Reconcile issue counts. |
+| A04 · Data lifecycle | Project-scoped access decisions, expiry, holds and deletion records. Keep key material outside data files. | Local expiry with a separate host grant. Integrate holds, export and restore across events and derived data. | Hold a record, expire its neighbors and restore into an isolated workspace. Reconcile issue counts. |
 | A05 · Runtime overhead | Accepted, dropped and pending counts, duration, CPU and memory. Collect no request content. | Local counters. Runtime budgets and connected health reporting remain open. | Compare capture off, on and sink unavailable for every supported runtime. |
 
 ### Investigation
