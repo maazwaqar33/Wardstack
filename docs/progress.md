@@ -497,6 +497,8 @@ For **each phase**, record the release revision, environment, approvals, test da
 
 Milestone 3.01a adds [Directory and local accounts](integrations.md#read-only-identity-sources) to Access reviews. The owner selects approved de-identified exports in the browser. The sample uses built-in aliases. No external directory, live account or automated source is connected. Phase 2 release approval and benchmarks remain outstanding.
 
+The initial web build failed on the form event type. The corrected comparison uses the native event target so changing a source clears consent without resetting the approval checkbox itself. The local TypeScript check passed after the correction.
+
 Acceptance remains deferred under Phase 3 module review. Cover wrong source and location, invalid links, partial coverage, file size, cancellation, browser memory and clearing selections. Verified totals are unchanged.
 
 ## Adapter health and measurement readiness · 1 January 2027

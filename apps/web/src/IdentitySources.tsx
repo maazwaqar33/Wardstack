@@ -89,7 +89,8 @@ export function IdentitySources({ scope }: { scope?: Scope }) {
               event.currentTarget.querySelector<HTMLInputElement>(
                 '[name="approved"]',
               );
-            if (consent && event.target !== consent) consent.checked = false;
+            if (consent && event.nativeEvent.target !== consent)
+              consent.checked = false;
           }}
         >
           <div className="review-meta">
