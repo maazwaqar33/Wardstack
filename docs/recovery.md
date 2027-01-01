@@ -161,6 +161,19 @@ Decrypt with an age client supporting hybrid identities in a controlled environm
 
 Exports stop at 100,000 rows. Split larger windows. All archive outputs require a new `.age` filename and are capped at 512 MiB. Commands have a 15-minute deadline. A crash can leave an encrypted `.pending.age.*` file. Never use it as a completed backup.
 
+## Scoped audit checkpoints
+
+Use `bin/archive` with the existing `wardstack_export` role on a trusted operator host. Choose a closed, settled period of up to seven days within retention. Record the purpose, operator, authorized scope and custody of the output. Use successive non-overlapping periods and keep the index and original digests in an independently controlled register. Cover gaps explicitly. No scheduled process is installed.
+
+```sh
+bin/archive -workspace "$WORKSPACE" -location "$LOCATION" -from "$START" -to "$END" checkpoint-audit
+bin/archive -workspace "$WORKSPACE" -location "$LOCATION" -from "$START" -to "$END" -sha256 "$TRUSTED_DIGEST" compare-audit
+```
+
+The v1 SHA-256 input includes the normalized UTC scope and half-open interval, ordered audit IDs, timestamps, exact operations, nullable source and operator values and row count. This includes entries with no source. Each comparison reads a fresh repeatable snapshot limited to 100,000 rows. The tool returns only scope, digest, count and result. Check the count even when zero. Split larger intervals. A database audit write must commit for checkpoint, match or difference. The new entry falls outside the closed interval.
+
+A difference produces a nonzero exit without a replacement digest. Preserve the original reference and investigate scope, delayed commits, retention, holds, clock consistency and unauthorized modifications. A match only covers the retained state at both observations. Changes before checkpointing, changes reverted between reads, gaps between periods and substitution of the independent reference are outside this control. Checkpoints are neither backups nor continuous immutable logging.
+
 ## Preserve scoped evidence
 
 Use the matching archive build on the approved private operator host. **Preserve** uses the existing `wardstack_export` role, [archive key setup](#set-up-the-archive-keys) and export limits. A workspace, location, positive source ID, custody register number and closed UTC window are mandatory. Use a separately approved recipient. Record who requested, authorized and performed the export and why. Keep the custody register and original receipt under independent control. This command never changes a retention hold.

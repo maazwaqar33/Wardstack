@@ -246,7 +246,7 @@ A revision difference calls for comparison with the change register. A stable re
 
 Use the offline [preservation and verification workflow](recovery.md#preserve-scoped-evidence) for an authorized source and closed observation window. Preserve heartbeat times or source-linked audit codes separately. The operator must confirm scope, custody, purpose, approver, disclosure and applicable holds before export. Keep the file and receipt outside the repository.
 
-The sample timeline has no export connection. A matching receipt checks the preserved package against an independently retained reference. It cannot establish the completeness of source records or detect an earlier alteration of the live database. A continuous tamper-evident audit history remains separate work.
+The sample timeline has no export connection. A matching receipt checks the preserved package against an independently retained reference. It cannot establish the completeness of source records or detect an earlier alteration of the live database. Use [scoped audit checkpoints](recovery.md#scoped-audit-checkpoints) for subsequent database comparisons. Continuous immutable logging remains separate work.
 
 ## Versioned response playbooks
 

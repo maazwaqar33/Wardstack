@@ -34,7 +34,7 @@ func main() {
 			os.Exit(1)
 		}
 		switch err {
-		case invalid, failed, invalidReceipt, digestConflict, storageUnavailable, invalidArchive, unavailable, notEmpty, held, tooLarge, stalePolicy, needVersion:
+		case invalid, failed, invalidReceipt, digestConflict, storageUnavailable, invalidArchive, unavailable, notEmpty, held, tooLarge, stalePolicy, needVersion, auditDifference:
 			fmt.Fprintln(os.Stderr, err)
 		default:
 			fmt.Fprintln(os.Stderr, failed)
@@ -45,7 +45,7 @@ func main() {
 
 func run() error {
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage: archive [options] keygen|recipient|backup|verify|restore|export|preserve|verify-evidence|retention|storage|delivery-review")
+		fmt.Fprintln(os.Stderr, "Usage: archive [options] keygen|recipient|backup|verify|restore|export|preserve|verify-evidence|checkpoint-audit|compare-audit|retention|storage|delivery-review")
 		flag.PrintDefaults()
 	}
 	var s scope
@@ -64,7 +64,7 @@ func run() error {
 	flag.Uint64Var(&s.Location, "location", 0, "positive location ID for export, retention, storage or delivery-review")
 	after := flag.Uint64("after", 0, "last incident ID on the previous delivery-review page")
 	file := flag.String("file", "", "absolute .age file path in a private directory")
-	hash := flag.String("sha256", "", "trusted backup digest for verify or restore")
+	hash := flag.String("sha256", "", "trusted backup digest for verify or restore, or independent digest for compare-audit")
 	var trustedFile string
 	flag.Func("receipt", "separately retained receipt for verify, restore or verify-evidence (absolute path)", func(path string) error {
 		if trustedFile != "" || path == "" {
@@ -89,6 +89,10 @@ func run() error {
 		return invalid
 	}
 	action := flag.Arg(0)
+	checkpoint := action == "checkpoint-audit" || action == "compare-audit"
+	if checkpoint && (*file != "" || trustedFile != "" || (action == "compare-audit") != (*hash != "")) {
+		return invalid
+	}
 	evidence := action == "preserve" || action == "verify-evidence"
 	if evidence && (source == 0 || reference == 0 || *hash != "" || (action == "verify-evidence") != (trustedFile != "")) {
 		return invalid
@@ -105,7 +109,7 @@ func run() error {
 	if action != "delivery-review" && *after != 0 {
 		return invalid
 	}
-	if evidence || action == "export" || action == "retention" || action == "storage" || action == "delivery-review" {
+	if checkpoint || evidence || action == "export" || action == "retention" || action == "storage" || action == "delivery-review" {
 		if s.Workspace == 0 || s.Location == 0 {
 			return invalid
 		}
@@ -113,8 +117,8 @@ func run() error {
 		return invalid
 	}
 	if (*apply && action != "restore" && action != "retention") || (*hold != "" && action != "retention") ||
-		((*hash != "" || trustedFile != "") && action != "verify" && action != "restore" && action != "verify-evidence") ||
-		(!evidence && action != "export" && (*from != "" || *to != "")) || (!evidence && action != "export" && action != "storage" && *kind != "") {
+		((*hash != "" || trustedFile != "") && action != "verify" && action != "restore" && action != "verify-evidence" && action != "compare-audit") ||
+		(!checkpoint && !evidence && action != "export" && (*from != "" || *to != "")) || (!evidence && action != "export" && action != "storage" && *kind != "") {
 		return invalid
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -125,6 +129,17 @@ func run() error {
 	var result any
 	var err error
 	switch action {
+	case "checkpoint-audit", "compare-audit":
+		w, e := parseWindow(s, "audit", *from, *to)
+		if e != nil || w.To.After(time.Now()) || !validCheckpointDigest(*hash) {
+			return invalid
+		}
+		db, e := store.Open(ctx, "wardstack_export")
+		if e != nil {
+			return e
+		}
+		defer db.Close()
+		result, err = auditCheckpoint(ctx, db, w, *hash)
 	case "preserve", "verify-evidence":
 		w, e := parseWindow(s, *kind, *from, *to)
 		if e != nil || w.To.After(time.Now()) {
