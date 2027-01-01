@@ -222,6 +222,23 @@ Use ASCII comma-separated fields without quoting. Positive decimal unsigned 64-b
 
 Use `-` for an unknown actor, application or resource and for the resource on sign-in events. Operations are `login`, `read`, `export`, `write`, `schema` and `role`. Outcomes are `success`, `failure` and `unknown`. Report the row data effect as `confirmed`, `none` or `unknown`. Privilege is `standard`, `privileged` or `unknown`. Policy is `expected`, `unexpected` or `unknown`. An empty or partial report cannot establish that no activity occurred.
 
+### Selected table change streams
+
+In **Access reviews → Database evidence → Table changes**, review masked change metadata from an approved source. Keep its export identity, grants and removal separate from the [audit source](#source-approval-and-removal). Provide access only to the approved change feed. No source listener, row values, statement text, credentials or replication controls are part of this review.
+
+Enter the authorized source ID and up to 16 approved table aliases with their last confirmed positions, for example `5:100, 6:0`. Zero means a new stream. Each table requires its own dense, stable sequence for that source. Use a new source alias after a sequence reset. Reconcile up to 16 `.wsc` files in any order, limited to 1 MiB and 5,000 events each, 4 MiB and 10,000 events combined.
+
+| WSC1 record | Comma-separated ASCII fields, in order |
+| --- | --- |
+| Header | `WSC1`, workspace, location, source, UTC start, UTC end, `complete` or `partial`, row count, table alias, preceding position, last covered position, `masked` |
+| Change | Position, UTC timestamp, `insert` or `update` or `delete`, changed column count (0–4,096), schema version alias |
+
+Use UTC timestamps to seconds and unsigned decimal 64-bit positions. Times must fall within the inclusive window ending no later than the browser clock. Events within a batch must increase strictly after the preceding position and stay within the declared end. Only the count of changed columns is accepted. Verify masking upstream.
+
+The [reconciler](../apps/web/src/changeStream.ts) collapses identical overlaps and rejects disagreements. **Ready** stops before the first gap. **Held** includes later events and all new events on a partial stream. Missing, partial or older batches keep the original checkpoint. Schema transitions count adjacent retained positions above the starting checkpoint. Review gaps with the source owner. Supply replacement batches and the same original checkpoint before advancing. Never skip an expired interval without an independently reconciled baseline.
+
+Enter the approved retention period of 1–3,650 days. Expiry uses elapsed 24-hour days from each event. The view discards expired rows on import, at the next expiry and on visibility changes. Keep the clock accurate. This does not delete files on disk. Record confirmed checkpoints in the approved external register for restart. Wardstack does not persist or acknowledge positions at the source. Clear files, change views or close the panel to remove the comparison. Revoke feed permissions and remove copies under the applicable hold and retention policy.
+
 ### Compare Linux account snapshots
 
 Open **Access reviews → Compare Linux accounts**. The sample dashboard shows a built-in example. The owner console accepts two approved, de-identified files from the same source. Choose the earlier snapshot first, then the later one. Results appear automatically. **New admins** filters to confirmed additions or a change from no admin rights to admin rights. **Clear files** and closing the comparison discard the selected inputs and results.

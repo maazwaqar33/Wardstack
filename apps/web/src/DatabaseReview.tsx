@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Database } from "lucide-react";
+import { TableChanges } from "./TableChanges";
 import { LocalReport, ReportPeriod, ReportRows } from "./LocalReport";
 import type { Scope } from "./grants";
 import {
@@ -97,6 +98,7 @@ function Audit({ scope }: { scope?: Scope }) {
 }
 export function DatabaseReview({ scope }: { scope?: Scope }) {
   const [open, toggle] = useState(false);
+  const [view, choose] = useState("Audit");
   return (
     <details
       className="grant-review"
@@ -106,7 +108,37 @@ export function DatabaseReview({ scope }: { scope?: Scope }) {
         <Database size={16} />
         Database evidence
       </summary>
-      {open && <Audit scope={scope} />}
+      {open && (
+        <>
+          <div
+            className="review-tabs"
+            role="group"
+            aria-label="Database evidence type"
+          >
+            {["Audit", "Table changes"].map((label) => (
+              <button
+                type="button"
+                key={label}
+                aria-pressed={view === label}
+                onClick={() => choose(label)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {scope && (
+            <p className="review-meta">
+              Changing views or closing this panel clears selected files and
+              results.
+            </p>
+          )}
+          {view === "Audit" ? (
+            <Audit scope={scope} />
+          ) : (
+            <TableChanges scope={scope} />
+          )}
+        </>
+      )}
     </details>
   );
 }
