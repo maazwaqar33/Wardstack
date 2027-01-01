@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development. Phases 3 and 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Platform support.** The latest implementation is [5.05a](#staged-offline-upgrade-review--1-january-2027). **Next proposed implementation · [5.06a, mobile emergency access preview](#pick-up-506a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Platform support.** The latest implementation is [5.06a](#mobile-emergency-access-preview--1-january-2027). **Next proposed implementation · [5.07a, enterprise acceptance plan](#pick-up-507a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -132,18 +132,19 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 5.03a · [Failover recovery objectives](recovery.md#failover-recovery-objectives) | Offline review implemented, exercises pending | Evaluate reopening and recovery point targets per drill while retaining unresolved delivery evidence. |
 | 5.04a · [Deployment cost comparison](recovery.md#deployment-cost-comparison) | Offline review implemented, exercises pending | Compare full-window cost and effort for matched native, Compose and optional Kubernetes runs. |
 | 5.05a · [Staged offline upgrade review](integrations.md#staged-offline-upgrade-review) | Offline review implemented, exercises pending | Compare both verified package digests and check stage order, backup, queue, recovery and schema declarations. |
-| 5.06a · Mobile emergency access preview | Proposed next | Design a restricted registered-device emergency view using fictional data and immediate local revocation. Keep live access disabled. |
+| 5.06a · [Mobile emergency access preview](integrations.md#mobile-emergency-access-preview) | Sample implemented, production access pending | Show fictional registered-phone eligibility, short expiry and local revocation with aggregate counts only. |
+| 5.07a · Enterprise acceptance plan | Proposed next | Consolidate the release review order, evidence requirements, outstanding implementation and deferred exercises. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 5.06a
+### Pick up 5.07a
 
-1. Review the current team and device preview and existing private access boundaries.
-2. Show minimal read-only emergency context for an eligible sample device with a short expiry.
-3. Remove sensitive context on revocation, hidden state or loss of eligibility. Never grant permissions from this sample.
-4. Document server-side prerequisites, device loss and deferred acceptance.
+1. Reconcile the shared and private trackers with the pushed implementations.
+2. Provide a concise handoff for pending rollout, owner scope, privacy, accessibility, resilience and support reviews.
+3. Link measurements and evidence to existing commands and guides. Keep unverified features open.
+4. Identify the first acceptance task and work gated on representative workloads. Do not begin testing.
 
 | Area | Entry point |
 | --- | --- |
@@ -244,7 +245,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`ec26021`](https://github.com/maazwaqar33/Wardstack/commit/ec260219298c7af2887347e0a80ebcc7f6e15222) → [`08b3265`](https://github.com/maazwaqar33/Wardstack/commit/08b32659e2c4d4583889961a7bf83452b185ece7) | [5.02a](#disconnected-delivery-reconciliation--1-january-2027) adds site-scoped reconciliation for private queue and receiver manifests. No incoming branch changes. | Optional offline command only. Checks under Phase 5 module review. Follow-up in [5.03a](#failover-recovery-objectives--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`0458c11`](https://github.com/maazwaqar33/Wardstack/commit/0458c11eeff57c35733b957108692bcd6599237a) → [`c9753c7`](https://github.com/maazwaqar33/Wardstack/commit/c9753c7e4a6312ce7dd8d708b8438e390ae0a771) | [5.03a](#failover-recovery-objectives--1-january-2027) adds optional drill timing to queue reconciliation. No incoming branch changes. | Rebuild optional reconciliation command only. Checks under Phase 5 module review. Follow-up in [5.04a](#deployment-cost-comparison--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`d54c055`](https://github.com/maazwaqar33/Wardstack/commit/d54c0554124a81fe3ce6db3041f5cc3b83763440) → [`1a7a905`](https://github.com/maazwaqar33/Wardstack/commit/1a7a905060cebc6ebf985171fa86fa36a49623e5) | [5.04a](#deployment-cost-comparison--1-january-2027) compares measured costs for deployments meeting the same service targets. No incoming branch changes. | Rebuild optional capacity command only. Checks under Phase 5 module review. Follow-up in [5.05a](#staged-offline-upgrade-review--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`1bb49d3`](https://github.com/maazwaqar33/Wardstack/commit/1bb49d37cb74e42e09efeaf277549bbb5d4f42ea) → [`1f1f986`](https://github.com/maazwaqar33/Wardstack/commit/1f1f98686e414045f8bf78879a2cf5a2d84aa66c) | [5.05a](#staged-offline-upgrade-review--1-january-2027) adds a Linux review command for signed candidate and fallback packages. No incoming branch changes. | Build the Linux reviewer with the matching trusted verifier. No installer change is required. Checks under Phase 5 module review. Next proposal is [mobile emergency access preview](#pick-up-506a). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`1bb49d3`](https://github.com/maazwaqar33/Wardstack/commit/1bb49d37cb74e42e09efeaf277549bbb5d4f42ea) → [`1f1f986`](https://github.com/maazwaqar33/Wardstack/commit/1f1f98686e414045f8bf78879a2cf5a2d84aa66c) | [5.05a](#staged-offline-upgrade-review--1-january-2027) adds a Linux review command for signed candidate and fallback packages. No incoming branch changes. | Build the Linux reviewer with the matching trusted verifier. No installer change is required. Checks under Phase 5 module review. Follow-up in [5.06a](#mobile-emergency-access-preview--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`ee79601`](https://github.com/maazwaqar33/Wardstack/commit/ee7960119c22cee258a272b365a95099e8c0777b) → [`bbceb44`](https://github.com/maazwaqar33/Wardstack/commit/bbceb44e49d96d3db50913649bc3248c88574e72) | [5.06a](#mobile-emergency-access-preview--1-january-2027) adds a sample-only mobile emergency summary and revocation workflow. No incoming branch changes. | Sample web entry only. No owner permission changes. Checks under Phase 5 module review. Next proposal is [enterprise acceptance plan](#pick-up-507a). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -266,7 +268,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [mobile emergency access preview](#pick-up-506a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phases 3 and 4 isolated pending earlier release decisions.
+1. **Developers** continue with [enterprise acceptance plan](#pick-up-507a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phases 3 and 4 isolated pending earlier release decisions.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -294,7 +296,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 11 | 3A · Database and information protection | [Database audit](integrations.md#database-audit-evidence), [table changes](integrations.md#selected-table-change-streams) and [export protection](integrations.md#sensitive-data-and-export-review) | Verify source approvals, attribution, masking, checkpoint continuity and removal |
 | 12 | 3C · Cloud and recovery | [Cloud reports](integrations.md#cloud-account-evidence), [assessment guidance](integrations.md#cloud-assessment-guidance) and [recovery evidence](integrations.md#backup-and-restore-evidence) | Verify scope, freshness, exception handling, backup coverage and recovery exercises |
 | 13 | 4 · Investigation and resilience | [Cross-source timeline](incidents.md#cross-source-incident-timeline) and [behavior](incidents.md#behavior-and-reviewed-context), [endpoint evidence](incidents.md#endpoint-evidence-review), [preservation](incidents.md#evidence-preservation-and-custody) with [audit checkpoints](recovery.md#scoped-audit-checkpoints) and [playbooks](incidents.md#versioned-response-playbooks) with [recovery criteria](incidents.md#recovery-verification-criteria), [profiling](application-health.md#bounded-request-profiling) and [action replay](application-health.md#restricted-action-replay) with [interaction timing](application-health.md#interaction-timing-and-diagnostic-links), [Windows lab package](integrations.md#windows-agent-packaging) | Verify evidence scope, missing and contradictory reports, handling and recovery before integration |
-| 14 | 5 · Capacity baseline | [Single-node capacity report](recovery.md#single-node-capacity-review), [queue reconciliation](recovery.md#disconnected-delivery-reconciliation), [recovery objectives](recovery.md#failover-recovery-objectives), [deployment costs](recovery.md#deployment-cost-comparison), [upgrade review](integrations.md#staged-offline-upgrade-review) | Require a measured capacity or recovery need before distributing services |
+| 14 | 5 · Capacity baseline | [Single-node capacity report](recovery.md#single-node-capacity-review), [queue reconciliation](recovery.md#disconnected-delivery-reconciliation), [recovery objectives](recovery.md#failover-recovery-objectives), [deployment costs](recovery.md#deployment-cost-comparison), [upgrade review](integrations.md#staged-offline-upgrade-review), [mobile preview](integrations.md#mobile-emergency-access-preview) | Require a measured capacity or recovery need before distributing services |
 
 ### Evidence recorded before testing was deferred
 
@@ -554,6 +556,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Isolated samples awaiting acceptance | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Mobile emergency access preview · 1 January 2027
+
+Milestone 5.06a adds the [mobile emergency preview](integrations.md#mobile-emergency-access-preview) in sample Access reviews. The 60-second example has no server authority or live owner connection. Real enrollment, audit and immediate server revocation are open.
+
+Acceptance remains deferred under Phase 5 module review. Check scenario switching, hidden tabs, clock changes, keyboard and touch interactions. Require independent access design and lost-device drills before live use. Verified totals are unchanged.
 
 ## Staged offline upgrade review · 1 January 2027
 
