@@ -8,6 +8,7 @@ import {
   type AssignmentChoice,
 } from "./IncidentAssignment";
 import { PreviewCard } from "./ResponsePreview";
+import { readOperators } from "./OperatorDirectory";
 import {
   rehearsalVersion,
   statusLabels,
@@ -190,6 +191,11 @@ const clean = {
 };
 type Filter = typeof clean;
 
+// Keep operator names like "inactive" distinct from the built-in filters.
+function selectedOperator(assignment: string) {
+  return assignment.startsWith("@") ? assignment.slice(1) : "";
+}
+
 function AssignmentLabel({ row }: { row: Case }) {
   if (!isActive(row.state)) return null;
   switch (assignmentStatus(row)) {
@@ -211,6 +217,8 @@ function AssignmentLabel({ row }: { row: Case }) {
 function emptyListMessage(filter: Filter, laterPage: boolean) {
   if (filter.assignment) {
     if (laterPage) return "No more matching incidents. Go back or refresh.";
+    if (selectedOperator(filter.assignment))
+      return "No matching incidents are currently assigned to this operator.";
     return filter.assignment === "inactive"
       ? "No inactive assignments match these filters."
       : "No unassigned incidents match these filters.";
@@ -388,6 +396,8 @@ export function OwnerResponses({
   const [results, report] = useState<BulkResult[]>([]);
   const bulkButton = useRef<HTMLButtonElement>(null);
   const [filter, setFilter] = useState(clean);
+  const [operatorNames, setOperatorNames] = useState<string[] | null>();
+  const [directoryRevision, refreshDirectory] = useState(0);
   const [cursor, setCursor] = useState<string[]>([]);
   const [page, setPage] = useState<Page | null>(null);
   // Result links explicitly fetch the latest case. Decisions from this view
@@ -409,9 +419,39 @@ export function OwnerResponses({
   const restore = useRef("");
   const delay = useRef(false);
   const after = cursor.at(-1);
+  const assignee = selectedOperator(filter.assignment);
+  const showAssignments = !target && isActive(filter.state);
   useEffect(() => {
     expiredRef.current = expired;
   }, [expired]);
+  useEffect(() => {
+    if (!showAssignments) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setOperatorNames(undefined);
+    async function loadNames() {
+      try {
+        const entries = await readOperators(signal, () => expiredRef.current());
+        if (!entries || signal.aborted) return;
+        const names = entries
+          .filter((entry) => entry.registered_at && entry.assignments === true)
+          .map((entry) => entry.name);
+        if (
+          names.some(
+            (name) =>
+              typeof name !== "string" ||
+              !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(name),
+          )
+        )
+          throw Error();
+        setOperatorNames(names);
+      } catch {
+        if (!signal.aborted) setOperatorNames(null);
+      }
+    }
+    void loadNames();
+    return () => controller.abort();
+  }, [showAssignments, directoryRevision]);
   useEffect(() => () => sending.current?.abort(), []);
   const readAssignment = useCallback(
     async (id: string, signal: AbortSignal) => {
@@ -511,7 +551,9 @@ export function OwnerResponses({
             if (filter[key].trim()) params.set(key, filter[key].trim());
           }
           if (filter.failuresOnly) params.set("delivery", "failed");
-          if (filter.assignment) params.set("assignment", filter.assignment);
+          if (assignee) params.set("assignee", assignee);
+          else if (filter.assignment)
+            params.set("assignment", filter.assignment);
           if (filter.dismissalReason)
             params.set("dismissal_reason", filter.dismissalReason);
           const data = await readCases<Page>(
@@ -526,7 +568,10 @@ export function OwnerResponses({
             data.incidents.some(
               (row) =>
                 row.state !== filter.state ||
-                assignmentStatus(row) !== filter.assignment,
+                (assignee
+                  ? assignmentStatus(row) !== "assigned" ||
+                    row.assignee !== assignee
+                  : assignmentStatus(row) !== filter.assignment),
             )
           )
             throw new PreviewError(
@@ -760,7 +805,10 @@ export function OwnerResponses({
                 type="button"
                 aria-label="Refresh incidents"
                 title="Refresh incidents"
-                onClick={() => change({})}
+                onClick={() => {
+                  refreshDirectory((n) => n + 1);
+                  change({});
+                }}
               >
                 <RefreshCw size={16} />
               </button>
@@ -802,12 +850,39 @@ export function OwnerResponses({
                   ref={assignmentFilter}
                   className="assignment-filter"
                   aria-label="Incident assignment"
+                  title={
+                    assignee
+                      ? "Assigned to " + assignee
+                      : "Filter by assignment"
+                  }
                   value={filter.assignment}
                   onChange={(e) => change({ assignment: e.target.value })}
                 >
                   <option value="">All assignments</option>
                   <option value="unassigned">Unassigned</option>
                   <option value="inactive">Inactive assignments</option>
+                  <optgroup label="Assigned to">
+                    {assignee && !operatorNames?.includes(assignee) && (
+                      <option disabled value={filter.assignment}>
+                        {filter.assignment}
+                        {operatorNames ? " (unavailable)" : ""}
+                      </option>
+                    )}
+                    {operatorNames?.map((name) => (
+                      <option key={name} value={"@" + name}>
+                        @{name}
+                      </option>
+                    ))}
+                    {!operatorNames?.length && (
+                      <option disabled value="none">
+                        {operatorNames === undefined
+                          ? "Loading operators…"
+                          : operatorNames === null
+                            ? "Operators unavailable"
+                            : "No eligible operators"}
+                      </option>
+                    )}
+                  </optgroup>
                 </select>
               )}
               {isActive(filter.state) && (
@@ -840,6 +915,11 @@ export function OwnerResponses({
               )}
             </div>
           </fieldset>
+          {showAssignments && operatorNames === null && (
+            <div className="response-hint" role="status">
+              Couldn’t load operator names. Use Refresh incidents to try again.
+            </div>
+          )}
           <div className="response-hint">
             Review changes affect case records only.
           </div>

@@ -121,7 +121,12 @@ type casePage struct {
 	ID, Source            uint64
 	FailuresOnly          bool   `json:",omitempty"`
 	Assignment            string `json:",omitempty"`
+	Assignee              string `json:",omitempty"`
 	DismissalReason       string `json:",omitempty"`
+}
+
+func validAssignee(name string) bool {
+	return names.MatchString(name) && strings.ToLower(name) == name
 }
 
 func validDismissalReason(reason string) bool {
@@ -208,6 +213,8 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 			p.Rule = v[0]
 		case "assignment":
 			p.Assignment = v[0]
+		case "assignee":
+			p.Assignee = v[0]
 		case "dismissal_reason":
 			p.DismissalReason = v[0]
 		case "delivery":
@@ -249,7 +256,7 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 	switch p.State {
 	case "open", "investigating", "blocked":
 	case "resolved", "dismissed":
-		if p.FailuresOnly || p.Assignment != "" {
+		if p.FailuresOnly || p.Assignment != "" || p.Assignee != "" {
 			return nil, badCase
 		}
 	default:
@@ -273,6 +280,13 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 		query += " AND i.assigned_operator IS NOT NULL AND NOT " + assignmentActiveSQL
 	default:
 		return nil, badCase
+	}
+	if p.Assignee != "" {
+		if p.Assignment != "" || !validAssignee(p.Assignee) {
+			return nil, badCase
+		}
+		query += " AND i.assigned_operator=? AND " + assignmentActiveSQL
+		args = append(args, p.Assignee)
 	}
 	if p.Risk != 0 {
 		query += " AND priority=?"
@@ -547,7 +561,7 @@ func parseDecision(body io.Reader) (decision, error) {
 	}
 	if in.Action == "assign" {
 		n, parseErr := strconv.ParseUint(grant, 10, 64)
-		if parseErr != nil || n == 0 || strconv.FormatUint(n, 10) != grant || !names.MatchString(in.Assignee) || strings.ToLower(in.Assignee) != in.Assignee || in.Reason != "assigned" {
+		if parseErr != nil || n == 0 || strconv.FormatUint(n, 10) != grant || !validAssignee(in.Assignee) || in.Reason != "assigned" {
 			return in, badCase
 		}
 		in.Grant = n

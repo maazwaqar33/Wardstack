@@ -12,6 +12,19 @@ type Operator = {
   expires_at: string | null;
 };
 
+export async function readOperators(signal: AbortSignal, expired: () => void) {
+  const res = await fetch("/v1/operators", { cache: "no-store", signal });
+  if (signal.aborted) return;
+  if (res.status === 403) {
+    expired();
+    return;
+  }
+  if (!res.ok) throw Error();
+  const list: Operator[] = await res.json();
+  if (!Array.isArray(list) || list.length > 100) throw Error();
+  return list;
+}
+
 export function OperatorDirectory({
   busy,
   start,
@@ -30,19 +43,8 @@ export function OperatorDirectory({
     const controller = new AbortController();
     async function load() {
       try {
-        const res = await fetch("/v1/operators", {
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        if (controller.signal.aborted) return;
-        if (res.status === 403) {
-          expired();
-          return;
-        }
-        if (!res.ok) throw Error();
-        const list: Operator[] = await res.json();
-        if (!Array.isArray(list) || list.length > 100) throw Error();
-        if (!controller.signal.aborted) setEntries(list);
+        const list = await readOperators(controller.signal, expired);
+        if (list && !controller.signal.aborted) setEntries(list);
       } catch {
         if (!controller.signal.aborted) setFailed(true);
       }
