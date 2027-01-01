@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development.** Module test
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Application health.** The latest implementation is [2.08a](#issue-review-across-releases--1-january-2027). **Next proposed implementation · [2.09a, service relationships and latency](#pick-up-209a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Application health.** The latest implementation is [2.09a](#service-relationships-and-latency--1-january-2027). **Next proposed implementation · [2.10a, operational signals](#pick-up-210a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -86,18 +86,19 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.06a · [PHP capture policy](application-health.md#php-capture-policy) | Implemented, acceptance pending | Generate a PHP policy and check the approved signals, sampling and deployment against host settings. |
 | 2.07a · [Occurrence causes and breadcrumbs](application-health.md#occurrence-causes-and-breadcrumbs) | Implemented, acceptance pending | Inspect explicit causes and earlier coded activity beside the selected stack trace. |
 | 2.08a · [Issue review across releases](application-health.md#issue-review-across-releases) | Implemented, acceptance pending | Keep the selected group across release jumps and distinguish regression from manual reopen in sample history. |
-| 2.09a · Service relationships and latency | Proposed next | Summarize linked services, p50 and p95 timing, and failures with explicit denominators for the selected view. |
+| 2.09a · [Service relationships and latency](application-health.md#service-relationships-and-latency) | Implemented, acceptance pending | Compare traced service paths by p50, p95 and known failure outcomes from the Checkout p95 card. |
+| 2.10a · Operational signals | Proposed next | Group coded logs, slow database spans, job traces and bounded numeric metrics in the filtered application view. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 2.09a
+### Pick up 2.10a
 
-1. Use existing trace IDs and parent spans in [diagnostics](../packages/observability/diagnostics.ts). Keep service aliases and outcomes local to approved observations.
-2. Show only explicit relationships. Preserve missing parent indications and avoid counting unknown outcomes as successes.
-3. Connect the service summary and request timeline in App health. Honor period and release filters.
-4. Document measurement limits and defer runtime acceptance.
+1. Review [diagnostics](../packages/observability/diagnostics.ts) and existing job and log fields. Preserve strict input limits and the current wire format.
+2. Summarize coded logs and slow database calls without raw queries or parameters. Relate job results only to matching traces.
+3. Provide bounded local numeric counters, gauges and distributions with explicit dimensions and a compact view.
+4. Document local-only inputs, thresholds and open collector work. Defer runtime acceptance.
 
 | Area | Entry point |
 | --- | --- |
@@ -153,7 +154,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`efee4ce`](https://github.com/maazwaqar33/Wardstack/commit/efee4ce959fae848547e9d601c102b1888abeee4) → [`8b264ad`](https://github.com/maazwaqar33/Wardstack/commit/8b264ad9d0755970a4a6b6a6cce88ab0f0e0be1e) | [2.05a](#node-adapter-lifecycle--1-january-2027) connects Node capture and outbox delivery under one policy. No incoming branch changes. | Optional Linux Node adapter. Checks under Phase 2 module review. Follow-up in [2.06a](#php-capture-policy--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`8827c52`](https://github.com/maazwaqar33/Wardstack/commit/8827c52f1d47412c556acf947911696d6c0dfe39) → [`03b7189`](https://github.com/maazwaqar33/Wardstack/commit/03b7189d45e17683fb66cd79f3dbd110b30779e6) | [2.06a](#php-capture-policy--1-january-2027) adds PHP policy generation, deployment validation, sampling and revocation. No incoming branch changes. | Optional PHP adapter and web form. Checks under Phase 2 module review. Follow-up in [2.07a](#occurrence-causes-and-breadcrumbs--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`4106432`](https://github.com/maazwaqar33/Wardstack/commit/41064323cf8a18535d82faa55b22e6ab60f52d2e) → [`3fa3fd5`](https://github.com/maazwaqar33/Wardstack/commit/3fa3fd54dcd86211c4ef5fa3f673f938d6db7af9) | [2.07a](#occurrence-causes-and-breadcrumbs--1-january-2027) adds scoped local cause chains and log context to sample investigations. No incoming branch changes. | Sample application view and local diagnostics. Checks under Phase 2 module review. Follow-up in [2.08a](#issue-review-across-releases--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`3cc517b`](https://github.com/maazwaqar33/Wardstack/commit/3cc517be53f89ad102609cac7911325670f5d81e) → [`7d4c339`](https://github.com/maazwaqar33/Wardstack/commit/7d4c33999665e3af8456654b677e086f666ce50c) | [2.08a](#issue-review-across-releases--1-january-2027) links affected releases and keeps review history with the sample group. No incoming branch changes. | Sample application view only. Checks under Phase 2 module review. Next proposal is [service relationships and latency](#pick-up-209a). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`3cc517b`](https://github.com/maazwaqar33/Wardstack/commit/3cc517be53f89ad102609cac7911325670f5d81e) → [`7d4c339`](https://github.com/maazwaqar33/Wardstack/commit/7d4c33999665e3af8456654b677e086f666ce50c) | [2.08a](#issue-review-across-releases--1-january-2027) links affected releases and keeps review history with the sample group. No incoming branch changes. | Sample application view only. Checks under Phase 2 module review. Follow-up in [2.09a](#service-relationships-and-latency--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`9cfb961`](https://github.com/maazwaqar33/Wardstack/commit/9cfb96154c1febce88d6deb5a0d4a4d94b568104) → [`490b86b`](https://github.com/maazwaqar33/Wardstack/commit/490b86bff548719dcc3dab2de56ecdb9ced0c89b) | [2.09a](#service-relationships-and-latency--1-january-2027) adds parent-linked service timing with explicit failure denominators. No incoming branch changes. | Sample view and local diagnostics. Checks under Phase 2 module review. Next proposal is [operational signals](#pick-up-210a). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -175,7 +177,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [service relationships and latency](#pick-up-209a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [operational signals](#pick-up-210a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -196,7 +198,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 4 | 1D · Delivery and response | Paginated reports, exact incident lookup, incident list failure indicators, current delivery in incident details, route history, attempt and incident evidence, failed route counts and incident filter, isolated monitoring reader, independent failure alerts and local status, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify monitoring grants and exit codes, scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, timing, delivery review, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Monitoring coverage](application-health.md#application-monitoring-coverage), [policy preview, browser and React capture, PHP policies and Node journals](application-health.md) with per-operation grants, bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
-| 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, sample cross-release review, release codebooks, occurrence trends, reported causes, breadcrumbs, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
+| 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, sample cross-release review, release codebooks, occurrence trends, reported causes, breadcrumbs, service timing, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
 | 8 | 2D · Reliability | Passive deadlines, maintenance and routing decisions | Verify conflicts, repeated reports and delivery handoff before connecting a route |
 | 9 | 2E · Approved integrations | Requirements listed below | Implement and review authorized inputs separately before combined acceptance |
 
@@ -458,6 +460,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Service relationships and latency · 1 January 2027
+
+Milestone 2.09a adds [service timing](application-health.md#service-relationships-and-latency) for locally mapped spans. Caller relationships require an explicit parent. The summary separates missing mappings and unknown outcomes. The sample does not represent all traffic.
+
+Acceptance remains deferred under Phase 2 module review. Check missing parents, unknown outcomes, partial traces, release filters and percentile boundaries. Verified totals are unchanged.
 
 ## Issue review across releases · 1 January 2027
 
