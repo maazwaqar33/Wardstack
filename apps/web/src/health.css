@@ -509,6 +509,18 @@
   flex: none;
   accent-color: var(--link);
 }
+.ah-preview {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  background: var(--soft);
+  border-radius: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.ah-project input:checked + span {
+  font-weight: 600;
+}
 .ah-project textarea {
   font-family: monospace;
   resize: vertical;

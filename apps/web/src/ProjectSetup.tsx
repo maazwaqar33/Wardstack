@@ -8,34 +8,61 @@ import {
 import { Modal } from "./Primitives";
 
 const fields = {
-  error: "Errors · Numeric frames",
-  span: "Timing · Duration and trace IDs",
-  profile: "Profiles · Numeric stacks",
-  log: "Logs · Level and code",
+  error: "Errors · Fault type, numeric symbols and lines",
+  span: "Timing · Category, duration, optional span and parent IDs",
+  profile: "Profiles · Mode, numeric stack, sample count and interval",
+  log: "Logs · Level and numeric code",
   job: "Jobs · Result and duration",
   uptime: "Uptime · Result and duration",
-  deploy: "Deployments · Release marker",
+  deploy: "Deployments · Common fields only",
 };
+
+function deployment(form: HTMLFormElement) {
+  const data = new FormData(form);
+  return {
+    project: Number(data.get("project")),
+    service: Number(data.get("service")),
+    runtime: data.get("runtime") as CapturePolicy["runtime"],
+    environment: data.get("environment") as CapturePolicy["environment"],
+    release: String(data.get("release")),
+    samplePercent: Number(data.get("sample")),
+    kinds: data.getAll("kind") as CapturePolicy["kinds"],
+  };
+}
 
 export function ProjectSetup() {
   const [open, show] = useState(false);
+  return (
+    <>
+      <button className="ah-setup" type="button" onClick={() => show(true)}>
+        <Settings2 size={15} /> Project setup
+      </button>
+      {open && (
+        <Modal title="Project setup" close={() => show(false)}>
+          <PolicyForm />
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function PolicyForm() {
+  const [preview, setPreview] = useState<ReturnType<typeof deployment>>();
+  const [approved, approve] = useState(false);
   const [policy, setPolicy] = useState("");
   const [error, fail] = useState("");
   function generate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    const current = deployment(event.currentTarget);
+    if (!approved || JSON.stringify(current) !== JSON.stringify(preview)) {
+      approve(false);
+      setPolicy("");
+      setPreview(current);
+      fail("Review the current settings before approving.");
+      return;
+    }
     try {
-      if (!data.has("approved")) throw Error();
-      const config = capturePolicy({
-        project: Number(data.get("project")),
-        service: Number(data.get("service")),
-        runtime: data.get("runtime") as CapturePolicy["runtime"],
-        environment: data.get("environment") as CapturePolicy["environment"],
-        release: String(data.get("release")),
-        samplePercent: Number(data.get("sample")),
-        approved: true,
-        kinds: data.getAll("kind") as CapturePolicy["kinds"],
-      });
+      const config = capturePolicy({ ...current, approved: true });
       setPolicy(JSON.stringify(config));
       fail("");
     } catch {
@@ -43,125 +70,154 @@ export function ProjectSetup() {
     }
   }
   return (
-    <>
-      <button className="ah-setup" type="button" onClick={() => show(true)}>
-        <Settings2 size={15} /> Project setup
-      </button>
-      {open && (
-        <Modal
-          title="Project setup"
-          close={() => {
-            show(false);
-            setPolicy("");
-            fail("");
-          }}
-        >
-          <form
-            className="ah-project"
-            onSubmit={generate}
-            onChange={() => {
-              if (policy) setPolicy("");
-              if (error) fail("");
-            }}
-          >
-            <p>
-              Create a local adapter policy. Nothing is saved or connected here.
-            </p>
-            <div className="ah-project-fields">
-              <label>
-                Project ID
-                <input
-                  required
-                  name="project"
-                  type="number"
-                  min="1"
-                  max="65535"
-                  placeholder="1"
-                />
-              </label>
-              <label>
-                Service ID
-                <input
-                  required
-                  name="service"
-                  type="number"
-                  min="1"
-                  max="65535"
-                  placeholder="1"
-                />
-              </label>
-              <label>
-                Environment
-                <select name="environment">
-                  <option value="development">Development</option>
-                  <option value="staging">Staging</option>
-                  <option value="production">Production</option>
-                </select>
-              </label>
-              <label>
-                Runtime
-                <select name="runtime">
-                  <option value="node">Node</option>
-                  <option value="browser">Browser</option>
-                </select>
-              </label>
-              <label>
-                Release
-                <input
-                  required
-                  name="release"
-                  placeholder="1.0.0"
-                  maxLength={20}
-                  pattern="[0-9]{1,6}[.][0-9]{1,6}[.][0-9]{1,6}"
-                />
-              </label>
-              <label>
-                Sampling %
-                <input
-                  required
-                  name="sample"
-                  type="number"
-                  min="0"
-                  max="100"
-                  defaultValue="10"
-                />
-              </label>
-            </div>
-            <fieldset>
-              <legend>Allow collection of</legend>
-              {captureKinds.map((kind) => (
-                <label key={kind}>
-                  <input type="checkbox" name="kind" value={kind} />{" "}
-                  {fields[kind]}
-                </label>
-              ))}
-            </fieldset>
-            <p>
-              Selected jobs, uptime checks and deployment markers always report.
-              Sampling applies to the other signals.
-            </p>
-            <label>
-              <input name="approved" type="checkbox" required />I have
-              permission for these fields and this deployment.
-            </label>
-            {!policy && <button className="primary">Generate policy</button>}
-            {error && <p role="alert">{error}</p>}
-            {policy && (
-              <label className="ah-policy">
-                <span role="status">
-                  Local policy · Use with projectMonitor
-                </span>
-                <textarea
-                  rows={5}
-                  readOnly
-                  value={policy}
-                  onFocus={(e) => e.target.select()}
-                />
-              </label>
-            )}
-          </form>
-        </Modal>
+    <form
+      className="ah-project"
+      onSubmit={generate}
+      autoComplete="off"
+      onChange={(event) => {
+        if (policy) setPolicy("");
+        if (error) fail("");
+        if (
+          event.target instanceof HTMLInputElement &&
+          event.target.name === "approved"
+        )
+          return;
+        approve(false);
+        const form = event.currentTarget;
+        const current = deployment(form);
+        const valid = !form.querySelector(
+          'input:invalid:not([name="approved"])',
+        );
+        setPreview(valid && current.kinds.length ? current : undefined);
+      }}
+    >
+      <p>
+        Create a local policy for one application and service. This form leaves
+        monitoring off and saves nothing.
+      </p>
+      <div className="ah-project-fields">
+        <label>
+          Project ID
+          <input
+            required
+            name="project"
+            type="number"
+            min="1"
+            max="65535"
+            placeholder="1"
+          />
+        </label>
+        <label>
+          Service ID
+          <input
+            required
+            name="service"
+            type="number"
+            min="1"
+            max="65535"
+            placeholder="1"
+          />
+        </label>
+        <label>
+          Environment
+          <select name="environment">
+            <option value="development">Development</option>
+            <option value="staging">Staging</option>
+            <option value="production">Production</option>
+          </select>
+        </label>
+        <label>
+          Runtime
+          <select name="runtime">
+            <option value="node">Node</option>
+            <option value="browser">Browser</option>
+          </select>
+        </label>
+        <label>
+          Release
+          <input
+            required
+            name="release"
+            placeholder="1.0.0"
+            maxLength={20}
+            pattern="[0-9]{1,6}[.][0-9]{1,6}[.][0-9]{1,6}"
+          />
+        </label>
+        <label>
+          Sampling %
+          <input
+            required
+            name="sample"
+            type="number"
+            min="0"
+            max="100"
+            defaultValue="10"
+          />
+        </label>
+      </div>
+      <fieldset>
+        <legend>Signals and included fields</legend>
+        <p>
+          Every signal includes project, environment, runtime, release,
+          operation ID, signal type and time. Service ID belongs to the policy.
+        </p>
+        {captureKinds.map((kind) => (
+          <label key={kind}>
+            <input type="checkbox" name="kind" value={kind} />{" "}
+            <span>{fields[kind]}</span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="ah-preview">
+        <strong role="status">
+          {preview
+            ? `Project ${preview.project} · Service ${preview.service} · ${preview.environment} · ${preview.runtime} · v${preview.release}`
+            : "Complete the deployment and select at least one signal."}
+        </strong>
+        {preview && (
+          <p>
+            {preview.kinds.length} selected · {preview.samplePercent}% of
+            errors, timing, profiles and logs. Selected jobs, uptime checks and
+            deployments always report, even at 0%.
+          </p>
+        )}
+        <p>
+          Trace IDs are optional except for transaction profiles (required),
+          continuous profiles and deployments (excluded).
+        </p>
+        <p>
+          Excludes messages, URLs, request bodies, headers, cookies and raw
+          stack traces.
+        </p>
+      </div>
+      <label>
+        <input
+          name="approved"
+          type="checkbox"
+          disabled={!preview}
+          checked={approved}
+          onChange={(event) => approve(event.target.checked)}
+          required
+        />
+        I have permission for these fields and this deployment.
+      </label>
+      {!policy && (
+        <button className="primary" disabled={!approved}>
+          Generate policy
+        </button>
       )}
-    </>
+      {error && <p role="alert">{error}</p>}
+      {policy && (
+        <label className="ah-policy">
+          <span role="status">Local policy · Use with projectMonitor</span>
+          <textarea
+            rows={5}
+            readOnly
+            value={policy}
+            onFocus={(e) => e.target.select()}
+          />
+        </label>
+      )}
+    </form>
   );
 }
