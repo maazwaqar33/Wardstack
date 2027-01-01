@@ -8,6 +8,7 @@ import {
   reject,
   type ReportScope,
 } from "./reviewExport";
+import { assessment } from "./cloudGuidance";
 
 export const cloudRules = {
   network: "Network configuration",
@@ -37,6 +38,7 @@ type Observation = {
   previous: (typeof states)[number];
   owner: string | null;
   exception: boolean | null;
+  review?: ReturnType<typeof assessment>;
 };
 export function cloudScope(value: string) {
   const targets = new Map<string, Target>();
@@ -66,7 +68,12 @@ export function readCloud(
   hours: string,
   now: number,
 ) {
-  const { fields, lines, ...period } = readReport(text, scope, "WCL1");
+  const detailed = text.startsWith("WCL2,");
+  const { fields, lines, ...period } = readReport(
+    text,
+    scope,
+    detailed ? "WCL2" : "WCL1",
+  );
   const age = numberField(hours, 8760);
   if (
     fields.length !== 2 ||
@@ -95,14 +102,24 @@ export function readCloud(
       ...extra
     ] = line.split(",");
     const id = [region, resource, check].join("/");
-    if (extra.length || !expected.has(id) || observations.has(id)) reject();
+    if (
+      (!detailed && extra.length) ||
+      !expected.has(id) ||
+      observations.has(id)
+    )
+      reject();
     const status = code(exception, ["yes", "no", "unknown"]);
+    const reported = status === "unknown" ? null : status === "yes";
+    const riskOwner = optional(owner);
     observations.set(id, {
       at: inRange(at, period),
       value: code(value, states),
       previous: code(previous, states),
-      owner: optional(owner),
-      exception: status === "unknown" ? null : status === "yes",
+      owner: riskOwner,
+      exception: reported,
+      review: detailed
+        ? assessment(extra, reported, riskOwner, now)
+        : undefined,
     });
   }
   const rows = Array.from(expected, ([id, target]) => {
@@ -120,8 +137,23 @@ export function readCloud(
     const drift =
       evidence?.value === "different" && evidence.previous === "aligned";
     const difference = evidence?.value === "different";
+    const review = evidence?.review;
+    const corroborated =
+      review?.status === "completed" &&
+      coverage === "Current" &&
+      evidence?.value === "aligned" &&
+      evidence.at > review.target!;
     const gaps =
-      coverage !== "Current" || !evidence?.owner || evidence.exception === null;
+      coverage !== "Current" ||
+      !evidence?.owner ||
+      evidence.exception === null ||
+      !review ||
+      review.status === "unknown";
+    const attention =
+      !!review?.overdue ||
+      !!review?.waiver?.expired ||
+      (review?.status === "completed" && !corroborated) ||
+      (difference && !review?.waiver && review?.status !== "planned");
     return {
       ...target,
       id,
@@ -131,6 +163,8 @@ export function readCloud(
       drift,
       difference,
       gaps,
+      attention,
+      corroborated,
     };
   });
   rows.sort(
@@ -147,18 +181,41 @@ export function sampleCloud() {
     new Date(now - hours * 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
   return readCloud(
     [
-      "WCL1,1,1,71," + at(72) + "," + at(0) + ",partial,11,aws,7",
-      "1,5,network," + at(1) + ",different,aligned,24,no",
-      "1,5,audit," + at(1) + ",aligned,aligned,24,no",
-      "1,6,privilege," + at(8) + ",different,different,23,yes",
-      "1,6,verification," + at(2) + ",unknown,aligned,-,unknown",
-      "1,6,audit," + at(2) + ",aligned,aligned,23,no",
-      "2,7,storage," + at(36) + ",aligned,unknown,24,no",
-      "2,7,encryption," + at(3) + ",aligned,unknown,24,no",
-      "2,8,schedule," + at(2) + ",aligned,aligned,24,no",
-      "2,8,retention," + at(2) + ",aligned,aligned,24,no",
-      "2,8,copy," + at(2) + ",different,aligned,24,no",
-      "2,8,recovery," + at(2) + ",unsupported,unknown,24,unknown",
+      "WCL2,1,1,71," + at(72) + "," + at(0) + ",partial,11,aws,7",
+      "1,5,network," +
+        at(1) +
+        ",different,aligned,24,no,101,planned," +
+        at(6) +
+        ",-,-,-",
+      "1,5,audit," +
+        at(1) +
+        ",aligned,aligned,24,no,102,completed," +
+        at(2) +
+        ",-,-,-",
+      "1,6,privilege," +
+        at(8) +
+        ",different,different,23,yes,103,open,-,81,27," +
+        at(1),
+      "1,6,verification," +
+        at(2) +
+        ",unknown,aligned,-,unknown,104,unknown,-,-,-,-",
+      "1,6,audit," + at(2) + ",aligned,aligned,23,no,105,open,-,-,-,-",
+      "2,7,storage," +
+        at(36) +
+        ",aligned,unknown,24,no,106,completed," +
+        at(40) +
+        ",-,-,-",
+      "2,7,encryption," + at(3) + ",aligned,unknown,24,no,107,open,-,-,-,-",
+      "2,8,schedule," + at(2) + ",aligned,aligned,24,no,108,open,-,-,-,-",
+      "2,8,retention," + at(2) + ",aligned,aligned,24,no,109,open,-,-,-,-",
+      "2,8,copy," +
+        at(2) +
+        ",different,aligned,24,no,110,completed," +
+        at(4) +
+        ",-,-,-",
+      "2,8,recovery," +
+        at(2) +
+        ",unsupported,unknown,24,unknown,111,unknown,-,-,-,-",
     ].join("\n"),
     { workspace: "1", location: "1", source: "71" },
     "7",

@@ -284,6 +284,21 @@ Use an ASCII `.wcl` file, up to 1 MiB and 5,000 rows. Use positive unsigned 64-b
 
 Results are `aligned`, `different`, `unknown` or `unsupported`. Use `unknown` for a previous result if baselines or resources are incomparable. No unreported control, successful restore or effective authorization is inferred.
 
+### Cloud assessment guidance
+
+In **Cloud account evidence**, expand **Review guidance** on any check, including a missing check. The [Wardstack guidance catalog](../apps/web/src/cloudGuidance.ts) pairs stable local IDs with the evidence to request and the responsible review. Version 1 covers network and audit (CLD-01–02), identity (03–04), storage and encryption (05–06), and backup and recovery (07–10). These are internal review prompts. They do not certify compliance or change a resource.
+
+The [cloud reader](#cloud-account-evidence) accepts WCL1 without review details. To include them, use `WCL2` in the header and append six fields to every observation. Keep the same account, region, resource, check and observation time. File and scope limits are unchanged.
+
+| Appended field | Meaning |
+| --- | --- |
+| Evidence alias | Reference in the approved evidence register |
+| Remediation | `open`, `planned`, `completed` or `unknown` |
+| Remediation time | UTC deadline for a plan, actual UTC completion time for completed work, otherwise `-` |
+| Exception alias, reviewer alias, UTC expiry | Required together for a reported exception. Otherwise use three `-` fields. The reviewer must differ from the named risk owner. |
+
+**Follow-up** shows overdue plans, expired exceptions, differences without a plan or documented exception, and completions without a later fresh aligned observation. Exception expiry and plan deadlines use the review instant. A later aligned observation is supporting evidence only. An exception never changes the source result. Compare the external evidence, owner and approval record before making a decision. The browser cannot authenticate reviewers, establish independence from aliases, close a ticket or approve a waiver. Reopen the export for updated time checks.
+
 ### Compare Linux account snapshots
 
 Open **Access reviews → Compare Linux accounts**. The sample dashboard shows a built-in example. The owner console accepts two approved, de-identified files from the same source. Choose the earlier snapshot first, then the later one. Results appear automatically. **New admins** filters to confirmed additions or a change from no admin rights to admin rights. **Clear files** and closing the comparison discard the selected inputs and results.

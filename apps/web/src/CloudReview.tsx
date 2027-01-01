@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Cloud } from "lucide-react";
+import { guidance } from "./cloudGuidance";
 import type { Scope } from "./grants";
 import { LocalReport, ReportPeriod, ReportRows } from "./LocalReport";
 import {
@@ -14,7 +15,9 @@ export function CloudReview({ scope }: { scope?: Scope }) {
   return (
     <details
       className="grant-review"
-      onToggle={(e) => toggle(e.currentTarget.open)}
+      onToggle={(e) => {
+        if (e.currentTarget === e.target) toggle(e.currentTarget.open);
+      }}
     >
       <summary>
         <Cloud size={16} />
@@ -23,7 +26,7 @@ export function CloudReview({ scope }: { scope?: Scope }) {
       {open && (
         <LocalReport
           scope={scope}
-          format="WCL1"
+          format="WCL1 or WCL2"
           extension=".wcl"
           purpose="AWS evidence"
           sample={sampleCloud}
@@ -70,9 +73,9 @@ export function CloudReview({ scope }: { scope?: Scope }) {
                 />
               </label>
               <small>
-                Enter region:resource:profile pairs separated by commas.
-                Profiles are network, identity, storage and backup. Use aliases
-                only.
+                Separate each region, resource and profile with a colon.
+                Separate entries with commas. Profiles are network, identity,
+                storage and backup. Use aliases only.
               </small>
             </>
           }
@@ -88,6 +91,10 @@ export function CloudReview({ scope }: { scope?: Scope }) {
               <ReportRows
                 views={[
                   { label: "Expected", rows: report.rows },
+                  {
+                    label: "Follow-up",
+                    rows: report.rows.filter((row) => row.attention),
+                  },
                   {
                     label: "Drift",
                     rows: report.rows.filter((row) => row.drift),
@@ -151,8 +158,62 @@ export function CloudReview({ scope }: { scope?: Scope }) {
                               : "Reported difference"}
                           </div>
                         )}
+                        {row.evidence.review ? (
+                          <>
+                            <div>
+                              Evidence {row.evidence.review.reference} ·
+                              Remediation {row.evidence.review.status}{" "}
+                              {row.evidence.review.target}
+                            </div>
+                            {row.evidence.review.overdue && (
+                              <div className="review-flag">
+                                Remediation overdue
+                              </div>
+                            )}
+                            {row.evidence.review.status === "completed" && (
+                              <div
+                                className={
+                                  row.corroborated
+                                    ? "review-meta"
+                                    : "review-flag"
+                                }
+                              >
+                                {row.corroborated
+                                  ? "Later observation aligned"
+                                  : "Fresh aligned evidence needed"}
+                              </div>
+                            )}
+                            {row.evidence.review.waiver && (
+                              <div
+                                className={
+                                  row.evidence.review.waiver.expired
+                                    ? "review-flag"
+                                    : "review-meta"
+                                }
+                              >
+                                Exception {row.evidence.review.waiver.id} ·
+                                Reviewer {row.evidence.review.waiver.approver} ·{" "}
+                                {row.evidence.review.waiver.expired
+                                  ? "Expired"
+                                  : "Reported expiry"}{" "}
+                                {row.evidence.review.waiver.expires}
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <div className="review-meta">
+                            No remediation or exception details supplied
+                          </div>
+                        )}
                       </>
                     )}
+                    <details>
+                      <summary>
+                        {guidance[row.check].id} v1 · Review guidance
+                      </summary>
+                      <div>Evidence · {guidance[row.check].evidence}</div>
+                      <p>{guidance[row.check].review}</p>
+                    </details>
                   </div>
                 )}
               </ReportRows>
