@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development. Phases 3 and 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Endpoint evidence.** The latest implementation is [4.03a](#endpoint-evidence-review--1-january-2027). **Next proposed implementation · [4.04a, evidence preservation and custody](#pick-up-404a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Incident investigation.** The latest implementation is [4.04a](#evidence-preservation-and-custody--1-january-2027). **Next proposed implementation · [4.05a, versioned response playbooks](#pick-up-405a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -119,18 +119,19 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 4.01a · [Cross-source incident timeline](incidents.md#cross-source-incident-timeline) | Sample implemented, acceptance pending | Inspect linked host, application, network and identity evidence, conflicts and missing coverage in sample incidents. |
 | 4.02a · [Behavior and reviewed context](incidents.md#behavior-and-reviewed-context) | Sample implemented, acceptance pending | Compare synthetic activity with separate routine and planned-work medians and show review expiry. |
 | 4.03a · [Endpoint evidence review](incidents.md#endpoint-evidence-review) | Implemented, acceptance pending | Compare scoped file and service revisions and display collector and recovery evidence alongside asset details. |
-| 4.04a · Evidence preservation and custody | Proposed next | Preserve a minimized scoped evidence export with integrity verification, custody references and audit controls. |
+| 4.04a · [Evidence preservation and custody](incidents.md#evidence-preservation-and-custody) | Preserved export implemented, live audit sealing pending | Preserve source-scoped encrypted event or audit exports. Verify them offline against independent custody receipts. |
+| 4.05a · Versioned response playbooks | Proposed next | Add versioned dry runs with prerequisites, expected impact, conflicts, expiry, cancellation and independent review. Keep execution disabled. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 4.04a
+### Pick up 4.05a
 
-1. Review the existing private archive export, retention hold and receipt workflow.
-2. Constrain scope, source, time, data fields and permissions. Keep evidence off the dashboard.
-3. Verify package integrity against a separately retained reference and record custody limits.
-4. Document handling, retention and recovery. Defer live exports and operational checks.
+1. Review the existing sample response preview and approval rehearsal.
+2. Bind deterministic steps to the selected case, policy version and specific evidence.
+3. Retain independent review, expiry and conflict handling. Include verification and recovery steps.
+4. Document the simulation boundary and keep operational exercises deferred.
 
 | Area | Entry point |
 | --- | --- |
@@ -218,7 +219,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`6810bfa`](https://github.com/maazwaqar33/Wardstack/commit/6810bfa5994a97bbc9d15376bdb8772e4345a517) → [`ad26111`](https://github.com/maazwaqar33/Wardstack/commit/ad26111df5e7261b3e18626d06b96867188fbf77) | [3.13b](#go-application-adapter--1-january-2027) adds opt-in Go application monitoring for the existing backend language. No incoming branch changes. | Deploy the web bundle and offline reader together. The optional Go package requires explicit host integration. Checks under Phase 3 module review. Follow-up in [4.01a](#cross-source-incident-timeline--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`5633714`](https://github.com/maazwaqar33/Wardstack/commit/5633714383b22d5b1497ed9565c43ac5eac12eda) → [`e9573a5`](https://github.com/maazwaqar33/Wardstack/commit/e9573a56204305b1d32e7ce08781563b5241b235) | [4.01a](#cross-source-incident-timeline--1-january-2027) adds a synthetic cross-source timeline with explicit case links. No incoming branch changes. | Web preview only. Checks under Phase 4 module review. Follow-up in [4.02a](#behavior-and-reviewed-context--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`ddb2e3e`](https://github.com/maazwaqar33/Wardstack/commit/ddb2e3ed4b8b72288a4a4a9fc6260bb428f8ba1c) → [`2ae314e`](https://github.com/maazwaqar33/Wardstack/commit/2ae314ebb2c1cb43eb6e9b1c8d3da99e474a4741) | [4.02a](#behavior-and-reviewed-context--1-january-2027) adds scoped activity comparisons and reviewed context to sample timelines. No incoming branch changes. | Web preview only. Checks under Phase 4 module review. Follow-up in [4.03a](#endpoint-evidence-review--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`91895f5`](https://github.com/maazwaqar33/Wardstack/commit/91895f5033e72ca4cb9ca00cff5bc008acbb46d4) → [`95bdcae`](https://github.com/maazwaqar33/Wardstack/commit/95bdcaed3bc4cf71aa03eeabd83506f7644ffe56) | [4.03a](#endpoint-evidence-review--1-january-2027) adds sample endpoint indicators and optional local metadata review for the selected owner inventory source. No incoming branch changes. | Web bundle only. Checks under Phase 4 module review. Next proposal is [evidence preservation and custody](#pick-up-404a). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`91895f5`](https://github.com/maazwaqar33/Wardstack/commit/91895f5033e72ca4cb9ca00cff5bc008acbb46d4) → [`95bdcae`](https://github.com/maazwaqar33/Wardstack/commit/95bdcaed3bc4cf71aa03eeabd83506f7644ffe56) | [4.03a](#endpoint-evidence-review--1-january-2027) adds sample endpoint indicators and optional local metadata review for the selected owner inventory source. No incoming branch changes. | Web bundle only. Checks under Phase 4 module review. Follow-up in [4.04a](#evidence-preservation-and-custody--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`e0b6604`](https://github.com/maazwaqar33/Wardstack/commit/e0b6604b98acf915969c231c3b136f43bf6e4751) → [`ff76af6`](https://github.com/maazwaqar33/Wardstack/commit/ff76af61be8e9651f73874e4275249962d152999) | [4.04a](#evidence-preservation-and-custody--1-january-2027) adds encrypted source preservation and offline verification with custody and audit references. No incoming branch changes. | Rebuild archive and deploy matching audit labels. No migration. Checks under Phase 4 module review. Next proposal is [versioned response playbooks](#pick-up-405a). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -240,7 +242,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [evidence preservation and custody](#pick-up-404a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phases 3 and 4 isolated pending earlier release decisions.
+1. **Developers** continue with [versioned response playbooks](#pick-up-405a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phases 3 and 4 isolated pending earlier release decisions.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -267,7 +269,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 10 | 3B · Identity and access | [Directory comparison](integrations.md#read-only-identity-sources), [ownership history](integrations.md#account-history-and-service-ownership), [role reconciliation](integrations.md#role-reconciliation), [scheduled reviews](integrations.md#scheduled-privilege-reviews), [team and device access](integrations.md#team-roles-and-management-devices) and [permission previews](integrations.md#permission-change-previews) | Verify source approvals, membership history, removal, partial coverage, owner changes and scoped decisions |
 | 11 | 3A · Database and information protection | [Database audit](integrations.md#database-audit-evidence), [table changes](integrations.md#selected-table-change-streams) and [export protection](integrations.md#sensitive-data-and-export-review) | Verify source approvals, attribution, masking, checkpoint continuity and removal |
 | 12 | 3C · Cloud and recovery | [Cloud reports](integrations.md#cloud-account-evidence), [assessment guidance](integrations.md#cloud-assessment-guidance) and [recovery evidence](integrations.md#backup-and-restore-evidence) | Verify scope, freshness, exception handling, backup coverage and recovery exercises |
-| 13 | 4 · Investigation and resilience | [Cross-source timeline](incidents.md#cross-source-incident-timeline) and [behavior](incidents.md#behavior-and-reviewed-context), [endpoint evidence](incidents.md#endpoint-evidence-review) | Verify evidence scope, missing and contradictory reports, handling and recovery before integration |
+| 13 | 4 · Investigation and resilience | [Cross-source timeline](incidents.md#cross-source-incident-timeline) and [behavior](incidents.md#behavior-and-reviewed-context), [endpoint evidence](incidents.md#endpoint-evidence-review) and [preservation](incidents.md#evidence-preservation-and-custody) | Verify evidence scope, missing and contradictory reports, handling and recovery before integration |
 
 ### Evidence recorded before testing was deferred
 
@@ -527,6 +529,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Isolated samples awaiting acceptance | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Evidence preservation and custody · 1 January 2027
+
+Milestone 4.04a adds [evidence preservation](incidents.md#evidence-preservation-and-custody) to the offline archive command. Each preserved export covers one source and window. Verification checks the encrypted package against the independent receipt. Continuous tamper evidence for the live audit ledger remains open.
+
+Acceptance remains deferred under Phase 4 module review. Check row bounds, scope and receipt mismatch, audit rollback, interruption, zero counts, retention holds and recovery with isolated data. Verified totals are unchanged.
 
 ## Endpoint evidence review · 1 January 2027
 
