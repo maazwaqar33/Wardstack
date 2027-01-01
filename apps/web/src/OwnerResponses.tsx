@@ -12,6 +12,7 @@ import { useAssignmentCounts } from "./useAssignmentCounts";
 import {
   IncidentSearch,
   clean,
+  incidentNumber,
   rules,
   states,
   type IncidentFilter as Filter,
@@ -126,7 +127,7 @@ async function readCases<T>(
       res.status === 429
         ? "Wait one minute and refresh."
         : res.status === 404
-          ? "This case is no longer available. Refresh the list."
+          ? "This incident is unavailable. Check the number or refresh the list."
           : "Couldn’t load incidents. Try again.",
     );
   return res.json();
@@ -376,6 +377,11 @@ function CaseEvidence({
 }
 
 export type CaseLink = Pick<Case, "id" | "state" | "version">;
+type CaseTarget = (
+  CaseLink | { id: string; version?: undefined; state?: undefined }
+) & {
+  fromSearch?: boolean;
+};
 export function OwnerResponses({
   expired,
   linked,
@@ -391,14 +397,14 @@ export function OwnerResponses({
   const [results, report] = useState<BulkResult[]>([]);
   const bulkButton = useRef<HTMLButtonElement>(null);
   const [filter, setFilter] = useState(clean);
+  const [lookup, setLookup] = useState("");
+  const lookupID = incidentNumber(lookup);
   const [countsRevision, refreshCounts] = useState(0);
   const [cursor, setCursor] = useState<string[]>([]);
   const [page, setPage] = useState<Page | null>(null);
   // Result links explicitly fetch the latest case. Decisions from this view
   // always use the version returned by that fresh read.
-  const [target, pick] = useState<
-    CaseLink | { id: string; version?: undefined; state?: undefined } | null
-  >(linked?.target ?? null);
+  const [target, pick] = useState<CaseTarget | null>(linked?.target ?? null);
   const [detail, show] = useState<Detail | null>(null);
   const [error, fail] = useState("");
   const [notice, announce] = useState("");
@@ -446,6 +452,7 @@ export function OwnerResponses({
     [],
   );
   function refresh() {
+    setLookup("");
     editAssignment("");
     select([]);
     openBulk(false);
@@ -455,10 +462,14 @@ export function OwnerResponses({
     announce("");
     update((n) => n + 1);
   }
-  function openCase(link: CaseLink | { id: string }) {
+  function openCase(
+    link: CaseLink | { id: string },
+    fromSearch = target?.fromSearch,
+  ) {
+    setLookup("");
     editAssignment("");
     select([]);
-    pick(link);
+    pick({ ...link, fromSearch });
     show(null);
     fail("");
     announce("");
@@ -485,16 +496,34 @@ export function OwnerResponses({
     setFilter(next);
     refresh();
   }
+  function search(q: string) {
+    // A number is a temporary navigation request, never a summary filter.
+    // Leave the current query, counts and page cursor untouched while typing.
+    if (q.trimStart().startsWith("#")) {
+      restore.current = "";
+      setLookup(q);
+    } else if (lookup && !q) {
+      setLookup("");
+    } else {
+      change({ q }, true);
+    }
+  }
   function back() {
     if (!target || saving) return;
     if (linked) return linked.back();
-    restore.current = target.id;
+    restore.current = target.fromSearch ? "search" : target.id;
     pick(null);
     show(null);
     fail("");
     announce("");
   }
   useEffect(() => {
+    if (!target && restore.current === "search") {
+      restore.current = "";
+      searchField.current?.focus();
+      searchField.current?.select();
+      return;
+    }
     if (target || (!page && !error) || !restore.current) return;
     const element =
       document.getElementById("owner-incident-" + restore.current) ??
@@ -658,7 +687,7 @@ export function OwnerResponses({
         editAssignment("");
         restore.current = record.id;
         focusHeading = false;
-      } else setCursor([]);
+      } else if (!target?.fromSearch) setCursor([]);
       show(null);
       if (target)
         pick({ ...target, version: saved.version, state: saved.state });
@@ -693,7 +722,8 @@ export function OwnerResponses({
 
   const rows = page?.incidents ?? [];
   const canNavigate = !target && !saving && !assigning && !bulk;
-  const canFocusResult = canNavigate && !error && rows.length > 0;
+  const canFocusResult =
+    canNavigate && (lookup ? !!lookupID : !error && rows.length > 0);
   const chosen = rows.filter((row) => selected.includes(row.id));
   const all = rows.length > 0 && chosen.length === rows.length;
   const c = detail?.incident;
@@ -748,6 +778,15 @@ export function OwnerResponses({
           return;
         }
         if (e.key !== "Escape") return;
+        if (
+          lookup &&
+          (e.target === searchField.current || e.target === firstResult.current)
+        ) {
+          e.preventDefault();
+          setLookup("");
+          searchField.current?.focus();
+          return;
+        }
         if (assigning) {
           e.preventDefault();
           if (!saving) {
@@ -775,7 +814,12 @@ export function OwnerResponses({
             onClick={back}
           >
             <ArrowLeft size={15} />
-            Back to {linked ? "delivery" : states[filter.state].toLowerCase()}
+            Back to{" "}
+            {linked
+              ? "delivery"
+              : target.fromSearch
+                ? "search"
+                : states[filter.state].toLowerCase()}
           </button>
         )}
         {notice && (
@@ -783,7 +827,14 @@ export function OwnerResponses({
             {notice}
           </div>
         )}
-        {error && <div role="alert">{error}</div>}
+        {error && (
+          <div role="alert">
+            {target?.fromSearch && !detail && (
+              <strong>Incident #{target.id} · </strong>
+            )}
+            {error}
+          </div>
+        )}
         {!target && results.length > 0 && (
           <ResultSummary
             results={results}
@@ -860,7 +911,20 @@ export function OwnerResponses({
                 filter={filter}
                 shortcuts={shortcuts}
                 loaded={!!page && !error}
-                search={(q) => change({ q }, true)}
+                search={search}
+                lookup={
+                  lookup
+                    ? {
+                        draft: lookup,
+                        id: lookupID,
+                        actionRef: firstResult,
+                        open: () => {
+                          if (lookupID && !saving && !bulk)
+                            openCase({ id: lookupID }, true);
+                        },
+                      }
+                    : undefined
+                }
                 apply={(saved) => {
                   refreshCounts((n) => n + 1);
                   change(saved);
@@ -1040,7 +1104,7 @@ export function OwnerResponses({
                 </label>
               )}
               <button
-                ref={index === 0 ? firstResult : undefined}
+                ref={index === 0 && !lookup ? firstResult : undefined}
                 disabled={saving}
                 type="button"
                 id={"owner-incident-" + row.id}

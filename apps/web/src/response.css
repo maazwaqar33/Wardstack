@@ -421,6 +421,29 @@
   color: var(--muted);
   cursor: default;
 }
+.incident-search-line .incident-number-open {
+  background: var(--accent);
+  color: var(--surface);
+  border-color: var(--accent);
+  padding-inline: 14px;
+}
+.incident-search-line .incident-number-open:disabled {
+  cursor: default;
+  background: var(--soft);
+  border-color: var(--response-border);
+  color: var(--muted);
+  opacity: 1;
+}
+.incident-search-field input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+.incident-number-hint {
+  margin: 5px 0;
+  color: var(--muted);
+}
+.incident-search:has(input[aria-invalid="true"]) .incident-number-hint {
+  color: var(--error);
+}
 .incident-shortcuts {
   flex-wrap: wrap;
   margin: 8px 0 4px;
@@ -443,7 +466,7 @@
   background: var(--accent);
   color: var(--surface);
 }
-.incident-search button:not([aria-disabled="true"]):hover {
+.incident-search button:not(:disabled, [aria-disabled="true"]):hover {
   box-shadow: inset 0 0 0 1px currentColor;
 }
 .owner-case-search select.assignment-filter {

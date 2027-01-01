@@ -23,6 +23,14 @@ Search by title, ID, source or asset directly in the list header. Use **Filters*
 
 Reloading resets sample decisions. **Blocked** describes the review only and has no effect on an asset or network traffic. The preview runs separately from the owner API below.
 
+## Find an incident by number
+
+In the owner console, open **Incident review**, replace the search text with an incident number such as `#123`, then choose **Open**. The lookup includes all review states in the current workspace and location, even when the incident falls outside your list filters. Use a positive decimal number without leading zeros. **Open** stays disabled for incomplete or invalid numbers.
+
+Typing a number leaves the list in place. Only **Open** requests the case. With the keyboard, press **Enter** in the field to focus **Open**, then press **Enter** again to open the case. Clear the number or press **Escape** to restore your previous search. Number lookups cannot be saved as filters.
+
+Use **Back to search** or **Escape** from the detail view to return to the same filtered page with focus in search. Returning reloads current data, so a changed case may have left that page. Opening a case clears checked rows and closes any inline editor. If an incident is unavailable, check its number and return to search to try again.
+
 ## Keyboard navigation for incident search
 
 In the owner console, open **Incident review**. From an incident row or a list button, press **Ctrl+/** on Windows or Linux, or **⌘+/** on Mac. This focuses search and selects its current text. Typing a new search starts at page one.
