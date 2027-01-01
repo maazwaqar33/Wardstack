@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { Playbook } from "./responsePlaybooks";
 import {
   active,
   advance,
@@ -21,11 +22,13 @@ export type OwnerRecheck = {
 };
 
 export function Rehearsal({
+  playbook,
   owner,
   version,
   verify,
   rollback,
 }: {
+  playbook: Playbook;
   owner?: OwnerRecheck;
   version: string;
   verify: string;
@@ -89,7 +92,9 @@ export function Rehearsal({
     if (pending.current) return;
     if (
       !owner ||
-      !["approve", "simulate", "pass", "fail"].includes(action.kind)
+      !["prerequisite", "approve", "simulate", "pass", "fail"].includes(
+        action.kind,
+      )
     ) {
       apply(action);
       return;
@@ -154,13 +159,15 @@ export function Rehearsal({
   if (!run)
     return (
       <button type="button" className="rehearse-toggle" onClick={reset}>
-        Rehearse approvals
+        Rehearse approvals · {playbook.title} v{playbook.revision}
       </button>
     );
   const stage = run.stage;
   return (
     <div className="rehearsal" aria-label="Approval exercise" role="group">
-      <b>Practice only · Fictional reviewers</b>
+      <b>
+        {playbook.title} v{playbook.revision} · Fictional reviewers
+      </b>
       <div className="rehearse-note">
         {owner
           ? "Each review and simulated result rechecks the case. No changes are applied."
@@ -174,12 +181,26 @@ export function Rehearsal({
             {new Date(run.started + lifetime).toLocaleTimeString()}
           </div>
         )}
+        {stage === "prerequisite" && (
+          <div>
+            <b>Before review</b>
+            <div>{playbook.prerequisite}</div>
+          </div>
+        )}
+        {run.prerequisiteFailed && <strong>{playbook.conflict}</strong>}
         {stage === "review" && <div>{run.approvals.length} of 2 reviews</div>}
+        {(stage === "review" || stage === "ready") && (
+          <div>{playbook.limit}</div>
+        )}
         {stage === "ready" && (
           <div>Two reviewers recorded. Try an outcome.</div>
         )}
         {stage === "verify" && <div>{verify}</div>}
-        {stage === "rollback" && <div>{rollback}</div>}
+        {stage === "rollback" && (
+          <div>
+            {rollback} {playbook.recovery}
+          </div>
+        )}
         {run.notes.length > 0 && (
           <ol>
             {run.notes.map((note, i) => (
@@ -190,6 +211,24 @@ export function Rehearsal({
         {protection !== "clear" && <strong>{protections[protection]}</strong>}
       </div>
       <div className="rehearse-buttons">
+        {stage === "prerequisite" && (
+          <>
+            <button
+              type="button"
+              disabled={checking}
+              onClick={() => act({ kind: "prerequisite", met: true })}
+            >
+              Assume met
+            </button>
+            <button
+              type="button"
+              disabled={checking}
+              onClick={() => act({ kind: "prerequisite", met: false })}
+            >
+              Simulate conflict
+            </button>
+          </>
+        )}
         {stage === "review" &&
           reviewers.map((who) => (
             <button

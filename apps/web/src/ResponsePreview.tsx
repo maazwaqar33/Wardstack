@@ -9,6 +9,7 @@ import {
   ListChecks,
 } from "lucide-react";
 import type { Incident } from "./data";
+import { playbooks, type Playbook } from "./responsePlaybooks";
 import { Rehearsal, type OwnerRecheck } from "./Rehearsal";
 import {
   boundaryLabels,
@@ -58,12 +59,14 @@ function ProtectionChecks({ checks }: { checks: Safeguards }) {
 }
 
 export function PreviewCard({
+  playbook,
   plan,
   scope,
   cancel,
   version,
   owner,
 }: {
+  playbook: Playbook | null;
   plan: Plan;
   scope: string;
   cancel: () => void;
@@ -113,11 +116,13 @@ export function PreviewCard({
         </div>
       </div>
       {version &&
+        playbook &&
         (owner || !("policy_version" in plan)) &&
         canRehearse(plan) && (
           <Rehearsal
-            key={version}
-            version={version}
+            key={JSON.stringify([version, playbook])}
+            version={JSON.stringify([version, playbook])}
+            playbook={playbook}
             owner={owner}
             verify={plan.verify}
             rollback={plan.rollback}
@@ -240,7 +245,10 @@ export function SampleResponse({
       {open && (
         <PreviewCard
           plan={samplePlan(item)}
-          version={item.id}
+          playbook={
+            item.id === "INC-1044" ? playbooks.signal_gap : playbooks.watch
+          }
+          version={JSON.stringify(["sample-v1", item])}
           scope={"Sample · " + item.asset + " · " + item.id}
           cancel={toggle}
         />

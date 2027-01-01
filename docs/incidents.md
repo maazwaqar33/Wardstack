@@ -248,6 +248,12 @@ Use the offline [preservation and verification workflow](recovery.md#preserve-sc
 
 The sample timeline has no export connection. A matching receipt checks the preserved package against an independently retained reference. It cannot establish the completeness of source records or detect an earlier alteration of the live database. A continuous tamper-evident audit history remains separate work.
 
+## Versioned response playbooks
+
+Open **Response preview** on an eligible case. **Rehearse approvals** names the playbook and revision. Choose **Assume met** to model its prerequisite or **Simulate conflict** to stop before either review. A heartbeat recovery models one check-in, queue recovery caps one batch at 64 samples, and the sample asset watch covers 15 minutes. A scenario cannot override a missing or stale policy result. The owner preview offers only heartbeat and queue recovery for supported policy and rule versions.
+
+Each playbook starts at v1. Bump its revision when its conditions, limits or recovery guidance change. The browser binds the exercise to the definition and the case snapshot. Leaving the preview discards the exercise. Assumed capacity, fictional reviews and simulated results carry no operational authority. Separate authenticated reviewers, independent approval records and isolated recovery evidence are still required before any execution can be considered.
+
 ## Preview a response
 
 On the sample overview select **Preview response** on a critical row. Other active cases offer **Response preview** inside incident details. Try the first two rows to compare a protected service account with a hypothetical 15-minute watch. The sample illustrates potential workflows using local examples only.
@@ -256,9 +262,9 @@ In the owner console, open **Incident review**. Search by type or filter by stat
 
 ### Approval rehearsal
 
-For an eligible agent preview, select **Rehearse approvals**. Review as **Ari** and **Sam**, then select **Simulate outcome** and choose **Check passed** or **Check failed**. Both reviewers are fictional. The five-minute window starts once per exercise. The displayed end time uses the browser clock. Reviews stay in memory and cannot authorize or execute a response.
+For an eligible agent preview, select **Rehearse approvals**. After **Assume met**, review as **Ari** and **Sam**, then select **Simulate outcome** and choose **Check passed** or **Check failed**. Both reviewers are fictional. The five-minute window starts once per exercise. The displayed end time uses the browser clock. Reviews stay in memory and cannot authorize or execute a response.
 
-The owner console reads `GET /v1/incidents?id=…` before each vote, simulation and verification result. Each check uses the current owner session and bypasses the browser cache. The case, source, rule, priority, policy, protection checks, proposal and ordered evidence must still match. A new `checked_at` alone is expected. Checks run on those actions, so the open card can still show the last snapshot between interactions. The sample dashboard makes no requests for this exercise.
+The owner console reads `GET /v1/incidents?id=…` before each prerequisite choice, vote, simulation and verification result. Each check uses the current owner session and bypasses the browser cache. The case, source, rule, priority, policy, protection checks, proposal and ordered evidence must still match. A new `checked_at` alone is expected. Checks run on those actions, so the open card can still show the last snapshot between interactions. The sample dashboard makes no requests for this exercise.
 
 | What happens | How to continue |
 | --- | --- |

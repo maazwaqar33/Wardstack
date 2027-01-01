@@ -13,6 +13,7 @@ export const protections: Record<Exclude<Guard, "clear">, string> = {
 };
 export const lifetime = 5 * 60 * 1000;
 type Step =
+  | "prerequisite"
   | "review"
   | "ready"
   | "verify"
@@ -27,6 +28,7 @@ export type Run = {
   started: number;
   last: number;
   stale?: boolean;
+  prerequisiteFailed?: boolean;
   stage: Step;
   approvals: Reviewer[];
   notes: string[];
@@ -36,12 +38,13 @@ export function begin(version: string, now: number): Run {
     version,
     started: now,
     last: now,
-    stage: "review",
+    stage: "prerequisite",
     approvals: [],
     notes: [],
   };
 }
 export type Action =
+  | { kind: "prerequisite"; met: boolean }
   | { kind: "approve"; who: Reviewer }
   | {
       kind: "invalid";
@@ -59,7 +62,7 @@ export type Action =
         | "restore";
     };
 export function active(run: Run) {
-  return ["review", "ready", "verify"].includes(run.stage);
+  return ["prerequisite", "review", "ready", "verify"].includes(run.stage);
 }
 
 const issues = {
@@ -122,6 +125,13 @@ export function advance(
   if (action.kind === "tick") return { ...run, last: now };
   if (action.kind === "cancel")
     return invalidate("cancelled", "Exercise cancelled.");
+  if (action.kind === "prerequisite" && run.stage === "prerequisite")
+    return action.met
+      ? next("review", "Sample prerequisites met.")
+      : {
+          ...next("conflict", "Sample prerequisite failed. Dry run stopped."),
+          prerequisiteFailed: true,
+        };
   if (action.kind === "approve" && run.stage === "review") {
     if (!reviewers.includes(action.who) || run.approvals.includes(action.who))
       return run;

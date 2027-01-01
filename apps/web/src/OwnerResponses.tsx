@@ -25,6 +25,7 @@ import {
   type IncidentFilter as Filter,
   type Shortcuts,
 } from "./IncidentSearch";
+import { ownerPlaybook } from "./responsePlaybooks";
 import {
   rehearsalVersion,
   statusLabels,
@@ -1459,6 +1460,7 @@ export function OwnerResponses({
                       : ""}
                 </summary>
                 <PreviewCard
+                  playbook={ownerPlaybook(c.rule)}
                   plan={p}
                   version={rehearsal}
                   owner={{
