@@ -1238,6 +1238,8 @@ export default function Health({ period }: { period: number }) {
           )}
           <OperationalSignals data={detail.signals} names={operations} />
           <NetworkSummary
+            events={history}
+            uptime={schedules.uptime}
             environment={scopeWindow.environment}
             end={now}
             hours={(scopeWindow.to - scopeWindow.from) / 3600000}

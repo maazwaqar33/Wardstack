@@ -195,6 +195,17 @@ The [local summary](../packages/observability/network.ts) accepts an approved pr
 
 No report means unknown. A report with zero events still contributes its observed minutes. Missing the last interval makes a previously reporting source stale. Other gaps and short intervals show partial coverage. Totals stay separate because different sources can count the same activity. No addresses, names, query content or individual activity are accepted. Live ingestion, authentication, notifications and traffic controls are outside this sample.
 
+## Traffic and availability review
+
+In **Network reports**, select an hour ending in the latest day. The newest synthetic hour is an approved busy period with failed checks. Four hours earlier, an unplanned peak illustrates the difference. The preview compares observations and never changes a policy.
+
+The [traffic comparison](../packages/observability/network.ts) uses one validated gateway series and the host-selected uptime operation for that service. Each hour includes its ending timestamp and excludes its start. The sample needs at least four complete hours outside scheduled peaks from the six preceding hours. It compares a full hour to their median and flags a peak only when both conditions hold.
+
+- The count is at least twice the median.
+- The increase is at least 100 events.
+
+These are example thresholds. Missing or partial input stays unclassified. An expected busy hour retains its check failures and timeouts. Counts come from the same project, environment and period across releases. Identical simultaneous check-ins count once and conflicting results are rejected. An hour with no checks has unknown availability. A correlation does not establish cause. No traffic controls or external notices are enabled.
+
 ## Approved report coverage
 
 In **Compare releases**, expand **Report coverage** for the selected release. The synthetic Store API register covers a website, an API and two containers. Each resource shows its numeric owner, expected source, item count and available report dates. The header counts only unexpired reports with all expected items.

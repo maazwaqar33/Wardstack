@@ -460,6 +460,24 @@
   color: var(--body);
   border-top: 1px solid var(--border);
 }
+.ws-traffic {
+  margin-bottom: 14px;
+}
+.ws-traffic select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.ws-traffic .ah-tools {
+  justify-content: space-between;
+}
+.ws-traffic p {
+  margin: 4px 0;
+}
+.ws-traffic summary {
+  min-height: 32px;
+  text-decoration: underline;
+}
 .ws-source summary b {
   color: var(--link);
 }
