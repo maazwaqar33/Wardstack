@@ -1,5 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, ChevronRight, RefreshCw, ArrowLeft } from "lucide-react";
+import {
+  Assignment,
+  AssignmentTrigger,
+  InlineAssignment,
+  assignmentStatus,
+  type AssignmentChoice,
+} from "./IncidentAssignment";
 import { PreviewCard } from "./ResponsePreview";
 import {
   rehearsalVersion,
@@ -183,16 +190,6 @@ const clean = {
 };
 type Filter = typeof clean;
 
-function assignmentStatus(row: Case) {
-  if (row.assignment_active === false && row.assignee === undefined)
-    return "unassigned";
-  if (typeof row.assignee === "string" && row.assignee) {
-    if (row.assignment_active === false) return "inactive";
-    if (row.assignment_active === true) return "assigned";
-  }
-  return "unknown";
-}
-
 function AssignmentLabel({ row }: { row: Case }) {
   if (!isActive(row.state)) return null;
   switch (assignmentStatus(row)) {
@@ -230,78 +227,8 @@ function emptyListMessage(filter: Filter, laterPage: boolean) {
 }
 
 type Choice =
-  | LinkChoice
-  | { action: string; reason: Reason }
-  | { action: "assign"; reason: "assigned"; assignee: string; grant: string }
-  | { action: "unassign"; reason: "cleared" };
+  LinkChoice | { action: string; reason: Reason } | AssignmentChoice;
 
-function Assignment({
-  detail,
-  saving,
-  save,
-}: {
-  detail: Detail;
-  saving: boolean;
-  save: (c: Case, choice: Choice) => void;
-}) {
-  const c = detail.incident;
-  const current = c.assignment_active ? (c.assignee ?? "") : "";
-  const [selected, choose] = useState(current);
-  const candidate = detail.candidates.find((v) => v.name === selected);
-  if (!isActive(c.state)) return null;
-  return (
-    <form
-      className="case-assignee"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (selected && candidate && selected !== current)
-          save(c, {
-            action: "assign",
-            reason: "assigned",
-            assignee: selected,
-            grant: candidate.grant,
-          });
-        else if (!selected && c.assignee)
-          save(c, { action: "unassign", reason: "cleared" });
-      }}
-    >
-      <label>
-        Assigned operator
-        <select
-          disabled={saving || detail.candidates.length === 0}
-          value={selected}
-          onChange={(e) => choose(e.target.value)}
-        >
-          <option value="">
-            {c.assignee && !c.assignment_active
-              ? "No active operator"
-              : "Unassigned"}
-          </option>
-          {detail.candidates.map((entry) => (
-            <option key={entry.name} value={entry.name}>
-              {entry.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {(selected !== current || (c.assignee && !c.assignment_active)) && (
-        <button className="primary" disabled={saving} type="submit">
-          {!selected ? "Clear assignment" : c.assignee ? "Reassign" : "Assign"}
-        </button>
-      )}
-      {c.assignee && !c.assignment_active && (
-        <small>
-          Inactive assignment · {c.assignee}. Clear or reassign this case.
-        </small>
-      )}
-      <small>
-        {!detail.candidates.length
-          ? "Allow assigned summaries for a registered operator in Operators and devices."
-          : "Shares a read-only summary. Review and escalation stay unchanged."}
-      </small>
-    </form>
-  );
-}
 function CaseDecision({
   c,
   busy,
@@ -456,6 +383,7 @@ export function OwnerResponses({
   linked?: { target: CaseLink; back: () => void };
 }) {
   const [selected, select] = useState<string[]>([]);
+  const [assigning, editAssignment] = useState("");
   const [bulk, openBulk] = useState(false);
   const [results, report] = useState<BulkResult[]>([]);
   const bulkButton = useRef<HTMLButtonElement>(null);
@@ -485,7 +413,19 @@ export function OwnerResponses({
     expiredRef.current = expired;
   }, [expired]);
   useEffect(() => () => sending.current?.abort(), []);
+  const readAssignment = useCallback(
+    async (id: string, signal: AbortSignal) => {
+      try {
+        return await readDetail(id, signal, expiredRef.current);
+      } catch (err) {
+        if (err instanceof PreviewError) return err.message;
+        throw err;
+      }
+    },
+    [],
+  );
   function refresh() {
+    editAssignment("");
     select([]);
     openBulk(false);
     setPage(null);
@@ -495,6 +435,7 @@ export function OwnerResponses({
     update((n) => n + 1);
   }
   function openCase(link: CaseLink | { id: string }) {
+    editAssignment("");
     select([]);
     pick(link);
     show(null);
@@ -630,8 +571,13 @@ export function OwnerResponses({
     };
   }, [target, filter, after, revision]);
 
-  async function save(record: Case, choice: Choice) {
+  async function save(record: Case, choice: Choice, onConflict?: () => void) {
     if (sending.current || error || selected.length || bulk) return;
+    const inline =
+      !target && (choice.action === "assign" || choice.action === "unassign");
+    if (inline && assigning !== record.id) return;
+    if (!inline) editAssignment("");
+    let focusHeading = true;
     const controller = new AbortController();
     sending.current = controller;
     busy(true);
@@ -654,6 +600,11 @@ export function OwnerResponses({
         return;
       }
       if (response.status === 409 || response.status === 404) {
+        if (inline && onConflict) {
+          focusHeading = false;
+          onConflict();
+          return;
+        }
         fail(
           "related" in choice
             ? "One of the cases changed or is unavailable. Go back and reload both cases."
@@ -674,11 +625,19 @@ export function OwnerResponses({
           choice.action === "unassign"
             ? record.state
             : outcomes[choice.action]) ||
-        !/^\d+$/.test(saved.version)
+        !/^\d+$/.test(saved.version) ||
+        (inline &&
+          (typeof saved.version !== "string" ||
+            BigInt(saved.version) !== BigInt(record.version) + 1n))
       )
         throw Error();
       setPage(null);
-      setCursor([]);
+      if (inline) {
+        // Re-read the same filtered page. The case may have left the list.
+        editAssignment("");
+        restore.current = record.id;
+        focusHeading = false;
+      } else setCursor([]);
       show(null);
       if (target)
         pick({ ...target, version: saved.version, state: saved.state });
@@ -694,14 +653,16 @@ export function OwnerResponses({
           ("assignee" in choice ? " to " + choice.assignee : ""),
       );
     } catch {
-      if (!controller.signal.aborted)
+      if (!controller.signal.aborted) {
+        editAssignment("");
         fail(
           "Couldn’t verify the change. Refresh and check owner history before trying again.",
         );
+      }
     } finally {
       sending.current = null;
       busy(false);
-      if (!controller.signal.aborted)
+      if (!controller.signal.aborted && focusHeading)
         requestAnimationFrame(() => heading.current?.focus());
     }
   }
@@ -716,6 +677,19 @@ export function OwnerResponses({
     <div
       className="response-list"
       onKeyDown={(e) => {
+        if (
+          assigning &&
+          e.key === "Escape" &&
+          !e.defaultPrevented &&
+          !document.querySelector(".decision-popup,[role=menu]")
+        ) {
+          e.preventDefault();
+          if (!saving) {
+            document.getElementById("assign-" + assigning)?.focus();
+            editAssignment("");
+          }
+          return;
+        }
         if (!bulk && !target && selected.length && e.key === "Escape") {
           select([]);
           return;
@@ -879,7 +853,10 @@ export function OwnerResponses({
                   ref={(field) => {
                     if (field) field.indeterminate = chosen.length > 0 && !all;
                   }}
-                  onChange={() => select(all ? [] : rows.map((row) => row.id))}
+                  onChange={() => {
+                    editAssignment("");
+                    select(all ? [] : rows.map((row) => row.id));
+                  }}
                 />
                 {all ? "Clear page" : "Select page"}
               </label>
@@ -939,13 +916,14 @@ export function OwnerResponses({
                     }
                     checked={selected.includes(row.id)}
                     disabled={saving}
-                    onChange={() =>
+                    onChange={() => {
+                      editAssignment("");
                       select((ids) =>
                         ids.includes(row.id)
                           ? ids.filter((id) => id !== row.id)
                           : [...ids, row.id],
-                      )
-                    }
+                      );
+                    }}
                   />
                 </label>
               )}
@@ -982,8 +960,35 @@ export function OwnerResponses({
                 <ChevronRight size={16} />
               </button>
               {!error && !selected.length && (
-                <CaseDecision c={row} busy={saving} save={save} />
+                <div className="owner-row-actions">
+                  <CaseDecision c={row} busy={saving} save={save} />
+                  {isActive(row.state) && (
+                    <AssignmentTrigger
+                      row={row}
+                      open={assigning === row.id}
+                      saving={saving}
+                      toggle={() =>
+                        editAssignment(assigning === row.id ? "" : row.id)
+                      }
+                    />
+                  )}
+                </div>
               )}
+              {!error &&
+                !selected.length &&
+                assigning === row.id &&
+                isActive(row.state) && (
+                  <InlineAssignment
+                    row={row}
+                    read={readAssignment}
+                    saving={saving}
+                    save={save}
+                    refreshList={() => {
+                      restore.current = row.id;
+                      refresh();
+                    }}
+                  />
+                )}
             </div>
           ))}
           {page?.incidents.length === 0 && (
@@ -1057,7 +1062,7 @@ export function OwnerResponses({
               <CaseDecision key={c.version} c={c} busy={saving} save={save} />
             </div>
           )}
-          {!error && (
+          {!error && isActive(c.state) && (
             <Assignment
               key={c.version}
               detail={detail}

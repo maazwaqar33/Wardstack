@@ -118,12 +118,22 @@ Bulk decisions use the [assignment grants](#scoped-assignment). For the current 
 ## Scoped assignment
 
 1. In **Operators and devices**, choose **Allow assigned summaries** for a registered operator. Verify the name and location with the owner passkey. Both inventory roles start without this permission. Granting or removing it signs the operator out.
-2. In **Incident review**, open an active case and choose an **Assigned operator**. Select **Assign** or **Reassign**. Choose **Unassigned** and **Clear assignment** to remove responsibility. Only the owner can change assignments. Each change increments the case version. The owner history records the actor and previous and new operator where applicable.
+2. In **Incident review**, use [Assign on the row](#assign-from-the-incident-list) or open the active case and choose an **Assigned operator**. Select **Assign** or **Reassign**. Choose **Unassigned** and **Clear assignment** to remove responsibility. Only the owner can change assignments. Each change increments the case version. The owner history records the actor and previous and new operator where applicable.
 3. On the operator's next sign-in, **Assigned to me** shows active summaries above inventory. The operator can read incident number, type, priority, state and last signal time. Evidence, source details, other assignments, delivery data, review decisions and response previews stay owner-only. The visible view refreshes every 30 seconds.
 
 Assignment leaves review state, acknowledgement deadlines and delivery unchanged. Closing a case clears the assignment. Reopening requires a fresh assignment. Removing permission or revoking a device makes its existing assignments inactive. The owner sees the former name and can clear or reassign the case. Granting access again, even to the same operator, never reactivates earlier assignments.
 
 **Rollout.** Stop affected services and make a backup with the installed build. Grant the migration role the documented [table permissions](integrations.md#prepare-an-installation) including ALTER on `management_operators`, `incidents` and `incident_steps`. Apply 038 for permission generations, 039 for assignment columns and the scoped lookup index, then 040 for decision history. Grant the access service UPDATE on `assigned_operator` and `assigned_grant` in `incidents`. Keep the existing directory grants. Deploy matching access, console and archive builds. Older backups require their corresponding build before upgrading.
+
+### Assign from the incident list
+
+In the owner console, open **Incident review**. Choose **Assign** or **Reassign** beside an Open, In review or Blocked incident. Select an eligible operator and confirm with **Assign** or **Reassign**. To remove an active assignment, select **Unassigned** and then **Clear assignment**. An inactive assignment can be cleared directly, even when no operators are eligible.
+
+The editor reads the selected incident and eligible operators when opened. **Cancel** or Escape closes it without saving. Opening another editor, changing pages or filters, or starting bulk selection discards the unsaved choice. Assignment controls return when you clear the bulk selection.
+
+After a save, the console reloads the current filtered page. Focus returns to the case, or to the assignment filter if the row no longer matches. If the incident or operator permission changed, choose **Refresh incidents** and check the current assignment before trying again. If a save cannot be confirmed, check **Owner history** before repeating it.
+
+Deploy the web bundle with the 1.49a access service. The list and detail editor use the same checks and owner history. No extra grants, migration or operator changes are needed.
 
 ### Filter by assignment
 
@@ -137,7 +147,7 @@ In **Incident review**, choose **Open**, **In review** or **Blocked**, then use 
 
 Combine either filter with **With failures** to find incidents that also have a failed delivery. Changing the filter starts at the first page and clears any bulk selection. The filter stays selected across active states. Switching to **Resolved** or **Dismissed** clears it.
 
-Open the incident to assign, reassign or clear the operator. If the same person has been granted access again, select their current entry and choose **Reassign**. When you return, focus moves to the row if it still matches, or to the assignment filter if it left the list. Use **Refresh incidents** after permission changes to review the list from the beginning.
+Use the [row editor](#assign-from-the-incident-list) or open the incident to assign, reassign or clear the operator. If the same person has been granted access again, select their current entry and choose **Reassign**. When you return, focus moves to the row if it still matches, or to the assignment filter if it left the list. Use **Refresh incidents** after permission changes to review the list from the beginning.
 
 Deploy the updated access service before the web bundle. This filter uses the existing scoped assignment grants. No migration, new permission or change to the operator view is required.
 

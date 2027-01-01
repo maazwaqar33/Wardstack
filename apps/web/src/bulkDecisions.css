@@ -64,12 +64,64 @@
 .owner-incident-row[data-selected] .response-case > span:first-child {
   flex: 1;
 }
+.owner-row-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  gap: 3px;
+}
+.owner-row-actions .assignment-trigger,
+.inline-assignment [role="alert"] button {
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--accent);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.owner-row-actions .assignment-trigger {
+  justify-content: start;
+  gap: 6px;
+}
+.assignment-trigger:is(:hover, [aria-expanded="true"]),
+.inline-assignment [role="alert"] button:hover {
+  background: var(--soft);
+}
+.inline-assignment {
+  grid-column: 1/-1;
+  min-width: 0;
+  padding-top: 4px;
+  scroll-margin-top: 64px;
+}
+.inline-assignment:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.response-list .inline-assignment .case-assignee {
+  margin: 0;
+  background: var(--soft);
+  padding: 10px;
+}
+.inline-assignment .case-assignee label {
+  margin: 0;
+}
+.inline-assignment .case-assignee select {
+  background: var(--surface);
+}
 @media (max-width: 510px) {
   .owner-incident-row[data-selected] {
     grid-template-columns: 36px minmax(0, 1fr);
   }
-  .owner-incident-row[data-selected] :is(.decision-trigger, .resume-review) {
-    grid-column: 2;
+  .owner-incident-row[data-selected] .owner-row-actions {
+    grid-column: 1/-1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .owner-row-actions .assignment-trigger {
+    justify-content: center;
   }
 }
 .bulk-dialog {
