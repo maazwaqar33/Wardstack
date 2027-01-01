@@ -472,6 +472,26 @@ In **App health → Compare releases**, use the seven-day sample and choose **Re
 
 The local `releaseRegression` helper takes the result of [release health](#release-health-comparison), a minimum of 1 to 1,000,000,000 sessions per release and a threshold of 1 to 10,000 basis points. A drop equal to the threshold qualifies. The comparison uses integer counts before display rounding. Review the release and its evidence before acting. The rule does not infer a cause, notify anyone or alter a deployment.
 
+## Consented browser readings
+
+Use [browserVitals](../packages/observability/browserVitals.ts) only after separate approval for the browser deployment, page aliases and metrics. Supply final values from an approved measurement provider. Never forward a provider object. The regular capture policy grants no permission for this helper.
+
+```ts
+import { browserVitals } from "./packages/observability/browserVitals.ts";
+
+const navigation = browserVitals({
+  project: 1, environment: "staging", release: "1.0.0", runtime: "browser",
+  approved: true, pages: [1, 2], metrics: ["LCP", "INP", "CLS"],
+}, 1, hasCurrentPerformanceConsent);
+navigation.record("LCP", finalPaintMilliseconds);
+navigation.record("CLS", finalLayoutShift);
+const readings = navigation.finish();
+```
+
+Use a fresh instance per navigation. The page must be one of up to 64 unique aliases from 1 to 65535. Each selected metric accepts one final value under the [Web Vitals bounds](#web-vitals-by-release). A rejected or duplicate reading returns false. Missing metrics stay absent. The synchronous consent callback runs at creation, recording and finish. A denial or exception clears and closes the instance. Call `revoke()` immediately on withdrawal. Discard the instance after 30 minutes or earlier when the page changes.
+
+`finish()` consumes the local readings once. Pass them only to an approved local reviewer and apply deletion rules there as well. Revoking this instance cannot recall copies already released. There are no global hooks, network calls, visitor IDs or persistent storage.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
@@ -499,7 +519,7 @@ Reviewed 1 January 2027 against this guide and the current observability package
 | B05 · Logs and metrics | Log level and code. Limit metric dimensions to an approved set. | Local [log counters, job gauges and database distributions](#operational-signals). Shared search and storage remain open. | Reject unknown dimensions and raw messages. Compare aggregate counts to supplied samples. |
 | B06 · Profiling | Numeric stacks, sample weights, interval and mode. Require separate sampling approval. | [Bounded request sampling](#bounded-request-profiling), flame graph and linked call tree. Runtime samplers and continuous overhead controls are open. | Compare self and inclusive time, recursion and unknown frames against a known stack. |
 | B07 · Interaction context | Explicit consent, trace, numeric action and timing. Separate capture and review permission. | Local [action history](#review-a-short-action-history) and sample playback. Real session recording remains disabled. | Withdraw consent mid-session. Check deletion, expiry and denial of unauthorized review. |
-| B08 · Frontend performance | Approved page code, paint, interaction and layout measurements. Exclude URLs, selectors and text. | Local [Web Vitals comparison](#web-vitals-by-release). Browser measurement integration remains open. | Use a slow synthetic route and verify missing readings stay unknown. |
+| B08 · Frontend performance | Approved page code, paint, interaction and layout measurements. Exclude URLs, selectors and text. | Local [Web Vitals comparison](#web-vitals-by-release). [Explicit final readings](#consented-browser-readings) accept approved provider values. Automatic measurement remains disabled. | Use a slow synthetic route and verify missing readings stay unknown. |
 | B09 · User feedback | Optional issue reference and coded feedback. Require consent and retention limits. | Local [feedback with removal and expiry](#coded-application-feedback). Shared storage and governance remain open. | Decline consent, then submit a coded report and exercise deletion. |
 
 ### Reliability and administration

@@ -1,3 +1,5 @@
+import { validVital, type VitalReading } from "./browserVitals.ts";
+export type { VitalReading } from "./browserVitals.ts";
 import { decode, issueID, type Event, type Scope } from "./index.ts";
 import { operationalSignals } from "./operations.ts";
 
@@ -905,16 +907,6 @@ export function releaseAdoption(
   return { current, prior, rows };
 }
 
-export type VitalReading = Pick<
-  Scope,
-  "project" | "environment" | "release"
-> & {
-  at: number;
-  page: number;
-  metric: "LCP" | "INP" | "CLS";
-  value: number;
-};
-
 /** Local, consented, final readings only. No page addresses or visitor IDs. */
 export function webVitals(
   readings: readonly VitalReading[],
@@ -944,10 +936,7 @@ export function webVitals(
       row.at < window.from ||
       row.at >= window.to ||
       !validID(row.page) ||
-      !["LCP", "INP", "CLS"].includes(row.metric) ||
-      !Number.isFinite(row.value) ||
-      row.value < 0 ||
-      row.value > (row.metric === "CLS" ? 1000 : 86400000)
+      !validVital(row.metric, row.value)
     )
       throw Error("Invalid performance reading");
     if (row.page !== page) continue;
