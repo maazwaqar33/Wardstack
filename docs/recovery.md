@@ -242,6 +242,8 @@ Check clock synchronization on the writer, recovery host and database before a d
 
 ### Record a recovery drill
 
+Use [Restore evidence](integrations.md#backup-and-restore-evidence) to compare a de-identified worksheet summary with agreed limits. Preserve the original command outputs separately. A summary cannot replace a verified receipt, an isolated restore or the reopening decision.
+
 Use disposable infrastructure and synthetic records. Agree on the recovery point and recovery time objectives before starting. Keep this worksheet in the private drill record, outside the checkout. Use UTC timestamps and evidence references for each step. Mark an incomplete step as pending and record any retry or interruption.
 
 | Checkpoint | Evidence to record |

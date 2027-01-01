@@ -299,6 +299,19 @@ The [cloud reader](#cloud-account-evidence) accepts WCL1 without review details.
 
 **Follow-up** shows overdue plans, expired exceptions, differences without a plan or documented exception, and completions without a later fresh aligned observation. Exception expiry and plan deadlines use the review instant. A later aligned observation is supporting evidence only. An exception never changes the source result. Compare the external evidence, owner and approval record before making a decision. The browser cannot authenticate reviewers, establish independence from aliases, close a ticket or approve a waiver. Reopen the export for updated time checks.
 
+### Backup and restore evidence
+
+Open **Access reviews → Cloud account evidence → Restore evidence**. Use a de-identified summary from the [private drill worksheet](recovery.md#record-a-recovery-drill). Enter the report source, a comma-separated list of up to 100 unique expected source aliases and the agreed limits in seconds for backup age, recovery point gap and full service recovery (0–31,536,000). Never select an archive, raw receipt, database dump or key. Verify all source evidence separately.
+
+| WBR1 record | Comma-separated fields, in order |
+| --- | --- |
+| Header | `WBR1`, workspace, location, report source, UTC start, UTC end, `complete` or `partial`, row count, worksheet reference alias, interruption, committed restore, verified reopening, reliable clock order, isolated target, database consistency, application consistency |
+| Source | Expected source alias, copy alias, backup snapshot time, last continuously recovered pre-interruption observation, copy verified, independent copy, encrypted copy |
+
+Use positive decimal unsigned 64-bit aliases, ASCII, at most 1 MiB, UTC times to seconds and `yes`, `no` or `unknown` for checks. Use `-` for unavailable exercise times or a missing copy alias and snapshot time. Keep all observations in the stated window. Choose one pre-interruption copy per source. For a backup-only review, omit the three exercise times and recovered observations with `-` and mark unperformed checks unknown. Missing rows remain visible. Partial coverage, clock warnings, missing copies or incomplete consistency evidence prevent a complete assessment.
+
+The [comparison](../apps/web/src/restoreEvidence.ts) evaluates backup age at interruption or window end. It measures data loss from the last confirmed continuous observation to interruption. Recovery time runs until verified reopening, including service checks and retries. Limits are inclusive. When reliable clock order is unconfirmed, timing results remain unknown. Resolve missing or conflicting evidence with the recovery owner. No automatic verification, restoration or reopening occurs. Clear the file, switch views or close the panel after review. Keep source evidence under the approved custody and retention rules.
+
 ### Compare Linux account snapshots
 
 Open **Access reviews → Compare Linux accounts**. The sample dashboard shows a built-in example. The owner console accepts two approved, de-identified files from the same source. Choose the earlier snapshot first, then the later one. Results appear automatically. **New admins** filters to confirmed additions or a change from no admin rights to admin rights. **Clear files** and closing the comparison discard the selected inputs and results.

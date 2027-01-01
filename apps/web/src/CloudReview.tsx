@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Cloud } from "lucide-react";
+import { RecoveryReview } from "./RecoveryReview";
 import { guidance } from "./cloudGuidance";
 import type { Scope } from "./grants";
 import { LocalReport, ReportPeriod, ReportRows } from "./LocalReport";
@@ -12,6 +13,7 @@ import {
 
 export function CloudReview({ scope }: { scope?: Scope }) {
   const [open, toggle] = useState(false);
+  const [recovery, reviewRecovery] = useState(false);
   return (
     <details
       className="grant-review"
@@ -24,6 +26,34 @@ export function CloudReview({ scope }: { scope?: Scope }) {
         Cloud account evidence
       </summary>
       {open && (
+        <>
+          <div
+            className="review-tabs evidence-tabs"
+            role="group"
+            aria-label="Cloud evidence type"
+          >
+            <button
+              aria-pressed={!recovery}
+              onClick={() => reviewRecovery(false)}
+            >
+              Account checks
+            </button>
+            <button
+              aria-pressed={recovery}
+              onClick={() => reviewRecovery(true)}
+            >
+              Restore evidence
+            </button>
+          </div>
+          {scope && (
+            <p className="review-meta">
+              Changing views or closing this panel clears files and results.
+            </p>
+          )}
+          {recovery && <RecoveryReview scope={scope} />}
+        </>
+      )}
+      {open && !recovery && (
         <LocalReport
           scope={scope}
           format="WCL1 or WCL2"
