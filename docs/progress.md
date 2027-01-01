@@ -1,12 +1,12 @@
 # Wardstack development checklist
 
-Last reviewed 1 January 2027. **Phases 1 and 2 are in development. Phases 3–5 have isolated implementations, offline tools and previews.** Module testing is deferred by owner request. Release decisions remain in phase order.
+Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 have isolated implementations, offline tools and previews.** Module testing is deferred by owner request. Release decisions remain in phase order.
 
 ## Contributor handoff
 
-See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
+See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `main`.
 
-**Current handoff · [5.07a, enterprise acceptance plan](#enterprise-acceptance-plan--1-january-2027).** The next scheduled work is [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [3.04b, privilege review reminders](#privilege-review-reminders--2-january-2027).** Next development item is 3.04c, paging through retained privilege decisions. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -106,6 +106,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
 | 3.04a · [Scheduled privilege reviews](integrations.md#scheduled-privilege-reviews) | Implemented, acceptance pending | Schedule user privilege checks by directory alias and time zone. Record owner decisions, cancellation and follow-up. |
+| 3.04b · [Privilege review reminders](integrations.md#scheduled-privilege-reviews) | Implemented, acceptance pending | Show due and flagged counts across all pages and the oldest due time in Access reviews. |
 | 3.05a · [Team roles and management devices](integrations.md#team-roles-and-management-devices) | Implemented, acceptance pending | Filter named members by device, inventory role or assigned-summary access. Review recent changes within the owner scope. |
 | 3.06a · [Database audit evidence](integrations.md#database-audit-evidence) | Implemented, acceptance pending | Review approved database activity, attribution gaps and explicit evidence of changes to stored data. |
 | 3.07a · [Selected table change streams](integrations.md#selected-table-change-streams) | Implemented, acceptance pending | Reconcile masked batches for approved tables, identify gaps and expiry, and calculate resume positions for external confirmation. |
@@ -248,6 +249,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`1bb49d3`](https://github.com/maazwaqar33/Wardstack/commit/1bb49d37cb74e42e09efeaf277549bbb5d4f42ea) → [`1f1f986`](https://github.com/maazwaqar33/Wardstack/commit/1f1f98686e414045f8bf78879a2cf5a2d84aa66c) | [5.05a](#staged-offline-upgrade-review--1-january-2027) adds a Linux review command for signed candidate and fallback packages. No incoming branch changes. | Build the Linux reviewer with the matching trusted verifier. No installer change is required. Checks under Phase 5 module review. Follow-up in [5.06a](#mobile-emergency-access-preview--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`ee79601`](https://github.com/maazwaqar33/Wardstack/commit/ee7960119c22cee258a272b365a95099e8c0777b) → [`bbceb44`](https://github.com/maazwaqar33/Wardstack/commit/bbceb44e49d96d3db50913649bc3248c88574e72) | [5.06a](#mobile-emergency-access-preview--1-january-2027) adds a sample-only mobile emergency summary and revocation workflow. No incoming branch changes. | Sample web entry only. No owner permission changes. Checks under Phase 5 module review. Follow-up in [5.07a](#enterprise-acceptance-plan--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`9924d3b`](https://github.com/maazwaqar33/Wardstack/commit/9924d3bd843905a9b1e27e6a10bdd1d5fccbbc3a) → [`20378b3`](https://github.com/maazwaqar33/Wardstack/commit/20378b3f07ff6c643d6e80f868d3ed61d9f02fce) | [5.07a](#enterprise-acceptance-plan--1-january-2027) documents the enterprise acceptance sequence and leaves all operational sign-offs open. No incoming branch changes. | Documentation only. Checks under Phase 5 module review. Next proposal is [owner workflow acceptance](#pick-up-132d). |
+| 2 January 2027 | `ui/accessible-incident-review` → `main` | [`8c2ba61`](https://github.com/maazwaqar33/Wardstack/commit/8c2ba61eda45f00e3d308e759927a690bcfce65d) → [`bf84950`](https://github.com/maazwaqar33/Wardstack/commit/bf849507ae16131d0a2bd538adda3a192430e7f1) | Fast-forwarded 131 commits through [5.07a](#enterprise-acceptance-plan--1-january-2027), covering incident assignment, application monitoring, privilege schedules, evidence review and enterprise planning. | Apply migrations 044–046 and matching grants before rollout. Acceptance starts with [1.32d](#pick-up-132d). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -557,6 +559,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Privilege review reminders · 2 January 2027
+
+Milestone 3.04b adds owner-only counts and a direct route to flagged schedules when nothing is due. Deploy the matching access and web builds after migrations 044–046 and their grants. Check overlapping counts, hidden tabs, expiry and empty scopes during module acceptance. No external reminders are sent.
+
+Next development item is 3.04c, paging through retained privilege decisions.
 
 ## Enterprise acceptance plan · 1 January 2027
 

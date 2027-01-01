@@ -104,6 +104,21 @@ func (s *Server) privilegeReviews(w http.ResponseWriter, r *http.Request) {
 		reply(w, map[string]any{"items": entries, "more": more}, rows.Err())
 		return
 	}
+	if q.Get("view") == "summary" {
+		if len(q) != 1 {
+			w.WriteHeader(400)
+			return
+		}
+		var due, flagged uint64
+		var oldest *time.Time
+		var checked time.Time
+		err := s.db.QueryRowContext(ctx, `SELECT COUNT(*),MIN(due_at),UTC_TIMESTAMP(6),
+    (SELECT COUNT(*) FROM privilege_reviews WHERE workspace_id=? AND location_id=? AND flagged=1)
+    FROM privilege_reviews WHERE workspace_id=? AND location_id=? AND due_at<=UTC_TIMESTAMP(6)`,
+			s.workspace, s.location, s.workspace, s.location).Scan(&due, &oldest, &checked, &flagged)
+		reply(w, map[string]any{"due": due, "flagged": flagged, "oldest_due": oldest, "checked_at": checked}, err)
+		return
+	}
 	query := privilegeSelect
 	args := []any{s.workspace, s.location}
 	switch q.Get("view") {

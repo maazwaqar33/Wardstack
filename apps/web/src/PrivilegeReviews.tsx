@@ -4,6 +4,7 @@ import { validAlias, type Scope } from "./grants";
 import { interval, reasons, type View } from "./reviewData";
 import {
   demoPage,
+  demoReminder,
   demoReviews,
   demoSave,
   key,
@@ -13,6 +14,7 @@ import {
   type Schedule,
   type Page,
   type Ledger,
+  type Reminder,
 } from "./privilegeData";
 
 const endpoint = "/v1/privilege-reviews";
@@ -190,6 +192,54 @@ function Actions({ row, save }: { row: Schedule; save: Save }) {
     </form>
   );
 }
+function useReminder(
+  scope: Scope | undefined,
+  pending: boolean,
+  revision: number,
+  expired?: () => void,
+) {
+  const [result, setResult] = useState<Reminder | "unavailable" | null>(null);
+  const onExpired = useRef(expired);
+  useEffect(() => {
+    onExpired.current = expired;
+  }, [expired]);
+  useEffect(() => {
+    if (!scope || pending) return;
+    let current: AbortController | undefined;
+    async function read() {
+      current?.abort();
+      if (document.hidden) return;
+      current = new AbortController();
+      const { signal } = current;
+      try {
+        const response = await fetch(endpoint + "?view=summary", {
+          signal,
+          cache: "no-store",
+        });
+        if (signal.aborted) return;
+        if (response.status === 403) {
+          onExpired.current?.();
+          return;
+        }
+        if (!response.ok) throw Error();
+        const body: Reminder = await response.json();
+        if (!signal.aborted) setResult(body);
+      } catch {
+        if (!signal.aborted) setResult("unavailable");
+      }
+    }
+    void read();
+    const interval = window.setInterval(read, 300000);
+    document.addEventListener("visibilitychange", read);
+    return () => {
+      current?.abort();
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", read);
+    };
+  }, [scope?.workspace, scope?.location, pending, revision]);
+  return result;
+}
+
 export function PrivilegeReviews({
   scope,
   expired,
@@ -211,6 +261,8 @@ export function PrivilegeReviews({
   const [creating, create] = useState(false);
   const posting = useRef<AbortController | null>(null);
   const after = cursors.at(-1);
+  const liveReminder = useReminder(scope, pending, revision, expired);
+  const reminder = scope ? liveReminder : demoReminder(demo);
   const data = scope ? result : demoPage(demo, view, after);
   const entries = scope
     ? ledger
@@ -329,7 +381,16 @@ export function PrivilegeReviews({
       onToggle={(e) => {
         if (e.target === e.currentTarget) {
           toggle(e.currentTarget.open);
-          if (!e.currentTarget.open) {
+          if (e.currentTarget.open) {
+            choose(
+              reminder &&
+                reminder !== "unavailable" &&
+                !reminder.due &&
+                reminder.flagged
+                ? "flagged"
+                : "due",
+            );
+          } else {
             reset(view);
             create(false);
           }
@@ -339,6 +400,15 @@ export function PrivilegeReviews({
       <summary>
         <CalendarClock size={16} />
         User privilege reviews
+        <span className="privilege-reminder" role="status">
+          {!reminder
+            ? "Checking…"
+            : reminder === "unavailable"
+              ? "Counts unavailable"
+              : reminder.due || reminder.flagged
+                ? `${reminder.due} due · ${reminder.flagged} flagged`
+                : "No reviews due"}
+        </span>
       </summary>
       {open && (
         <>
@@ -352,6 +422,18 @@ export function PrivilegeReviews({
             · Check approved evidence before deciding. Reviews never change
             permissions.
           </p>
+          {reminder === "unavailable" ? (
+            <p className="review-meta">Refresh to retry the counts.</p>
+          ) : (
+            reminder && (
+              <p className="review-meta">
+                {reminder.oldest_due && (
+                  <>Oldest due {zoned(reminder.oldest_due, "UTC")} · </>
+                )}
+                Checked {zoned(reminder.checked_at, "UTC")}
+              </p>
+            )
+          )}
           <fieldset disabled={pending}>
             <button aria-expanded={creating} onClick={() => create(!creating)}>
               {creating ? "Close form" : "New schedule"}

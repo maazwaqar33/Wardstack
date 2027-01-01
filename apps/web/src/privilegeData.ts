@@ -21,6 +21,12 @@ export type Entry = Schedule & {
 };
 export type Page = { items: Schedule[]; next: string };
 export type Ledger = { items: Entry[]; more: boolean };
+export type Reminder = {
+  due: number;
+  flagged: number;
+  oldest_due: string | null;
+  checked_at: string;
+};
 export const key = (v: Key) => v.directory + "/" + v.identity;
 export const reasonText: Record<string, string> = {
   ...reasons,
@@ -69,6 +75,17 @@ export function demoReviews(): Demo {
         },
       ],
     },
+  };
+}
+export function demoReminder(data: Demo): Reminder {
+  const due = data.rows.flatMap((row) =>
+    row.ready && row.due_at ? [row.due_at] : [],
+  );
+  return {
+    due: due.length,
+    flagged: data.rows.filter((row) => row.flagged).length,
+    oldest_due: due.sort()[0] ?? null,
+    checked_at: new Date().toISOString(),
   };
 }
 export function demoPage(data: Demo, view: View, after?: string): Page {

@@ -240,6 +240,12 @@
   gap: 0 12px;
   grid-template-columns: minmax(116px, 1fr) minmax(0, 2fr);
 }
+.privilege-reminder {
+  display: inline-block;
+  margin-inline-start: 0.6rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
 .privilege-panel fieldset {
   padding: 0;
   margin: 0;
