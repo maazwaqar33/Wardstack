@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development. Phases 3 and 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Response planning.** The latest implementation is [4.05a](#versioned-response-playbooks--1-january-2027). **Next proposed implementation · [4.06a, recovery verification criteria](#pick-up-406a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Response planning.** The latest implementation is [4.06a](#recovery-verification-criteria--1-january-2027). **Next proposed implementation · [4.07a, bounded request profiling](#pick-up-407a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -121,18 +121,19 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 4.03a · [Endpoint evidence review](incidents.md#endpoint-evidence-review) | Implemented, acceptance pending | Compare scoped file and service revisions and display collector and recovery evidence alongside asset details. |
 | 4.04a · [Evidence preservation and custody](incidents.md#evidence-preservation-and-custody) | Preserved export implemented, live audit sealing pending | Preserve source-scoped encrypted event or audit exports. Verify them offline against independent custody receipts. |
 | 4.05a · [Versioned response playbooks](incidents.md#versioned-response-playbooks) | Dry run implemented, approval and acceptance pending | Model a heartbeat, queue or watch scenario with prerequisites, conflict handling and two fictional reviews. |
-| 4.06a · Recovery verification criteria | Proposed next | Compare modeled before and after evidence for each playbook and require explicit recovery checks. Keep isolated exercises deferred. |
+| 4.06a · [Recovery verification criteria](incidents.md#recovery-verification-criteria) | Simulation implemented, recovery exercises pending | Compare paired synthetic readings before confirming an outcome or restored state. |
+| 4.07a · Bounded request profiling | Proposed next | Add request-linked profiles with sampling limits, a flame graph and a call tree. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 4.06a
+### Pick up 4.07a
 
-1. Use the versioned rehearsal and its existing evidence checks.
-2. Define bounded synthetic observations with pass and failure criteria per playbook.
-3. Show unmet criteria and require evidence of recovery before reporting a simulated restoration.
-4. Keep real exercises and acceptance open. Document the evidence needed for later validation.
+1. Review the diagnostic collector and existing profile display.
+2. Bound the retained samples, depth and per-request cost. Exclude raw frame and request data.
+3. Keep the selected request in context across graph and tree views.
+4. Document coverage and defer overhead and acceptance measurements.
 
 | Area | Entry point |
 | --- | --- |
@@ -222,7 +223,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`ddb2e3e`](https://github.com/maazwaqar33/Wardstack/commit/ddb2e3ed4b8b72288a4a4a9fc6260bb428f8ba1c) → [`2ae314e`](https://github.com/maazwaqar33/Wardstack/commit/2ae314ebb2c1cb43eb6e9b1c8d3da99e474a4741) | [4.02a](#behavior-and-reviewed-context--1-january-2027) adds scoped activity comparisons and reviewed context to sample timelines. No incoming branch changes. | Web preview only. Checks under Phase 4 module review. Follow-up in [4.03a](#endpoint-evidence-review--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`91895f5`](https://github.com/maazwaqar33/Wardstack/commit/91895f5033e72ca4cb9ca00cff5bc008acbb46d4) → [`95bdcae`](https://github.com/maazwaqar33/Wardstack/commit/95bdcaed3bc4cf71aa03eeabd83506f7644ffe56) | [4.03a](#endpoint-evidence-review--1-january-2027) adds sample endpoint indicators and optional local metadata review for the selected owner inventory source. No incoming branch changes. | Web bundle only. Checks under Phase 4 module review. Follow-up in [4.04a](#evidence-preservation-and-custody--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`e0b6604`](https://github.com/maazwaqar33/Wardstack/commit/e0b6604b98acf915969c231c3b136f43bf6e4751) → [`ff76af6`](https://github.com/maazwaqar33/Wardstack/commit/ff76af61be8e9651f73874e4275249962d152999) | [4.04a](#evidence-preservation-and-custody--1-january-2027) adds encrypted source preservation and offline verification with custody and audit references. No incoming branch changes. | Rebuild archive and deploy matching audit labels. No migration. Checks under Phase 4 module review. Follow-up in [4.05a](#versioned-response-playbooks--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`0db0653`](https://github.com/maazwaqar33/Wardstack/commit/0db065388f8b55cc7039e7838f16cf331a4a07ec) → [`b65b782`](https://github.com/maazwaqar33/Wardstack/commit/b65b782a06e0a7e2a43946c4bed28f196cd8ce01) | [4.05a](#versioned-response-playbooks--1-january-2027) binds playbook versions and prerequisites to the existing review deadline. No incoming branch changes. | Web bundle only. Keep response policy v2. Checks under Phase 4 module review. Next proposal is [recovery verification criteria](#pick-up-406a). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`0db0653`](https://github.com/maazwaqar33/Wardstack/commit/0db065388f8b55cc7039e7838f16cf331a4a07ec) → [`b65b782`](https://github.com/maazwaqar33/Wardstack/commit/b65b782a06e0a7e2a43946c4bed28f196cd8ce01) | [4.05a](#versioned-response-playbooks--1-january-2027) binds playbook versions and prerequisites to the existing review deadline. No incoming branch changes. | Web bundle only. Keep response policy v2. Checks under Phase 4 module review. Follow-up in [4.06a](#recovery-verification-criteria--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`b910aaa`](https://github.com/maazwaqar33/Wardstack/commit/b910aaa40f6c11fde480c9de5221e70cb58566dc) → [`a7a749c`](https://github.com/maazwaqar33/Wardstack/commit/a7a749c49945e196811a2a406b59df13efa693bd) | [4.06a](#recovery-verification-criteria--1-january-2027) requires modeled recovery observations and records the isolated exercise requirements. No incoming branch changes. | Web bundle only. Checks under Phase 4 module review. Next proposal is [bounded request profiling](#pick-up-407a). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -244,7 +246,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [recovery verification criteria](#pick-up-406a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phases 3 and 4 isolated pending earlier release decisions.
+1. **Developers** continue with [bounded request profiling](#pick-up-407a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. Keep Phases 3 and 4 isolated pending earlier release decisions.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -271,7 +273,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 10 | 3B · Identity and access | [Directory comparison](integrations.md#read-only-identity-sources), [ownership history](integrations.md#account-history-and-service-ownership), [role reconciliation](integrations.md#role-reconciliation), [scheduled reviews](integrations.md#scheduled-privilege-reviews), [team and device access](integrations.md#team-roles-and-management-devices) and [permission previews](integrations.md#permission-change-previews) | Verify source approvals, membership history, removal, partial coverage, owner changes and scoped decisions |
 | 11 | 3A · Database and information protection | [Database audit](integrations.md#database-audit-evidence), [table changes](integrations.md#selected-table-change-streams) and [export protection](integrations.md#sensitive-data-and-export-review) | Verify source approvals, attribution, masking, checkpoint continuity and removal |
 | 12 | 3C · Cloud and recovery | [Cloud reports](integrations.md#cloud-account-evidence), [assessment guidance](integrations.md#cloud-assessment-guidance) and [recovery evidence](integrations.md#backup-and-restore-evidence) | Verify scope, freshness, exception handling, backup coverage and recovery exercises |
-| 13 | 4 · Investigation and resilience | [Cross-source timeline](incidents.md#cross-source-incident-timeline) and [behavior](incidents.md#behavior-and-reviewed-context), [endpoint evidence](incidents.md#endpoint-evidence-review), [preservation](incidents.md#evidence-preservation-and-custody) and [playbooks](incidents.md#versioned-response-playbooks) | Verify evidence scope, missing and contradictory reports, handling and recovery before integration |
+| 13 | 4 · Investigation and resilience | [Cross-source timeline](incidents.md#cross-source-incident-timeline) and [behavior](incidents.md#behavior-and-reviewed-context), [endpoint evidence](incidents.md#endpoint-evidence-review), [preservation](incidents.md#evidence-preservation-and-custody) and [playbooks](incidents.md#versioned-response-playbooks) with [recovery criteria](incidents.md#recovery-verification-criteria) | Verify evidence scope, missing and contradictory reports, handling and recovery before integration |
 
 ### Evidence recorded before testing was deferred
 
@@ -531,6 +533,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Isolated samples awaiting acceptance | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Recovery verification criteria · 1 January 2027
+
+Milestone 4.06a adds [recovery criteria](incidents.md#recovery-verification-criteria) to playbook v2. Incomplete or unexpected observations cannot confirm a successful outcome. Actual recovery remains unverified.
+
+Acceptance remains deferred under Phase 4 module review. Run isolated scenarios with separate reviewers, failed reads, interrupted checks and independent restoration evidence. Verified totals are unchanged.
 
 ## Versioned response playbooks · 1 January 2027
 
