@@ -15,6 +15,7 @@ type Props<T> = {
   purpose: string;
   read: (text: string, scope: ReportScope, inputs: FormData) => T;
   fields?: ReactNode;
+  fixedSource?: string;
   sample: () => T;
   children: (report: T) => ReactNode;
 };
@@ -24,6 +25,7 @@ export function LocalReport<T>({
   extension,
   purpose,
   fields,
+  fixedSource,
   read,
   sample,
   children,
@@ -51,7 +53,7 @@ export function LocalReport<T>({
     const id = tick.current;
     set("reading");
     try {
-      const source = String(data.get("source")),
+      const source = fixedSource ?? String(data.get("source")),
         file = data.get("file");
       if (
         !validAlias(source) ||
@@ -90,6 +92,8 @@ export function LocalReport<T>({
               <input
                 required
                 name="source"
+                value={fixedSource}
+                readOnly={fixedSource !== undefined}
                 inputMode="numeric"
                 maxLength={20}
               />

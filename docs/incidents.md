@@ -224,6 +224,24 @@ Open **Evidence timeline** on one of the five newest sample incidents. The [comp
 
 **Review basis** shows the source register, reference, reviewer, review time and expiry. Context is evaluated at the timeline cutoff and limited to the explicit workspace, location, asset and incident. Expired, conflicting or clock-uncertain context cannot explain away an incident. The comparison has no effect on decisions, routing or severity. External intelligence, provenance verification, precision and drift evaluation against representative workloads remain open.
 
+## Endpoint evidence review
+
+Open an asset in the sample dashboard or choose its name from an incident. Expand **Endpoint health and changes**. The examples include a configuration revision on `web-prod-03`, delayed reporting on `queue-04`, an overdue recovery check on `storage-02` and missing evidence on `db-replica-02`. The sample metadata is illustrative and independent of the live collector.
+
+In **Inventory history**, the owner may open an approved `.wep` export for the selected source. The workspace, location and source are fixed. Confirm the authorized list, for example `file:1, service:2, collector:3, recovery:4`, and the maximum age in minutes (1–43,200). Up to 100 unique kind and alias pairs are supported. Approve each item with the owner before export. No remote reader, file access, inspection command, content, path or service name is required. Operators with delegated inventory roles do not have this console control.
+
+| WEP1 record | Comma-separated ASCII fields, in order |
+| --- | --- |
+| Header | `WEP1`, workspace, location, source, UTC start, UTC end, `complete` or `partial`, row count |
+| Observation | Kind, item alias, UTC time, baseline revision alias, observed revision alias, status, change or evidence reference alias |
+
+Use positive unsigned decimal 64-bit aliases, `-` for missing revisions or references, UTC timestamps to seconds and a maximum file size of 1 MiB. Supply one observation per approved item. Use revision aliases from the same approved baseline register throughout the comparison. The [reader](../apps/web/src/endpointEvidence.ts) rejects unexpected or duplicate items. A missing pair stays unobserved.
+
+- Files report `present`, `absent` or `unknown`. Services report `running`, `stopped`, `missing` or `unknown`. Omit the current revision for absent, missing or unknown states.
+- Collectors report `reporting`, `delayed`, `interrupted` or `unknown`. Recovery reports `verified`, `overdue`, `failed` or `unknown`. Use `-` for both revisions in these categories.
+
+A revision difference calls for comparison with the change register. A stable revision cannot establish service availability. Validate source provenance and recovery receipts independently. Freshness uses the review instant. Clear the file, close the panel or leave the source to discard results. Remove external copies and permissions under the approved retention and hold policy.
+
 ## Preview a response
 
 On the sample overview select **Preview response** on a critical row. Other active cases offer **Response preview** inside incident details. Try the first two rows to compare a protected service account with a hypothetical 15-minute watch. The sample illustrates potential workflows using local examples only.

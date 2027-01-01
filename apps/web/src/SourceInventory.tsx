@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Inventory, type History, type Capacity } from "./Inventory";
 import { assess, type Assessment } from "./inventoryRules";
 import { Search } from "lucide-react";
+import type { Scope } from "./grants";
+import { EndpointReview } from "./EndpointReview";
 import { validCollector } from "./CollectorHealth";
 import { validCoverage } from "./readingPermissions";
 import {
@@ -76,10 +78,12 @@ function validHistory(h: History, source: string) {
 
 export function SourceInventory({
   expired,
+  scope,
   owner,
   readOnly = false,
 }: {
   expired: () => void;
+  scope: Scope;
   owner: boolean;
   readOnly?: boolean;
 }) {
@@ -294,6 +298,17 @@ export function SourceInventory({
               Leaving stops rechecks and clears the CPU reference.
             </small>
           </div>
+          {owner && result.history.source && (
+            <EndpointReview
+              key={[
+                scope.workspace,
+                scope.location,
+                result.history.source,
+              ].join("/")}
+              scope={scope}
+              source={result.history.source}
+            />
+          )}
           <div aria-live="polite" aria-busy={pending}>
             <Inventory
               history={result.history}

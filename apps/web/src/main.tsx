@@ -41,6 +41,7 @@ import { Activity, Coverage, Metrics } from "./Charts";
 import { DeliveryExamples, useSampleDelivery } from "./Delivery";
 import { AccessReviews } from "./AccessReviews";
 import { CaseTimeline } from "./CaseTimeline";
+import { EndpointReview } from "./EndpointReview";
 import { sampleReviews, matches } from "./reviewData";
 import { SampleResponse } from "./ResponsePreview";
 import { Inventory } from "./Inventory";
@@ -558,6 +559,7 @@ function App() {
             relying on these results.
           </p>
         )}
+        <EndpointReview key={"endpoint/" + item.name} asset={item} />
         <Inventory key={item.name} history={item.inventory} sample />
         <h3>Related incidents</h3>
         {related.length ? (

@@ -738,6 +738,10 @@ function App() {
             ) : (
               <SourceInventory
                 owner={!scope.operator}
+                scope={{
+                  workspace: scope.workspace ?? "",
+                  location: scope.location ?? "",
+                }}
                 readOnly={scope.role === "viewer"}
                 expired={() => void refresh("Sign in to view inventory.")}
               />
