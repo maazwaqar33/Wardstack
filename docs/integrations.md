@@ -71,6 +71,14 @@ Clients must send `X-Wardstack-Review: 1` on `/begin` and the first `/finish` fo
 
 If one key is lost, sign in with the other and use **Replace a passkey**. A forgotten password requires both registered passkeys. Either change ends the session and cancels unused grants. There is no bypass for loss of both keys. Keep recovery materials independently protected.
 
+### Team roles and management devices
+
+In **Operators and devices**, confirm the workspace and location above **Team access**. Use the view selector to see registered devices, invitations, inventory reviewers or members with permission to read assigned summaries. Search by name or device label. A pending invitation has no effective access. Registration time identifies the current enrollment, without indicating device health or whether someone is online. Refresh before acting on an old view.
+
+**Recent activity** includes registration, invitation, revocation and assigned-summary permission changes. Search by account name, including revoked accounts. The owner-only `GET /v1/operators/activity` returns up to 50 changes from the latest 500 retained audit entries for this workspace and location. This window can omit older entries and busy periods. Revocations and cancelled invitations share an audit code. A name can span multiple enrollments. The activity view excludes device labels, invitation codes and credential material. It uses the existing audit retention period.
+
+Review the [enrollment and removal steps](#operators-and-devices) before replacing a device or changing a role. Revocation and invitation require separate owner confirmation. Verify the updated scope, recheck incident assignments after re-enrollment and keep the old device retired. This change uses the existing operator and audit tables and requires a matching access service and web bundle.
+
 ### Operators and devices
 
 Before upgrading, back up with the installed build. Apply migrations through 046. Migration 019 adds the operator directory, 020 records the operator name on audit events and 021 attributes inventory decisions. Update the access and [archive grants](recovery.md#database-access) before deploying the matching access service, console and archive command.
@@ -83,7 +91,7 @@ An installation owner can delegate inventory work within the configured workspac
 | Reviewer | Yes | Yes | No |
 | Installation owner | Yes | Yes | Yes |
 
-1. In **Operators and devices**, enter a unique name, choose an inventory role and select **Invite operator**. Review the name, role and scope. Verify the owner passkey. Send the five-minute, single-use code through an approved private channel.
+1. In **Operators and devices**, select **Invite operator**, enter a unique name, choose an inventory role and select **Review invitation**. Review the name, role and scope. Verify the owner passkey. Send the five-minute, single-use code through an approved private channel.
 2. On the intended device, open the private console and choose **Accept invitation**. Enter the code, operator name, device label and a new password of at least 15 characters. Use 3–64 letters or digits for names and labels. Periods, underscores and hyphens are allowed after the first character. Operator names are stored in lowercase. Reserve each name for one person.
 3. Check the workspace, location and role. Register the built-in authenticator. Enrollment requires WebAuthn user verification, platform attachment and a credential reported as ineligible for backup. Synced passkeys and external security keys are excluded for operators. This policy does not attest hardware identity or device health.
 4. Sign in with the password and registered passkey. Operators land in Inventory. Their own session lasts 15 minutes and a new sign-in replaces it. The account and role are checked for each inventory request. The visible console also checks access every 30 seconds and when the tab becomes visible.

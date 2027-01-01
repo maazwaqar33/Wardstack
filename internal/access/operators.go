@@ -62,6 +62,43 @@ func (s *Server) operators(w http.ResponseWriter, r *http.Request) {
 	reply(w, entries, rows.Err())
 }
 
+// Bound the scope before filtering. A quiet operator may have no visible
+// event even when their registered device or invitation is still active.
+func (s *Server) operatorActivity(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	if _, err := s.watermark(ctx, s.sessionDigest(cookie(r, sessionCookie))); err != nil {
+		reply(w, nil, err)
+		return
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT operator_name, operation, occurred_at FROM
+ (SELECT id, operator_name, operation, occurred_at FROM access_audit
+ WHERE workspace_id=? AND location_id=? ORDER BY occurred_at DESC,id DESC LIMIT 500) recent
+ WHERE operator_name IS NOT NULL AND operation IN ('operator.invite.viewer','operator.invite.reviewer',
+ 'operator.activate','operator.revoke','operator.cases.allow','operator.cases.remove')
+ ORDER BY occurred_at DESC,id DESC LIMIT 50`, s.workspace, s.location)
+	if err != nil {
+		reply(w, nil, err)
+		return
+	}
+	defer rows.Close()
+	type change struct {
+		Name      string    `json:"name"`
+		Operation string    `json:"operation"`
+		At        time.Time `json:"at"`
+	}
+	items := make([]change, 0, 50)
+	for rows.Next() {
+		var item change
+		if err := rows.Scan(&item.Name, &item.Operation, &item.At); err != nil {
+			reply(w, nil, err)
+			return
+		}
+		items = append(items, item)
+	}
+	reply(w, items, rows.Err())
+}
+
 // Owner passkey completion holds the installation row, serializing changes to
 // the directory. A new invitation cannot replace an active operator.
 func (s *Server) manageOperator(ctx context.Context, tx *sql.Tx, f *flow) (string, error) {

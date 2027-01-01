@@ -2,8 +2,53 @@
   font-size: 15px;
   margin: 28px 0 8px;
 }
-.operator-directory input[type="search"] {
-  margin-bottom: 12px;
+.team-heading,
+.team-filter,
+.team-status,
+.team-heading button,
+.team-invite {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.team-heading {
+  justify-content: space-between;
+  margin-top: 16px;
+}
+.team-heading h2 {
+  margin: 0;
+}
+.team-heading button,
+.team-invite {
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 14px;
+}
+.team-filter {
+  margin: 10px 0 14px;
+}
+.team-filter > * {
+  flex: 1 1 190px;
+  min-width: 0;
+  margin: 0;
+}
+.operator-directory .team-status {
+  display: flex;
+  color: var(--ok);
+}
+.operator-directory .team-status.pending {
+  color: var(--muted);
+}
+.team-activity {
+  list-style: none;
+  padding: 0;
+}
+.team-activity li {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  font-size: 14px;
 }
 .operator-row {
   display: flex;
