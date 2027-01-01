@@ -492,6 +492,12 @@ Use a fresh instance per navigation. The page must be one of up to 64 unique ali
 
 `finish()` consumes the local readings once. Pass them only to an approved local reviewer and apply deletion rules there as well. Revoking this instance cannot recall copies already released. There are no global hooks, network calls, visitor IDs or persistent storage.
 
+## Web Vitals policy setup
+
+Select **App health → Project setup → Web Vitals**. Enter the browser deployment, comma-separated numeric page IDs and the permitted metrics. Review the scope and included fields before approving. Choose **Generate policy** and copy the selected JSON into the approved local configuration for [browserVitals](#consented-browser-readings). Any edit to that policy clears the result and approval. Close Project setup to discard both drafts.
+
+The Events and Web Vitals forms are independent. No policy is saved or applied by the dashboard. Operator approval alone cannot replace consent for each navigation.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

@@ -1,10 +1,14 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Settings2 } from "lucide-react";
 import {
   captureKinds,
   capturePolicy,
   type CapturePolicy,
 } from "../../../packages/observability";
+import {
+  vitalPolicy,
+  type VitalPolicy,
+} from "../../../packages/observability/browserVitals";
 import { Modal } from "./Primitives";
 
 const fields = {
@@ -37,17 +41,238 @@ function deployment(form: HTMLFormElement) {
 
 export function ProjectSetup() {
   const [open, show] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button className="ah-setup" type="button" onClick={() => show(true)}>
+      <button
+        ref={trigger}
+        className="ah-setup"
+        type="button"
+        onClick={() => show(true)}
+      >
         <Settings2 size={15} /> Project setup
       </button>
       {open && (
-        <Modal title="Project setup" close={() => show(false)}>
-          <PolicyForm />
+        <Modal
+          title="Project setup"
+          close={() => {
+            show(false);
+            requestAnimationFrame(() => trigger.current?.focus());
+          }}
+        >
+          <PolicyChooser />
         </Modal>
       )}
     </>
+  );
+}
+
+function PolicyChooser() {
+  const [performance, choose] = useState(false);
+  return (
+    <>
+      <div className="ah-tabs" role="group" aria-label="Policy type">
+        <button
+          type="button"
+          aria-pressed={!performance}
+          onClick={() => choose(false)}
+        >
+          Events
+        </button>
+        <button
+          type="button"
+          aria-pressed={performance}
+          onClick={() => choose(true)}
+        >
+          Web Vitals
+        </button>
+      </div>
+      <div hidden={performance}>
+        <PolicyForm />
+      </div>
+      <div hidden={!performance}>
+        <VitalForm />
+      </div>
+    </>
+  );
+}
+
+const metricLabels = {
+  LCP: "Largest contentful paint · ms",
+  INP: "Interaction to next paint · ms",
+  CLS: "Cumulative layout shift · score",
+};
+
+function readVitalForm(form: HTMLFormElement) {
+  const fields = new FormData(form);
+  const aliases = String(fields.get("pages"))
+    .split(",")
+    .map((value) => value.trim());
+  if (!aliases.every((value) => /^[1-9][0-9]{0,4}$/.test(value))) return;
+  try {
+    return vitalPolicy({
+      project: Number(fields.get("project")),
+      environment: fields.get("environment") as VitalPolicy["environment"],
+      runtime: "browser",
+      release: String(fields.get("release")),
+      approved: true,
+      pages: aliases.map(Number),
+      metrics: fields.getAll("metric") as VitalPolicy["metrics"],
+    });
+  } catch {
+    return;
+  }
+}
+
+function VitalForm() {
+  const [preview, show] = useState<VitalPolicy>();
+  const [approved, approve] = useState(false);
+  const [output, publish] = useState("");
+  const [error, fail] = useState("");
+  const result = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (output) result.current?.focus();
+  }, [output]);
+  function generate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const current = readVitalForm(event.currentTarget);
+    if (
+      !approved ||
+      !current ||
+      JSON.stringify(current) !== JSON.stringify(preview)
+    ) {
+      approve(false);
+      show(current);
+      publish("");
+      fail("Review the current page IDs and metrics before approving.");
+      return;
+    }
+    publish(JSON.stringify(current));
+  }
+  return (
+    <form
+      className="ah-project"
+      autoComplete="off"
+      onSubmit={generate}
+      onChange={(event) => {
+        if (
+          event.target instanceof HTMLInputElement &&
+          event.target.name === "approved"
+        )
+          return;
+        publish("");
+        approve(false);
+        fail("");
+        show(readVitalForm(event.currentTarget));
+      }}
+    >
+      <p>
+        Browser only · Final values from an approved provider. Capture stays
+        off.
+      </p>
+      <div className="ah-project-fields">
+        <label>
+          Project ID
+          <input
+            type="number"
+            required
+            min="1"
+            max="65535"
+            placeholder="1"
+            name="project"
+          />
+        </label>
+        <label>
+          Environment
+          <select name="environment">
+            <option value="development">Development</option>
+            <option value="staging">Staging</option>
+            <option value="production">Production</option>
+          </select>
+        </label>
+        <label>
+          Release
+          <input
+            required
+            name="release"
+            pattern="[0-9]{1,6}[.][0-9]{1,6}[.][0-9]{1,6}"
+            maxLength={20}
+            placeholder="1.0.0"
+          />
+        </label>
+        <label>
+          Page IDs
+          <input
+            name="pages"
+            required
+            maxLength={448}
+            placeholder="1, 2, 3"
+            aria-describedby="vital-page-hint"
+          />
+        </label>
+      </div>
+      <p id="vital-page-hint">
+        Up to 64 unique IDs from 1 to 65535, separated by commas.
+      </p>
+      <fieldset>
+        <legend>Final readings</legend>
+        {Object.entries(metricLabels).map(([metric, label]) => (
+          <label key={metric}>
+            <input type="checkbox" name="metric" value={metric} />
+            <span>
+              {metric} · {label}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <div role="status" className="ah-preview">
+        {preview ? (
+          <>
+            <strong>
+              Project {preview.project} · {preview.environment} · v
+              {preview.release}
+            </strong>
+            <span>
+              Pages {preview.pages.join(", ")} · {preview.metrics.join(", ")}
+            </span>
+            <p>Includes collection time. Each navigation needs consent.</p>
+          </>
+        ) : (
+          "Check the deployment, page IDs and at least one metric."
+        )}
+      </div>
+      <label>
+        <input
+          required
+          type="checkbox"
+          name="approved"
+          disabled={!preview}
+          checked={approved}
+          onChange={(event) => {
+            approve(event.target.checked);
+            publish("");
+          }}
+        />
+        I have approval for these browser pages and metrics.
+      </label>
+      {error && <p role="alert">{error}</p>}
+      {output ? (
+        <label className="ah-policy">
+          <span role="status">Local policy · Use with browserVitals</span>
+          <textarea
+            ref={result}
+            readOnly
+            rows={5}
+            value={output}
+            onFocus={(e) => e.currentTarget.select()}
+          />
+        </label>
+      ) : (
+        <button className="primary" disabled={!approved}>
+          Generate policy
+        </button>
+      )}
+    </form>
   );
 }
 
