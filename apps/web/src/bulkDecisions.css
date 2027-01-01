@@ -58,7 +58,7 @@
 .owner-incident-row[data-selected="true"] {
   background: var(--soft);
 }
-.owner-incident-row[data-selected] .response-case {
+.owner-incident-row[data-selected] .owner-case-summary {
   grid-column: 2;
 }
 .owner-incident-row[data-selected] .response-case > span:first-child {

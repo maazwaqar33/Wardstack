@@ -23,6 +23,12 @@ Search by title, ID, source or asset directly in the list header. Use **Filters*
 
 Reloading resets sample decisions. **Blocked** describes the review only and has no effect on an asset or network traffic. The preview runs separately from the owner API below.
 
+## Copy an incident number
+
+In owner **Incident review**, select the copy icon or number beside the source on a row or in the case details. A check mark confirms the copy. If clipboard access fails, select the reference shown in the message and copy it manually. Keyboard users can focus the number and press **Enter** or **Space**.
+
+Only the reference, for example `#123`, goes to the clipboard. Paste it into [incident search](#find-an-incident-by-number) to open that case in the current workspace and location. Copying leaves the incident, selection and filters unchanged.
+
 ## Find an incident by number
 
 In the owner console, open **Incident review**, replace the search text with an incident number such as `#123`, then choose **Open**. The lookup includes all review states in the current workspace and location, even when the incident falls outside your list filters. Use a positive decimal number without leading zeros. **Open** stays disabled for incomplete or invalid numbers.

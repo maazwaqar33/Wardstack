@@ -9,6 +9,7 @@ import {
 } from "./IncidentAssignment";
 import { PreviewCard } from "./ResponsePreview";
 import { useAssignmentCounts } from "./useAssignmentCounts";
+import { IncidentNumber } from "./IncidentNumber";
 import {
   IncidentSearch,
   clean,
@@ -99,13 +100,8 @@ export type Detail = {
     hits: number;
   }[];
 };
-function scope(c: Case) {
-  return (
-    "Incident " +
-    c.id +
-    " · " +
-    (c.source ? "Source " + c.source : "Entire location")
-  );
+function caseSource(c: Case) {
+  return c.source ? "Source " + c.source : "Entire location";
 }
 
 class PreviewError extends Error {
@@ -1103,39 +1099,42 @@ export function OwnerResponses({
                   />
                 </label>
               )}
-              <button
-                ref={index === 0 && !lookup ? firstResult : undefined}
-                disabled={saving}
-                type="button"
-                id={"owner-incident-" + row.id}
-                className="response-case"
-                onClick={() => openCase(row)}
-              >
-                <span>
-                  {rules[row.rule]}
-                  {row.delivery_failed === true && isActive(row.state) && (
-                    <small
-                      className="case-delivery-failed"
-                      title="Open the incident to check current delivery and attempt history"
-                    >
-                      <AlertCircle size={14} aria-hidden="true" />
-                      Delivery failed
-                    </small>
-                  )}
-                  <small>
-                    {scope(row)} · {stamp(row.last_at)}
-                  </small>
-                  <AssignmentLabel row={row} />
-                  {groupLabel(row) && (
-                    <small className="case-group">{groupLabel(row)}</small>
-                  )}
-                  <CaseReason c={row} />
-                </span>
-                <span className={"response-priority p" + row.priority}>
-                  {row.priority === 1 ? "High" : "Medium"}
-                </span>
-                <ChevronRight size={16} />
-              </button>
+              <div className="owner-case-summary">
+                <button
+                  ref={index === 0 && !lookup ? firstResult : undefined}
+                  disabled={saving}
+                  type="button"
+                  id={"owner-incident-" + row.id}
+                  aria-describedby={"incident-reference-" + row.id}
+                  className="response-case"
+                  onClick={() => openCase(row)}
+                >
+                  <span>
+                    {rules[row.rule]}
+                    {row.delivery_failed === true && isActive(row.state) && (
+                      <small
+                        className="case-delivery-failed"
+                        title="Open the incident to check current delivery and attempt history"
+                      >
+                        <AlertCircle size={14} aria-hidden="true" />
+                        Delivery failed
+                      </small>
+                    )}
+                    <AssignmentLabel row={row} />
+                    {groupLabel(row) && (
+                      <small className="case-group">{groupLabel(row)}</small>
+                    )}
+                    <CaseReason c={row} />
+                  </span>
+                  <span className={"response-priority p" + row.priority}>
+                    {row.priority === 1 ? "High" : "Medium"}
+                  </span>
+                  <ChevronRight size={16} />
+                </button>
+                <IncidentNumber id={row.id}>
+                  {caseSource(row)} · {stamp(row.last_at)}
+                </IncidentNumber>
+              </div>
               {!error && !selected.length && (
                 <div className="owner-row-actions">
                   <CaseDecision c={row} busy={saving} save={save} />
@@ -1230,10 +1229,10 @@ export function OwnerResponses({
           <h2>
             {rules[c.rule]} · {states[c.state]}
           </h2>
-          <div className="response-hint">
-            {scope(c)} · {c.priority === 1 ? "High" : "Medium"} priority ·{" "}
+          <IncidentNumber key={c.id} id={c.id}>
+            {caseSource(c)} · {c.priority === 1 ? "High" : "Medium"} priority ·{" "}
             {stamp(c.last_at)}
-          </div>
+          </IncidentNumber>
           <CaseReason c={c} />
           {!error && (
             <div className="owner-decision-line">
@@ -1297,7 +1296,10 @@ export function OwnerResponses({
                     reload: () => openCase({ id: c.id }),
                   }}
                   scope={
-                    scope(c) +
+                    "Incident " +
+                    c.id +
+                    " · " +
+                    caseSource(c) +
                     " · Case v" +
                     c.version +
                     " · Policy v" +

@@ -172,6 +172,41 @@
   color: var(--muted);
   margin: 10px 0 16px;
 }
+.incident-reference {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.incident-reference > button {
+  max-width: 100%;
+  min-height: 44px;
+  border-radius: 7px;
+  gap: 4px;
+  color: var(--response-link);
+  font-variant-numeric: tabular-nums;
+}
+.incident-reference > button:hover {
+  background: var(--soft);
+}
+.incident-reference [data-copied="true"] {
+  color: var(--ok);
+}
+.incident-reference > button + span {
+  flex: 1 1 110px;
+}
+.incident-reference .copy-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.incident-reference .copy-manual {
+  flex-basis: 100%;
+}
 .response-item {
   border-top: 1px solid var(--response-border);
 }
