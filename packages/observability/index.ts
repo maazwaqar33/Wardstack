@@ -1,9 +1,9 @@
-/** Privacy-limited event contract shared by the browser, Node and offline reader. */
+/** Privacy-limited event contract shared by the adapters and offline reader. */
 export type Scope = {
   project: number;
   environment: "production" | "staging" | "development";
   release: string;
-  runtime: "browser" | "node" | "php";
+  runtime: "browser" | "node" | "php" | "go";
 };
 export const faultNames = Object.freeze([
   "TypeError",
@@ -136,7 +136,11 @@ export function decode(input: unknown): Event {
     !integer(row.operation, 65535) ||
     !integer(row.at, 4102444799999, 946684800000) ||
     !["production", "staging", "development"].includes(row.environment) ||
-    !["node", "browser", "php"].includes(row.runtime) ||
+    !["node", "browser", "php", "go"].includes(row.runtime) ||
+    (row.runtime === "go" &&
+      (row.kind === "profile" ||
+        "span" in row ||
+        ((row.kind === "job" || row.kind === "uptime") && "trace" in row))) ||
     typeof row.release !== "string" ||
     !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(row.release) ||
     ("trace" in row &&
@@ -231,7 +235,12 @@ export function monitor(scope: Scope, sink: (line: string) => boolean) {
       return false;
     }
   }
-  return { record, start, exception, counts: () => ({ accepted, dropped, lastAttempt, lastAccepted }) };
+  return {
+    record,
+    start,
+    exception,
+    counts: () => ({ accepted, dropped, lastAttempt, lastAccepted }),
+  };
 }
 
 export type Issue = {
@@ -649,6 +658,7 @@ export function capturePolicy(value: CapturePolicy): CapturePolicy {
     !Array.isArray(value.kinds) ||
     !integer(value.kinds.length, captureKinds.length) ||
     new Set(value.kinds).size !== value.kinds.length ||
+    (value.runtime === "go" && value.kinds.includes("profile")) ||
     !Array.from(value.kinds).every((k) => captureKinds.includes(k))
   )
     throw Error("Invalid capture policy");

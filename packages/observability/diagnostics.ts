@@ -65,7 +65,7 @@ function loadBooks(window: DiagnosticWindow) {
   for (const book of window.books) {
     if (
       !exact(book, ["runtime", "release", "symbols", "logs"]) ||
-      !["browser", "node", "php"].includes(book.runtime) ||
+      !["browser", "node", "php", "go"].includes(book.runtime) ||
       typeof book.release !== "string" ||
       !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(book.release)
     )

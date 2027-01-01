@@ -28,7 +28,10 @@ function deployment(form: HTMLFormElement) {
     environment: data.get("environment") as CapturePolicy["environment"],
     release: String(data.get("release")),
     samplePercent: Number(data.get("sample")),
-    kinds: runtime === "php" ? kinds.filter((k) => k !== "profile") : kinds,
+    kinds:
+      runtime === "php" || runtime === "go"
+        ? kinds.filter((k) => k !== "profile")
+        : kinds,
   };
 }
 
@@ -49,7 +52,8 @@ export function ProjectSetup() {
 }
 
 function PolicyForm() {
-  const [php, setPhp] = useState(false);
+  const [runtime, setRuntime] = useState<CapturePolicy["runtime"]>("node");
+  const limited = runtime === "php" || runtime === "go";
   const [preview, setPreview] = useState<ReturnType<typeof deployment>>();
   const [approved, approve] = useState(false);
   const [policy, setPolicy] = useState("");
@@ -88,7 +92,7 @@ function PolicyForm() {
         approve(false);
         const form = event.currentTarget;
         const current = deployment(form);
-        setPhp(current.runtime === "php");
+        setRuntime(current.runtime);
         const valid = !form.querySelector(
           'input:invalid:not([name="approved"])',
         );
@@ -136,6 +140,7 @@ function PolicyForm() {
             <option value="node">Node</option>
             <option value="browser">Browser</option>
             <option value="php">PHP</option>
+            <option value="go">Go</option>
           </select>
         </label>
         <label>
@@ -167,12 +172,12 @@ function PolicyForm() {
           operation ID, signal type and time. Service ID belongs to the policy.
         </p>
         {captureKinds
-          .filter((kind) => !php || kind !== "profile")
+          .filter((kind) => !limited || kind !== "profile")
           .map((kind) => (
             <label key={kind}>
               <input type="checkbox" name="kind" value={kind} />{" "}
               <span>
-                {php && kind === "span"
+                {limited && kind === "span"
                   ? "Timing · Category and duration"
                   : fields[kind]}
               </span>
@@ -188,13 +193,14 @@ function PolicyForm() {
         {preview && (
           <p>
             {preview.kinds.length} selected · {preview.samplePercent}% of
-            errors, timing, {php ? "" : "profiles "}and logs. Selected jobs,
+            errors, timing, {limited ? "" : "profiles "}and logs. Selected jobs,
             uptime checks and deployments always report, even at 0%.
           </p>
         )}
         <p>
-          {php
-            ? "PHP supports optional trace IDs on errors, timing and logs. Profiles are unavailable."
+          {limited
+            ? (runtime === "go" ? "Go" : "PHP") +
+              " supports optional trace IDs on errors, timing and logs. Profiles are unavailable."
             : "Trace IDs are optional except for transaction profiles (required), continuous profiles and deployments (excluded)."}
         </p>
         <p>
@@ -223,11 +229,13 @@ function PolicyForm() {
         <label className="ah-policy">
           <span role="status">
             Local policy · Use with{" "}
-            {php
-              ? "Monitor::fromPolicy"
-              : preview?.runtime === "browser"
-                ? "browserMonitor"
-                : "openNodeMonitor"}
+            {runtime === "go"
+              ? "gomonitor.New"
+              : runtime === "php"
+                ? "Monitor::fromPolicy"
+                : preview?.runtime === "browser"
+                  ? "browserMonitor"
+                  : "openNodeMonitor"}
           </span>
           <textarea
             rows={5}

@@ -14,13 +14,13 @@ See the [monitoring coverage checklist](#application-monitoring-coverage) for ru
 
 ## Configure the project
 
-**Project setup** creates a local policy for a browser, Node or PHP adapter. Use one project ID for the application and one service ID for the source within it. The service travels in the journal configuration, outside the event. Select the environment, runtime and three-part numeric release. Choose the sampling percentage and at least one signal. Review the common fields, selected signal details, trace rules and deployment summary before approving. Any edit clears approval and the generated output. Copy the policy into the private deployment configuration before closing. The form stores nothing, connects to no service and does not start capture.
+**Project setup** creates a local policy for a browser, Node, PHP or [Go](#go-application-adapter) adapter. Use one project ID for the application and one service ID for the source within it. The service travels in the journal configuration, outside the event. Select the environment, runtime and three-part numeric release. Choose the sampling percentage and at least one signal. Review the common fields, selected signal details, trace rules and deployment summary before approving. Any edit clears approval and the generated output. Copy the policy into the private deployment configuration before closing. The form stores nothing, connects to no service and does not start capture.
 
 Call `projectMonitor(policy, sink)` from the TypeScript module to enforce these choices. Its `record`, `exception` and `start` methods follow the example below. A random trace ID gives consistent sampling across calls within a trace. Unlinked observations are sampled independently. Enabled deployments, jobs and uptime checks bypass random sampling. Clear their checkboxes to omit them. Inspect `counts()` for suppressed and sampled-out records, both included in dropped totals. Calling `revoke()` stops that instance from admitting more events. It does not erase queued evidence or revoke a network credential.
 
 ## Instrument an isolated application
 
-Use explicit calls at approved boundaries. The adapters have no default sink, global hooks, storage, background jobs or network transport. Choose a bounded, synchronous, nonblocking destination. Return true only when the destination accepts a line. A false return or thrown sink error increments the dropped counter. Do not use a promise-returning sink. Keep separate streams for different projects and environments.
+Use explicit calls at approved boundaries. The browser, Node and PHP capture calls have no default sink, global hooks, storage, background jobs or network transport. Choose a bounded, synchronous, nonblocking destination. Return true only when the destination accepts a line. A false return or thrown sink error increments the dropped counter. Do not use a promise-returning sink. Keep separate streams for different projects and environments.
 
 The TypeScript module works with a browser bundler or Node 24. A local diagnostic buffer might look like this.
 
@@ -246,6 +246,40 @@ The [release health helper](../packages/observability/diagnostics.ts) accepts up
 
 The crash-free percentage is healthy divided by healthy plus crashed. Unknown outcomes are shown separately. With no known outcomes, the percentage stays unknown. A percentage-point change compares the two latest deployment windows only when they do not overlap, every interval is present, all outcomes are known and both denominators are positive. A change describes the supplied population and cannot establish release causation. The dashboard uses synthetic counts. It does not track visitors or estimate session totals from errors.
 
+## Go application adapter
+
+The [Go adapter](../packages/observability/gomonitor/monitor.go) targets the repository's Go 1.27 backend. It uses only the standard library. No Wardstack service starts recording automatically. In **App health → Project setup**, choose **Go**, enter the service scope, select allowed signals and review the fields before generating a policy. Store the approved policy outside the checkout. The adapter validates exact policy keys, rejects duplicate fields and accepts up to 2,048 bytes.
+
+Import `github.com/maazwaqar33/Wardstack/packages/observability/gomonitor` from the matching checkout. Pass the reviewed JSON bytes and a queue capacity of 1–4,096. For an example with coded timing and deployment enabled, use the following calls in a host function that returns an error.
+
+```go
+monitor, err := gomonitor.New(approvedPolicy, 128)
+if err != nil {
+    return err
+}
+defer monitor.Revoke()
+monitor.Deploy(1)
+started := time.Now()
+runApprovedWork()
+monitor.Span(3, "work", time.Since(started), "")
+for {
+    line, available := monitor.TryRead()
+    if !available {
+        break
+    }
+    acceptPrivateLine(line)
+}
+return nil
+```
+
+The work and destination in this example are host functions. Collect attempts at approved boundaries. Use a dedicated queue per service. The service ID belongs to the policy, outside the event. Keep permission checks, shutdown, retention, loss handling and any delivery retries in the host. An accepted line is in memory until drained or the process exits. The adapter waits for no network or disk operations. Concurrent calls serialize briefly and a full queue rejects new lines.
+
+- **Fault** accepts a shared fault code and up to 12 numeric symbol and line pairs. **Log** accepts a coded level and numeric alias. **Span** accepts a category and elapsed time up to one day. These calls accept a random nonzero lowercase 32-digit hexadecimal trace or an empty string. Never pass raw errors, request details, source or user identifiers.
+- **Check** records an explicitly supplied job or uptime result. **Deploy** records a release marker. Enabled checks and deployments bypass percentage sampling. Trace-linked signals share the TypeScript sampling decision. Profiles, automatic hooks, parent spans, durable queues and transport are outside this adapter.
+- **TryRead** transfers one newline-terminated JSON line for the [offline reader](#inspect-traces-and-profiles). Use runtime `go` in matching codebooks. **Counts** tracks accepted, drained and pending lines plus losses by suppression, sampling, invalid input and full queue. Monitor downstream losses separately. **Revoke** stops new admissions and preserves queued lines for explicit handling. Do not start a replacement instance without current approval.
+
+Validate policy boundaries, cross-runtime decoding, concurrent shutdown, queue saturation, memory, CPU and loss before enabling capture. Other language adapters require a target workload and measured budget.
+
 ## Approved report coverage
 
 In **Compare releases**, expand **Report coverage** for the selected release. The synthetic Store API register covers a website, an API and two containers. Each resource shows its numeric owner, expected source, item count and available report dates. The header counts only unexpired reports with all expected items.
@@ -384,7 +418,7 @@ The journal holds up to 10,000 groups and 32 history entries per group with an o
 
 ## Application monitoring coverage
 
-Reviewed 1 January 2027 against the application health guide and the implementation at [c86978a](https://github.com/maazwaqar33/Wardstack/commit/c86978ad9781536fdabf7cc46900452fa1770ff1). This is a development checklist. Release acceptance is still open.
+Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
 
 **Local** means an explicit call or offline batch runs without a managed service. **Sample** means the web preview uses synthetic records. **Open** means the end-to-end capability is missing. Each last-column check uses isolated synthetic inputs and remains pending. Keep production capture off until the data, authorization and retention rules for that workflow have been reviewed.
 
@@ -404,7 +438,7 @@ Reviewed 1 January 2027 against the application health guide and the implementat
 | --- | --- | --- | --- |
 | B01 · Error grouping | Fault category, operation, runtime and numeric frames. Exclude messages, source and locals. | Local [grouping](../packages/observability/index.ts) and [explicit local causes](#occurrence-causes-and-breadcrumbs). Private release artifact mapping remains open. | Repeat a fault across builds. Verify group identity, unknown symbols and frame order. |
 | B02 · Issue ownership | Group, version, approved actor alias, state and coded note. Check permission per action. | Local [issue history](../packages/observability/issues.mjs) and [sample cross-release review](#issue-review-across-releases). Local merges are supported. Shared review and cross-deployment reconciliation remain open. | Resolve then receive a later occurrence. Verify reopening, history and stale edit rejection. |
-| B03 · Impact and releases | Deployment markers, release, time and outcome counts. User and session counts need separate permission. | Local diagnostics and sample filters. Adoption, denominators and reliable release comparison are open. | Compare two releases with different traffic and missing intervals. Do not imply a rate without a denominator. |
+| B03 · Impact and releases | Deployment markers, release, time and outcome counts. User and session counts need separate permission. | Local diagnostics and [release health comparison](#release-health-comparison) with synthetic denominators. Adoption and approved live aggregates are open. | Compare two releases with different traffic and missing intervals. Do not imply a rate without a denominator. |
 | B04 · Traces and slow calls | Random trace reference, numeric operation, category and elapsed time. Exclude query values and arguments. | Local [diagnostics](../packages/observability/diagnostics.ts) and [service timing](#service-relationships-and-latency) from explicit parents. See [slow database calls](#operational-signals). | Correlate a render, request, database call and fault. Keep unrelated traces separate. |
 | B05 · Logs and metrics | Log level and code. Limit metric dimensions to an approved set. | Local [log counters, job gauges and database distributions](#operational-signals). Shared search and storage remain open. | Reject unknown dimensions and raw messages. Compare aggregate counts to supplied samples. |
 | B06 · Profiling | Numeric stacks, sample weights, interval and mode. Require separate sampling approval. | Sample flame graph and call tree with local aggregation. Runtime samplers and continuous overhead controls are open. | Compare self and inclusive time, recursion and unknown frames against a known stack. |
@@ -427,6 +461,7 @@ Reviewed 1 January 2027 against the application health guide and the implementat
 - **Browser and React.** [Explicit request and render boundaries](#browser-and-react-capture) are available. Automatic browser performance capture and tested version ranges remain open.
 - **Node.** The optional Linux Node 24 [lifecycle adapter](#node-adapter-lifecycle) requires a trusted host. A local receipt does not establish authenticated network delivery.
 - **PHP.** The [PHP 8.3 policy adapter](#php-capture-policy) accepts a host sink. Verify overhead with capture off, enabled and the sink unavailable.
+- **Go.** The [Go 1.27 adapter](#go-application-adapter) has a bounded memory queue and explicit coded calls. Confirm host integration and loss budgets separately.
 - **Other runtimes.** Mobile, native, desktop, game and additional server adapters are outside the current implementation. Do not claim support through a shared event format alone.
 
 Revisit this list at each release review. Record the build, platform, consent settings, negative cases and missing evidence in the [shared tracker](progress.md). Treat external source uploads, hosted processing, visual recording, generative analysis and outbound integrations as separate decisions. Offline operation must remain possible without those services.

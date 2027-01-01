@@ -137,7 +137,7 @@ export function measurementSummary(input: Measurements) {
   const invalid = new Error("Invalid measurement summary");
   if (
     !valid(input, ["runtime", "mode", "overhead", "redaction", "navigation"]) ||
-    !["browser", "node", "php"].includes(input.runtime) ||
+    !["browser", "node", "php", "go"].includes(input.runtime) ||
     !["local", "unavailable", "connected"].includes(input.mode)
   )
     throw invalid;
