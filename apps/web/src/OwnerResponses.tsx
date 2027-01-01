@@ -8,7 +8,7 @@ import {
   type AssignmentChoice,
 } from "./IncidentAssignment";
 import { PreviewCard } from "./ResponsePreview";
-import { readOperators } from "./OperatorDirectory";
+import { useAssignmentCounts } from "./useAssignmentCounts";
 import {
   rehearsalVersion,
   statusLabels,
@@ -190,6 +190,15 @@ const clean = {
   source: "",
 };
 type Filter = typeof clean;
+
+function matchingQuery(filter: Filter) {
+  const params = new URLSearchParams({ state: filter.state });
+  for (const key of ["priority", "rule", "source", "q"] as const) {
+    if (filter[key].trim()) params.set(key, filter[key].trim());
+  }
+  if (filter.failuresOnly) params.set("delivery", "failed");
+  return params.toString();
+}
 
 // Keep operator names like "inactive" distinct from the built-in filters.
 function selectedOperator(assignment: string) {
@@ -396,8 +405,7 @@ export function OwnerResponses({
   const [results, report] = useState<BulkResult[]>([]);
   const bulkButton = useRef<HTMLButtonElement>(null);
   const [filter, setFilter] = useState(clean);
-  const [operatorNames, setOperatorNames] = useState<string[] | null>();
-  const [directoryRevision, refreshDirectory] = useState(0);
+  const [countsRevision, refreshCounts] = useState(0);
   const [cursor, setCursor] = useState<string[]>([]);
   const [page, setPage] = useState<Page | null>(null);
   // Result links explicitly fetch the latest case. Decisions from this view
@@ -421,37 +429,22 @@ export function OwnerResponses({
   const after = cursor.at(-1);
   const assignee = selectedOperator(filter.assignment);
   const showAssignments = !target && isActive(filter.state);
+  const matching = matchingQuery(filter);
   useEffect(() => {
     expiredRef.current = expired;
   }, [expired]);
-  useEffect(() => {
-    if (!showAssignments) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    setOperatorNames(undefined);
-    async function loadNames() {
-      try {
-        const entries = await readOperators(signal, () => expiredRef.current());
-        if (!entries || signal.aborted) return;
-        const names = entries
-          .filter((entry) => entry.registered_at && entry.assignments === true)
-          .map((entry) => entry.name);
-        if (
-          names.some(
-            (name) =>
-              typeof name !== "string" ||
-              !/^[a-z0-9][a-z0-9._-]{2,63}$/.test(name),
-          )
-        )
-          throw Error();
-        setOperatorNames(names);
-      } catch {
-        if (!signal.aborted) setOperatorNames(null);
-      }
-    }
-    void loadNames();
-    return () => controller.abort();
-  }, [showAssignments, directoryRevision]);
+  const onExpired = useCallback(() => expiredRef.current(), []);
+  const { names: operatorNames, counts } = useAssignmentCounts(
+    showAssignments ? matching : "",
+    countsRevision,
+    onExpired,
+  );
+  function assignmentLabel(value: string, label: string) {
+    const count = counts?.get(value);
+    return count === undefined
+      ? label
+      : label + " (" + count.toLocaleString() + ")";
+  }
   useEffect(() => () => sending.current?.abort(), []);
   const readAssignment = useCallback(
     async (id: string, signal: AbortSignal) => {
@@ -487,6 +480,7 @@ export function OwnerResponses({
   function finishBulk(items: BulkResult[]) {
     report(items);
     setCursor([]);
+    refreshCounts((n) => n + 1);
     refresh();
     requestAnimationFrame(() => heading.current?.focus());
   }
@@ -543,14 +537,8 @@ export function OwnerResponses({
             );
           show(data);
         } else {
-          const params = new URLSearchParams({
-            state: filter.state,
-            limit: "10",
-          });
-          for (const key of ["priority", "rule", "source", "q"] as const) {
-            if (filter[key].trim()) params.set(key, filter[key].trim());
-          }
-          if (filter.failuresOnly) params.set("delivery", "failed");
+          const params = new URLSearchParams(matching);
+          params.set("limit", "10");
           if (assignee) params.set("assignee", assignee);
           else if (filter.assignment)
             params.set("assignment", filter.assignment);
@@ -614,7 +602,7 @@ export function OwnerResponses({
       window.clearTimeout(t);
       controller.abort();
     };
-  }, [target, filter, after, revision]);
+  }, [target, filter, after, revision, matching]);
 
   async function save(record: Case, choice: Choice, onConflict?: () => void) {
     if (sending.current || error || selected.length || bulk) return;
@@ -686,7 +674,10 @@ export function OwnerResponses({
       show(null);
       if (target)
         pick({ ...target, version: saved.version, state: saved.state });
-      else update((n) => n + 1);
+      else {
+        refreshCounts((n) => n + 1);
+        update((n) => n + 1);
+      }
       announce(
         "Incident " +
           record.id +
@@ -806,7 +797,7 @@ export function OwnerResponses({
                 aria-label="Refresh incidents"
                 title="Refresh incidents"
                 onClick={() => {
-                  refreshDirectory((n) => n + 1);
+                  refreshCounts((n) => n + 1);
                   change({});
                 }}
               >
@@ -850,17 +841,25 @@ export function OwnerResponses({
                   ref={assignmentFilter}
                   className="assignment-filter"
                   aria-label="Incident assignment"
-                  title={
+                  title={assignmentLabel(
+                    filter.assignment,
                     assignee
                       ? "Assigned to " + assignee
-                      : "Filter by assignment"
-                  }
+                      : "Matching incidents across all pages",
+                  )}
+                  aria-busy={counts === undefined}
                   value={filter.assignment}
                   onChange={(e) => change({ assignment: e.target.value })}
                 >
-                  <option value="">All assignments</option>
-                  <option value="unassigned">Unassigned</option>
-                  <option value="inactive">Inactive assignments</option>
+                  <option value="">
+                    {assignmentLabel("", "All assignments")}
+                  </option>
+                  <option value="unassigned">
+                    {assignmentLabel("unassigned", "Unassigned")}
+                  </option>
+                  <option value="inactive">
+                    {assignmentLabel("inactive", "Inactive assignments")}
+                  </option>
                   <optgroup label="Assigned to">
                     {assignee && !operatorNames?.includes(assignee) && (
                       <option disabled value={filter.assignment}>
@@ -870,7 +869,7 @@ export function OwnerResponses({
                     )}
                     {operatorNames?.map((name) => (
                       <option key={name} value={"@" + name}>
-                        @{name}
+                        {assignmentLabel("@" + name, "@" + name)}
                       </option>
                     ))}
                     {!operatorNames?.length && (
@@ -915,9 +914,12 @@ export function OwnerResponses({
               )}
             </div>
           </fieldset>
-          {showAssignments && operatorNames === null && (
+          {showAssignments && counts === null && (
             <div className="response-hint" role="status">
-              Couldn’t load operator names. Use Refresh incidents to try again.
+              {operatorNames === null
+                ? "Operator names and counts are unavailable."
+                : "Assignment counts are unavailable."}{" "}
+              Use Refresh incidents to try again.
             </div>
           )}
           <div className="response-hint">
@@ -1065,6 +1067,7 @@ export function OwnerResponses({
                     save={save}
                     refreshList={() => {
                       restore.current = row.id;
+                      refreshCounts((n) => n + 1);
                       refresh();
                     }}
                   />

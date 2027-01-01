@@ -152,6 +152,14 @@ Use the [row editor](#assign-from-the-incident-list) or open the incident to ass
 
 Deploy the updated access service before the web bundle. This filter uses the existing scoped assignment grants. No migration, new permission or change to the operator view is required.
 
+### Assignment counts
+
+Each option shows how many incidents match across all pages. For example, **All assignments (15)** might include **Unassigned (4)**, **Inactive assignments (2)** and **@sam.lee (9)**. Operators with no matching work show **(0)**.
+
+Counts follow the selected active state, priority, type, source, search and **With failures**. Selecting an assignment changes the list and leaves the other totals visible. Changes to an incident or a bulk decision refresh the totals. The list and counts load separately, so recent activity by another user can cause a difference. Use **Refresh incidents** to reload both.
+
+If counts are unavailable, the dropdown omits the numbers and shows a message. The owner can still use assignment filters, including operator names when the directory is available.
+
 ## Preview a response
 
 On the sample overview select **Preview response** on a critical row. Other active cases offer **Response preview** inside incident details. Try the first two rows to compare a protected service account with a hypothetical 15-minute watch. The sample illustrates potential workflows using local examples only.
@@ -243,6 +251,7 @@ Use the exact console origin and an active owner session. The service supplies t
 - Owner summaries include `duplicate_count` and, for members, the primary ID in `duplicate_of`. Detail returns `group` with the other members, primary first when applicable, and `suggestions`. Each contains summaries only. Fetch a second detail by ID for evidence.
 - Use `GET /v1/incidents?state=open&assignment=inactive&delivery=failed` to [filter by assignment](#filter-by-assignment). Acceptable values are `unassigned` and `inactive`. Omit both `assignment` and `assignee` for all assignments. Both filters run before pagination and can be combined with the existing priority, source, rule and summary filters. An empty, repeated or unknown value, a closed state or a combination with `id`, `cursor` or `dismissal_reason` returns HTTP 400. Continue with `cursor` alone. The cursor keeps the filters for that owner session, workspace and location. Each page reads current permissions.
 - Use `GET /v1/incidents?state=investigating&assignee=sam.lee&delivery=failed` to narrow the list to one current operator. Use their exact lowercase name without the display prefix `@`. The same paging, search and state rules apply. Supplying both `assignment` and `assignee` or an invalid name returns HTTP 400. A valid name with no current assignments returns an empty list. Every page checks the recorded grant against the registered operator in the same workspace and location.
+- Use `GET /v1/incidents?counts=assignment&state=open&priority=1` for [assignment counts](#assignment-counts). The owner receives `unassigned`, `inactive` and an `operators` object keyed by eligible operator name, including zeros. Sum these values for **All assignments**. The query supports the same active states, `priority`, `rule`, `source`, `q` and `delivery=failed` as the list. A closed state, another count type, or combining counts with `assignment`, `assignee`, `limit`, `cursor`, `id` or `dismissal_reason` returns HTTP 400.
 - Active incident details also return `candidates` with operator `name` and string `grant` pairs. The list and detail include `assignee` when set and `assignment_active` to identify stale permissions. For `assign`, send both `assignee` and `grant` from the selected candidate in addition to the four required fields. Omit both fields for every other action. A stale permission or case returns 409. Reload before retrying.
 - The separate operator route `GET /v1/assignments` returns a maximum of 20 active summaries in descending ID order for the current authorized operator. When `more` is true, pass the last ID as `before`. The server obtains operator identity and scope from the session and installation.
 - `POST /v1/incidents` accepts a JSON object with string fields `id`, `version`, `action` and `reason`. Use the current version, `Content-Type: application/json`, matching Origin and `X-Wardstack: 1`. A 409 means the version or transition is invalid. Reload the detail before deciding again. Each successful change commits the case, owner decision and audit entry together.

@@ -368,7 +368,9 @@
   flex-basis: 100%;
 }
 .owner-case-search select.assignment-filter {
-  flex-basis: 192px;
+  flex-basis: 244px;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
 }
 .owner-case-search select {
   flex: 1 1 164px;

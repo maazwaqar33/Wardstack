@@ -56,9 +56,9 @@ type incident struct {
 
 // A re-enrolled operator can have the same name but a different grant.
 // Use the same check to display an assignment and to filter the owner list.
-const assignmentActiveSQL = `EXISTS(SELECT 1 FROM management_operators o
- WHERE o.workspace_id=i.workspace_id AND o.location_id=i.location_id AND o.operator_name=i.assigned_operator
- AND o.incident_grant=i.assigned_grant AND o.revoked_at IS NULL AND o.registered_at IS NOT NULL)`
+const assignmentGrantSQL = `o.workspace_id=i.workspace_id AND o.location_id=i.location_id AND o.operator_name=i.assigned_operator
+ AND o.incident_grant=i.assigned_grant AND o.revoked_at IS NULL AND o.registered_at IS NOT NULL`
+const assignmentActiveSQL = "EXISTS(SELECT 1 FROM management_operators o WHERE " + assignmentGrantSQL + ")"
 
 // New signals can advance the case version without writing an owner decision.
 // Keep the reason on the original step and look it up only for blocked cases.
@@ -193,6 +193,7 @@ func matchRules(rule, summary string) ([]string, error) {
 // scope, filters and page size. Refresh from the top after changing a case.
 func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte) (any, error) {
 	p := casePage{State: "open", Limit: 25}
+	counts := false
 	for k, v := range params {
 		if len(v) != 1 || v[0] == "" {
 			return nil, badCase
@@ -209,6 +210,11 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 			}
 		case "state":
 			p.State = v[0]
+		case "counts":
+			if v[0] != "assignment" {
+				return nil, badCase
+			}
+			counts = true
 		case "rule":
 			p.Rule = v[0]
 		case "assignment":
@@ -256,7 +262,7 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 	switch p.State {
 	case "open", "investigating", "blocked":
 	case "resolved", "dismissed":
-		if p.FailuresOnly || p.Assignment != "" || p.Assignee != "" {
+		if counts || p.FailuresOnly || p.Assignment != "" || p.Assignee != "" {
 			return nil, badCase
 		}
 	default:
@@ -268,8 +274,43 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 	if p.Limit < 1 || p.Limit > 100 {
 		return nil, badCase
 	}
-	query := "SELECT workspace_id,location_id,id FROM incidents i WHERE workspace_id=? AND location_id=? AND state=?"
+	if counts && (p.Assignment != "" || p.Assignee != "" || params.Has("limit")) {
+		return nil, badCase
+	}
+	// The list and its assignment totals share all non-assignment filters.
+	where := " WHERE i.workspace_id=? AND i.location_id=? AND i.state=?"
 	args := []any{s.workspace, s.location, p.State}
+	if p.Risk != 0 {
+		where += " AND i.priority=?"
+		args = append(args, p.Risk)
+	}
+	if p.Source != 0 {
+		where += " AND i.source_id=?"
+		args = append(args, p.Source)
+	}
+	if p.Rule != "" || p.Summary != "" {
+		codes, err := matchRules(p.Rule, p.Summary)
+		if err != nil {
+			return nil, err
+		}
+		if len(codes) == 0 {
+			where += " AND FALSE"
+		} else {
+			where += " AND i.rule_code IN (" + strings.TrimSuffix(strings.Repeat("?,", len(codes)), ",") + ")"
+			for _, code := range codes {
+				args = append(args, code)
+			}
+		}
+	}
+	failureColumn := deliveryFailureSQL
+	if p.FailuresOnly {
+		where += " AND " + deliveryFailureSQL
+		failureColumn = "TRUE"
+	}
+	if counts {
+		return s.assignmentCounts(ctx, where, args)
+	}
+	query := "SELECT workspace_id,location_id,id FROM incidents i" + where
 	// Filter the page keys and lookahead together. An inactive grant still
 	// has a named assignee, so it must not match the unassigned queue.
 	switch p.Assignment {
@@ -288,38 +329,9 @@ func (s *Server) worklist(ctx context.Context, params url.Values, binding []byte
 		query += " AND i.assigned_operator=? AND " + assignmentActiveSQL
 		args = append(args, p.Assignee)
 	}
-	if p.Risk != 0 {
-		query += " AND priority=?"
-		args = append(args, p.Risk)
-	}
-	if p.Source != 0 {
-		query += " AND source_id=?"
-		args = append(args, p.Source)
-	}
-	if p.Rule != "" || p.Summary != "" {
-		codes, err := matchRules(p.Rule, p.Summary)
-		if err != nil {
-			return nil, err
-		}
-		if len(codes) == 0 {
-			return map[string]any{"incidents": []worklistIncident{}}, nil
-		}
-		query += " AND rule_code IN (" + strings.TrimSuffix(strings.Repeat("?,", len(codes)), ",") + ")"
-		for _, code := range codes {
-			args = append(args, code)
-		}
-	}
 	if p.ID != 0 {
 		query += " AND (priority>? OR (priority=? AND id<?))"
 		args = append(args, p.Priority, p.Priority, p.ID)
-	}
-	// Normally only check routes for the selected page. When filtering,
-	// qualify keys before LIMIT so the lookahead also reflects matches.
-	// Every selected row then already has a failure in this snapshot.
-	failureColumn := deliveryFailureSQL
-	if p.FailuresOnly {
-		query += " AND " + deliveryFailureSQL
-		failureColumn = "TRUE"
 	}
 	// Apply the current decision before the page boundary, including the
 	// lookahead. Reuse the matched value instead of reading history twice.

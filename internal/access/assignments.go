@@ -12,6 +12,51 @@ import (
 
 const eligibleOperator = " AND registered_at IS NOT NULL AND revoked_at IS NULL AND incident_grant IS NOT NULL"
 
+type assignmentTotals struct {
+	Unassigned uint64            `json:"unassigned"`
+	Inactive   uint64            `json:"inactive"`
+	Operators  map[string]uint64 `json:"operators"`
+}
+
+// A missing grant match is inactive only when a name is recorded. Group by
+// the matched directory name so former operators are never listed. Include
+// eligible names with zero work in the same snapshot as the incident counts.
+func (s *Server) assignmentCounts(ctx context.Context, where string, args []any) (assignmentTotals, error) {
+	totals := assignmentTotals{Operators: make(map[string]uint64)}
+	query := `SELECT i.assigned_operator IS NULL, o.operator_name, COUNT(*)
+ FROM incidents i LEFT JOIN management_operators o ON ` + assignmentGrantSQL + where + `
+ GROUP BY i.assigned_operator IS NULL, o.operator_name
+ UNION ALL
+ SELECT FALSE, operator_name, 0 FROM management_operators` + operatorScope + eligibleOperator + " LIMIT ?"
+	// At most one count and one zero per operator, plus the two unnamed groups.
+	args = append(args, s.workspace, s.location, 2*operatorLimit+3)
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return assignmentTotals{}, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var unassigned bool
+		var operator sql.NullString
+		var count uint64
+		if err := rows.Scan(&unassigned, &operator, &count); err != nil {
+			return assignmentTotals{}, err
+		}
+		switch {
+		case unassigned:
+			totals.Unassigned = count
+		case !operator.Valid:
+			totals.Inactive = count
+		default:
+			totals.Operators[operator.String] += count
+			if len(totals.Operators) > operatorLimit {
+				return assignmentTotals{}, errors.New("operator limit exceeded")
+			}
+		}
+	}
+	return totals, rows.Err()
+}
+
 type candidate struct {
 	Name  string `json:"name"`
 	Grant uint64 `json:"grant,string"`
