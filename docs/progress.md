@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development.** Module test
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Incident review.** The latest implementation is [1.50b](#assignment-counts--1-january-2027). **Next proposed implementation · [1.51a, saved incident filters](#pick-up-151a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Incident review.** The latest implementation is [1.51a](#saved-incident-filters--1-january-2027). **Next proposed implementation · [1.51b, keyboard navigation for incident search](#pick-up-151b).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -69,18 +69,20 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 1.50a · [Filter by assigned operator](incidents.md#filter-by-assignment) | Implemented, acceptance pending | Select one operator’s current assignments across pages. Deploy access before web. |
 | 1.50b · [Assignment counts](incidents.md#assignment-counts) | Implemented, acceptance pending | Compare totals across matching pages before choosing an operator. Deploy access before web. |
 | 1.50c · Assignment filter acceptance | Deferred | Verify current grants, counts, search combinations, page changes and keyboard return after reassignment. |
-| 1.51a · Saved incident filters | Proposed next | Let the owner save, reuse and remove frequent searches for the current session. |
+| 1.51a · [Saved incident filters](incidents.md#saved-incident-filters) | Implemented, acceptance pending | Save up to four searches in memory for the current owner session. Deploy access before web. |
+| 1.51b · Keyboard navigation for incident search | Proposed next | Move between the search field and matching incidents without tabbing through every filter. |
+| 1.51c · Incident search acceptance | Deferred | Verify session isolation, saved filters, current results, keyboard focus and narrow layouts. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 1.51a
+### Pick up 1.51b
 
-1. Add compact controls to save, apply and remove a small set of frequently used filters in [owner incident review](../apps/web/src/OwnerResponses.tsx). Follow the [sample explorer](../apps/web/src/Explorer.tsx) interaction where appropriate. Keep the owner data separate.
-2. Save only the validated filter values in memory for the current owner session. Exclude incidents, cursors, counts, selections and grants. Clear saved filters on sign-out or session expiry. Avoid browser storage and URL parameters.
-3. Restore the complete filter set in one action. Start at the first page, clear any pending bulk selection or inline editor, and load current results and counts. Preserve a missing operator selection until the owner changes it.
-4. Update the [incident guide](incidents.md) and checklist. Include duplicate filters, empty results, closed states, expired grants, keyboard access, narrow screens and session isolation when acceptance resumes.
+1. In the [owner incident list](../apps/web/src/OwnerResponses.tsx), offer a keyboard shortcut to focus [search](../apps/web/src/IncidentSearch.tsx). Limit it to the focused worklist and keep it discoverable without adding a toolbar.
+2. Let Enter in search move focus to the first matching incident when current results are ready. Keep focus in search during loading, errors and empty results. Preserve normal Escape behavior for search, selections, menus and dialogs.
+3. Keep typing, text composition, browser shortcuts, inline assignment, bulk review and decision dialogs independent. Navigation alone must never change an incident. Preserve saved filters, operator access and sample behavior.
+4. Update the [incident guide](incidents.md) and tracker. Cover search, saved filters, session changes and keyboard navigation under 1.51c when acceptance resumes.
 
 | Area | Entry point |
 | --- | --- |
@@ -122,7 +124,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`8c2ba61`](https://github.com/maazwaqar33/Wardstack/commit/8c2ba61eda45f00e3d308e759927a690bcfce65d) → [`661f462`](https://github.com/maazwaqar33/Wardstack/commit/661f462234c6d115bfa748f03a3d345131f61e9b) | [1.49a](#assignment-review--1-january-2027) adds assignment filters for active owner incidents. | Deploy access before web. Acceptance under 1.49c. Follow-up in [1.49b](#inline-assignment--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`c95b60c`](https://github.com/maazwaqar33/Wardstack/commit/c95b60c061920a12c5292bb8283f3dd2adf5c287) → [`f4eb59a`](https://github.com/maazwaqar33/Wardstack/commit/f4eb59ab55906ef9fc50b1cd8b77f6a94f7704d1) | [1.49b](#inline-assignment--1-january-2027) adds inline assignment to active owner incident rows. No incoming branch changes. | Deploy web with 1.49a access. Acceptance under 1.49c. Follow-up in [1.50a](#filter-by-assigned-operator--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`bf59848`](https://github.com/maazwaqar33/Wardstack/commit/bf59848773b5c91c9e52810978336b564d98dad2) → [`6b43228`](https://github.com/maazwaqar33/Wardstack/commit/6b432281de85f2512d95bd6bdaa96c76884f2d51) | [1.50a](#filter-by-assigned-operator--1-january-2027) filters active incidents by assigned operator. No incoming branch changes. | Deploy access before web. Acceptance under 1.50c. Follow-up in [1.50b](#assignment-counts--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`5b98a72`](https://github.com/maazwaqar33/Wardstack/commit/5b98a72264a06464ea8c95d5cdb98bf802ab213d) → [`88383da`](https://github.com/maazwaqar33/Wardstack/commit/88383da178ae76e383b77a231c13a9513a5195d8) | [1.50b](#assignment-counts--1-january-2027) adds totals to the owner assignment filter. No incoming branch changes. | Deploy access before web. Acceptance under 1.50c. Next proposal is [saved incident filters](#pick-up-151a). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`5b98a72`](https://github.com/maazwaqar33/Wardstack/commit/5b98a72264a06464ea8c95d5cdb98bf802ab213d) → [`88383da`](https://github.com/maazwaqar33/Wardstack/commit/88383da178ae76e383b77a231c13a9513a5195d8) | [1.50b](#assignment-counts--1-january-2027) adds totals to the owner assignment filter. No incoming branch changes. | Deploy access before web. Acceptance under 1.50c. Follow-up in [1.51a](#saved-incident-filters--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`ed89c2b`](https://github.com/maazwaqar33/Wardstack/commit/ed89c2b4d4a189f489480712e347ccdaa0e75ddd) → [`5d37ae2`](https://github.com/maazwaqar33/Wardstack/commit/5d37ae28e78cbeb7a414acd70586723e9779be25) | [1.51a](#saved-incident-filters--1-january-2027) adds owner session shortcuts for incident filters. No incoming branch changes. | Deploy access before web. Acceptance under 1.51c. Next proposal is [keyboard navigation for incident search](#pick-up-151b). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -144,7 +147,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [saved incident filters](#pick-up-151a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [keyboard navigation for incident search](#pick-up-151b). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -161,7 +164,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | --- | --- | --- | --- |
 | 1 | 1A · Owner and operator access | Guided setup, source permissions, operator invitations, device registration, inventory roles and scheduled account review | Verify scope and role limits, recovery, expiry, source permissions, revocation, account export approvals, evidence gaps and re-enrollment after restore |
 | 2 | 1B · Inventory | Three versioned Linux assessments, visible-tab scheduling, collector health, reading coverage, reporting history, comparison and saved owner decisions | Exercise missed samples, changes, partial coverage, source isolation and memory pressure. Verify saved decisions, expiry and holds |
-| 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, case filters, owner decisions, dismissal reasons and filtering, blocking, resuming review, inline assignment, assignment filters and counts by operator, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
+| 3 | 1C · Incidents | Normalized timeline with risk, outcome and summary filters, related evidence and confidence, indexed change hints, optional faster polling, saved owner filters, owner decisions, dismissal reasons and filtering, blocking, resuming review, inline assignment, assignment filters and counts by operator, bulk decisions and reversible duplicate groups | Measure latency and query plans under skew. Verify matching accuracy, pagination, blocked history, version conflicts and permissions |
 | 4 | 1D · Delivery and response | Paginated reports, exact incident lookup, incident list failure indicators, current delivery in incident details, route history, attempt and incident evidence, failed route counts and incident filter, isolated monitoring reader, independent failure alerts and local status, targeted retries, quiet periods, fallback mailbox, acknowledgement escalation, private webhooks, response safeguards and owner evidence rechecks | Use isolated receivers. Verify monitoring grants and exit codes, scope, duplicate handling, acknowledgement races, retry boundaries, rollback, protected cases and ambiguous delivery |
 | 5 | 1D–1E · Recovery and deployment | Versioned retention policies, storage pressure, receipt comparison, restore counts, timing, delivery review, package and Compose paths | Verify policy changes, holds, expiry, receipt custody and recovery differences. Run restoration, upgrade, rollback and sustained-load drills on disposable infrastructure |
 | 6 | 2A · Adapter and intake | [Project policy and Node journals](application-health.md) with bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
@@ -427,6 +430,14 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Saved incident filters · 1 January 2027
+
+Milestone 1.51a adds [Save filter](incidents.md#saved-incident-filters) to owner incident review. Owners can keep four shortcuts, including empty searches. Applying one clears the bulk selection and inline editor, returns to page one and reloads current results and applicable assignment counts. Removing a shortcut leaves the selected filters intact.
+
+The [session hook](../apps/web/src/useIncidentFilterSession.ts) keeps filter values in memory within one workspace, location and owner revision. It uses the remaining lifetime from [owner state](../internal/access/server.go) and rechecks the session when a tab with saved filters becomes visible. Reloading the tab, signing out, expiry or a session change clears shortcuts. Deploy access before web. No migration or new grant is needed. Operator and sample views are unchanged.
+
+Acceptance remains deferred under 1.51c. Cover duplicate and empty searches, all active and closed states, missing operators, count refresh, inline edits, bulk selections, page boundaries, expiry and replacement across tabs, long labels, removal focus and narrow screens. Verified totals are unchanged.
 
 ## Assignment counts · 1 January 2027
 
