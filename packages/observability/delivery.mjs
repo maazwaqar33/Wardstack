@@ -2,7 +2,7 @@
 // The app thread never opens a database or waits for a disk operation.
 import { Worker } from "node:worker_threads";
 import { randomBytes } from "node:crypto";
-import { capturePolicy } from "./index.ts";
+import { capturePolicy, projectMonitor } from "./index.ts";
 
 const unavailable = () => new Error("Telemetry journal unavailable");
 
@@ -60,23 +60,28 @@ async function journal(
 const bounded = (line) =>
   typeof line === "string" && line.length <= 2049 && line.endsWith("\n");
 
+function snapshot(config) {
+  const policy = capturePolicy(config);
+  Object.freeze(policy.kinds);
+  return Object.freeze(policy);
+}
+
+function grant(decide) {
+  try {
+    const actor = decide();
+    if (Number.isSafeInteger(actor) && actor > 0 && actor <= 65535)
+      return actor;
+    if (actor instanceof Promise) actor.catch(() => {});
+  } catch {
+    // Keep host errors and identity details out of journal diagnostics.
+  }
+  throw unavailable();
+}
+
 // Each grant is synchronous and specific to the current host operation.
 // Never accept a policy, service or operator identity from a record.
 export async function openInbox(options, authorize, access = {}) {
-  const policy = capturePolicy(options.policy);
-  Object.freeze(policy.kinds);
-  Object.freeze(policy);
-  function grant(decide) {
-    try {
-      const actor = decide();
-      if (Number.isSafeInteger(actor) && actor > 0 && actor <= 65535)
-        return actor;
-      if (actor instanceof Promise) actor.catch(() => {});
-    } catch {
-      // Keep host errors and identity details out of journal diagnostics.
-    }
-    throw unavailable();
-  }
+  const policy = snapshot(options.policy);
   const reviewer = (action) => grant(() => authorize?.(action, policy));
   const db = await journal({ ...options, policy }, "receiver");
   let stored = 0,
@@ -140,6 +145,55 @@ export async function openInbox(options, authorize, access = {}) {
   };
 }
 
+// One lifecycle for approved Node capture, queued work and delivery retries.
+export async function openNodeMonitor(options, authorize, deliver) {
+  const policy = snapshot(options.policy);
+  if (policy.runtime !== "node" || typeof deliver !== "function")
+    throw unavailable();
+  let stopped = false;
+  const denied = { capture: 0, deliver: 0 };
+  function allowed(action) {
+    if (stopped) return false;
+    try {
+      return (
+        grant(() => authorize(action, policy)) === policy.service && !stopped
+      );
+    } catch {
+      return false;
+    }
+  }
+  if (!allowed("open")) throw unavailable();
+  const outbox = await openOutbox({ ...options, policy }, (record, signal) => {
+    if (!allowed("deliver")) {
+      denied.deliver++;
+      throw unavailable();
+    }
+    return deliver(record, signal);
+  });
+  const app = projectMonitor(policy, (line) => {
+    if (!allowed("capture")) {
+      denied.capture++;
+      return false;
+    }
+    return outbox.sink(line);
+  });
+  function close() {
+    stopped = true;
+    app.revoke();
+    return outbox.close();
+  }
+  return {
+    ...app,
+    revoke: close,
+    close,
+    counts: () => ({
+      capture: app.counts(),
+      delivery: outbox.counts(),
+      denied: { ...denied },
+    }),
+  };
+}
+
 export async function openOutbox(options, deliver) {
   if (typeof deliver !== "function") throw unavailable();
   const db = await journal(options, "sender");
@@ -152,6 +206,7 @@ export async function openOutbox(options, deliver) {
     closed = false,
     delay = 0,
     timer,
+    timeout,
     attempt;
   function schedule() {
     if (closed || busy || timer || !queued || !db.available()) return;
@@ -161,7 +216,6 @@ export async function openOutbox(options, deliver) {
     timer = undefined;
     if (closed) return;
     busy = true;
-    let timeout;
     try {
       const row = await db.send("next");
       if (!row || closed) return;
@@ -232,6 +286,7 @@ export async function openOutbox(options, deliver) {
     close() {
       closed = true;
       clearTimeout(timer);
+      clearTimeout(timeout);
       attempt?.abort();
       // The worker processes already posted writes before closing. Undelivered
       // entries remain in the journal and are retried on the next open.

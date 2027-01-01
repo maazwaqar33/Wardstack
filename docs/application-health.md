@@ -156,6 +156,24 @@ The optional Linux Node 24 module `delivery.mjs` uses separate SQLite workers. T
 
 Payloads use AES-256-GCM. File sizes, IDs, sequence and receipt times remain visible locally. Use `inbox.expireBefore(utcMilliseconds)` only for an approved deletion after checking holds and outstanding retries. It deletes up to 100 older receipts per call, including their duplicate protection. Automated holds, key rotation, backup reconciliation and integration with the owner database remain open.
 
+## Node adapter lifecycle
+
+For a Node application, use `openNodeMonitor` from [delivery.mjs](../packages/observability/delivery.mjs) with the Linux journal requirements above. It owns the outbox. Do not also open a sender on the same file.
+
+```js
+const app = await openNodeMonitor(senderOptions, authorizeSender, deliver);
+try {
+  await runApprovedWork(app);
+} finally {
+  await app.close();
+}
+```
+
+- Provide a Node policy matching the sender and a synchronous `authorizeSender(action, policy)`. Return the approved service ID for that deployment or null to deny. Verify the current host identity and authorization for each action. The snapshot contains no journal key or file path.
+- `open` runs before the journal starts. `capture` guards each eligible event before queue admission. `deliver` guards every attempt including restored records and retries. Denied capture drops the event. Denied delivery keeps the record and backs off without invoking the transport. Permission changes affect subsequent calls. For permanent revocation, stop the instance.
+- Use the same `record`, `start` and `exception` calls as the project monitor. Inspect `counts().capture` for admission and sampling, `counts().delivery` for pending writes, committed queue depth, drops, retries and deliveries, and `counts().denied` for permission failures. Denials overlap drops or retries. Avoid adding these counters together.
+- Both `await app.revoke()` and `await app.close()` stop capture, cancel retries, request cancellation of the current attempt and close the journal. Repeated calls share the close promise. Shutdown waits for the worker to process posted writes. It does not wait for delivery or erase committed records. A transport could already have delivered a record. Honor cancellation and deduplicate receipts. Resume only after renewed approval with the original journal settings.
+
 ## Authorize the local inbox
 
 **Migration for Node hosts.** Pass a third argument to `openInbox` before resuming receipt, raw reads or expiry. These operations now deny access by default, including for hosts with issue review enabled. An omitted receipt grant causes the sender to retry. Keep the handle and its operational counters inside the trusted host.
@@ -200,7 +218,7 @@ Reviewed 1 January 2027 against the application health guide and the implementat
 | --- | --- | --- | --- |
 | A01 · Project setup | Numeric project and service, runtime, environment, release, kinds and sampling. Require explicit consent. | Local [policy form](../apps/web/src/ProjectSetup.tsx). Lists fields, sampling rules and scope before approval. Edits invalidate approval and output. | Change the environment and confirm old consent and output are cleared. |
 | A02 · Intake and revocation | Bind each authenticated sender to a source and policy. Reject extra fields before storage. | Local [decoder](../packages/observability/index.ts) and [per-call host grants](#authorize-the-local-inbox). Managed identity, transport limits and cancellation of admitted work remain open. | Submit valid, wrong-scope, oversized and revoked records. Count losses without retaining rejected content. |
-| A03 · Queue and receipt | Bounded records with opaque receipt ID, separate sender and receiver storage. | Local [Node workers](../packages/observability/delivery.mjs) and [journal](../packages/observability/journal.mjs). Host integration, continuity and capacity checks remain. | Interrupt delivery and restart. Check duplicate handling, conflicting receipts, backoff and overflow counts. |
+| A03 · Queue and receipt | Bounded records with opaque receipt ID, separate sender and receiver storage. | [Node capture and delivery](#node-adapter-lifecycle) and [journal](../packages/observability/journal.mjs). Host integration, continuity and capacity checks remain. | Interrupt delivery and restart. Check duplicate handling, conflicting receipts, backoff and overflow counts. |
 | A04 · Data lifecycle | Project-scoped access decisions, expiry, holds and deletion records. Keep key material outside data files. | Local expiry with a separate host grant. Integrate holds, export and restore across events and derived data. | Hold a record, expire its neighbors and restore into an isolated workspace. Reconcile issue counts. |
 | A05 · Runtime overhead | Accepted, dropped and pending counts, duration, CPU and memory. Collect no request content. | Local counters. Runtime budgets and connected health reporting remain open. | Compare capture off, on and sink unavailable for every supported runtime. |
 
@@ -231,7 +249,7 @@ Reviewed 1 January 2027 against the application health guide and the implementat
 ### Compatibility and review gates
 
 - **Browser and React.** [Explicit request and render boundaries](#browser-and-react-capture) are available. Browser performance capture and tested version ranges remain open.
-- **Node.** The optional Linux Node 24 workers require a trusted host. A local receipt does not establish authenticated network delivery.
+- **Node.** The optional Linux Node 24 [lifecycle adapter](#node-adapter-lifecycle) requires a trusted host. A local receipt does not establish authenticated network delivery.
 - **PHP.** The PHP 8.3 [adapter](../packages/observability/Monitor.php) takes a host sink. Verify supported kinds and runtime overhead independently of TypeScript.
 - **Other runtimes.** Mobile, native, desktop, game and additional server adapters are outside the current implementation. Do not claim support through a shared event format alone.
 
