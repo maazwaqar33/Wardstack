@@ -2,6 +2,27 @@
 
 Use `bin/archive` from a trusted Linux operator account in the isolated installation. Build it with the [other commands](integrations.md#prepare-an-installation). The preview dashboard stays on synthetic data. These operations run only when invoked.
 
+## Single-node capacity review
+
+Build `go build -o bin/capacity ./cmd/capacity`. Run `bin/capacity < "$PRIVATE_SUMMARY"` offline against an approved aggregate report. No database, host collector, benchmark runner or traffic generator is involved. Output is a JSON assessment for one workload on one installation. Keep input and output private. Exit status zero means a report was generated.
+
+Set the workload alias, observation period, minimum offered requests per minute and resource ceilings **before** collecting results. Keep a separate record of the hardware allocation, version, data volume, location mix, operator concurrency, cost, recovery objectives, retention and measurement method. Compare native and Compose only on equivalent workloads. Capture peaks, steady operation, backlog drainage and recovery in separate windows. Include failed attempts in offered counts and latency. Inspect individual minutes rather than averaging percentiles.
+
+Use ordinary decimal integers without signs, whitespace or leading zeros. Supply one header followed by ordered completed minute rows. No column labels or optional fields. The first two fields in the header are literal WCB1 and either native or compose.
+
+```text
+WCB1,method,workload,startUnixSeconds,minutes,minRequests,maxP95Ms,maxCpuBp,maxMemoryMiB,maxQueue,maxGrowthKiB,maxNetworkKiB,maxFailureBp
+workload,minuteUnixSeconds,requests,failed,p95Ms,peakCpuBp,peakMemoryMiB,peakQueue,growthKiB,networkKiB
+```
+
+Minute starts use UTC epoch seconds divisible by 60. Report 1–44,640 minutes, at most 12 MiB and 12 digits per number. Use a positive workload alias, rate, latency limit, CPU limit and memory limit. CPU is the share of allocated capacity in basis points (10,000 means 100%). Report queue peak in items, nonnegative disk growth and combined network traffic per minute. Failure basis points round up. Omit missing or idle minutes. Do not interpolate. Repeated, unordered, out-of-window or mixed-workload rows invalidate the input. At least one row is required.
+
+- `insufficient_coverage` means missing minutes or inadequate offered load. Review visible breaches separately.
+- `review_single_node_pressure` means at least one measured ceiling was exceeded. Inspect the first zero-based minute offset, worst value and breach frequency. Repeat after correcting local bottlenecks.
+- `within_reported_targets` covers only the declared window and submitted measurements. It cannot establish workload representativeness or a supported installation size.
+
+Record sustained evidence and a concrete unmet capacity or resilience objective before proposing distribution. Document simpler alternatives and the cost of recovery. A short package trial or a completed report alone cannot authorize a topology change.
+
 ## Restoring duplicate incident groups
 
 From migrations 041–042, backups include scoped links and reciprocal history. Restore with the matching build. Restore checks the group limit of 20 duplicates and rejects nested links, cycles and self-links. Each case retains its own closing date. Expiring either endpoint removes the current link. Expiring a primary leaves surviving members independent. The surviving case keeps its own decision history, including the other ID and reviewed version, until its own expiry. Linking does not copy observations or extend retention.
