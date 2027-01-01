@@ -189,6 +189,9 @@
   border-radius: 10px;
 }
 .ah-stack li {
+  flex-wrap: wrap;
+  padding-block: 5px;
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -424,7 +427,8 @@
   font-weight: 600;
   margin-bottom: 8px;
 }
-.ws-mail th, .ws-mail td {
+.ws-mail th,
+.ws-mail td {
   text-align: center;
   border-bottom: 1px solid var(--border);
   padding: 7px 2px;
@@ -683,10 +687,18 @@
   border-radius: 6px;
   margin: 10px 0;
 }
-.ah-interaction i { background: #5584dc; }
-.ah-interaction i:nth-child(2) { background: var(--violet); }
-.ah-interaction i:last-child { background: #15968b; }
-.ah-interaction small { display: block; }
+.ah-interaction i {
+  background: #5584dc;
+}
+.ah-interaction i:nth-child(2) {
+  background: var(--violet);
+}
+.ah-interaction i:last-child {
+  background: #15968b;
+}
+.ah-interaction small {
+  display: block;
+}
 .ah-interaction button {
   color: var(--link);
   font-weight: 600;
@@ -694,7 +706,9 @@
   min-height: 44px;
   font-size: 13px;
 }
-.ah-interaction button:hover { text-decoration: underline; }
+.ah-interaction button:hover {
+  text-decoration: underline;
+}
 .ah-profiler {
   font-size: 13px;
   margin-top: 16px;

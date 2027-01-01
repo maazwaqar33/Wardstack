@@ -2,9 +2,17 @@ import { decode, issueID, type Event, type Scope } from "./index.ts";
 import { operationalSignals } from "./operations.ts";
 
 type Alias = [id: number, label: string];
+type Original = { artifact: string; line: number };
+type Position = [
+  symbol: number,
+  reported: number,
+  artifact: string,
+  original: number,
+];
 type Book = Pick<Scope, "runtime" | "release"> & {
   symbols: Alias[];
   logs: Alias[];
+  locations?: Position[];
 };
 export type DiagnosticWindow = Pick<Scope, "project" | "environment"> & {
   from: number;
@@ -25,6 +33,14 @@ function validID(value: number) {
   return Number.isInteger(value) && value >= 1 && value <= 65535;
 }
 
+function validLine(value: number) {
+  return Number.isInteger(value) && value >= 1 && value <= 10_000_000;
+}
+function validLabel(value: unknown): value is string {
+  return (
+    typeof value === "string" && /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(value)
+  );
+}
 function loadBooks(window: DiagnosticWindow) {
   const invalid = new Error("Invalid diagnostic window");
   if (
@@ -43,7 +59,11 @@ function loadBooks(window: DiagnosticWindow) {
     throw invalid;
   const books = new Map<
     string,
-    { symbols: Map<number, string>; logs: Map<number, string> }
+    {
+      symbols: Map<number, string>;
+      logs: Map<number, string>;
+      locations: Map<string, Original>;
+    }
   >();
   function aliases(pairs: Alias[]) {
     if (!Array.isArray(pairs) || pairs.length > 256) throw invalid;
@@ -54,8 +74,7 @@ function loadBooks(window: DiagnosticWindow) {
         pair.length !== 2 ||
         !validID(pair[0]) ||
         labels.has(pair[0]) ||
-        typeof pair[1] !== "string" ||
-        !/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(pair[1])
+        !validLabel(pair[1])
       )
         throw invalid;
       labels.set(pair[0], pair[1]);
@@ -64,7 +83,8 @@ function loadBooks(window: DiagnosticWindow) {
   }
   for (const book of window.books) {
     if (
-      !exact(book, ["runtime", "release", "symbols", "logs"]) ||
+      (!exact(book, ["runtime", "release", "symbols", "logs"]) &&
+        !exact(book, ["runtime", "release", "symbols", "logs", "locations"])) ||
       !["browser", "node", "php", "go"].includes(book.runtime) ||
       typeof book.release !== "string" ||
       !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(book.release)
@@ -72,8 +92,29 @@ function loadBooks(window: DiagnosticWindow) {
       throw invalid;
     const key = book.release + "/" + book.runtime;
     if (books.has(key)) throw invalid;
+    const symbols = aliases(book.symbols);
+    const locations = new Map<string, Original>();
+    if (Object.hasOwn(book, "locations")) {
+      const entries = book.locations;
+      if (!Array.isArray(entries) || entries.length > 256) throw invalid;
+      for (const entry of entries) {
+        if (!Array.isArray(entry) || entry.length !== 4) throw invalid;
+        const [symbol, reported, artifact, line] = entry;
+        if (
+          !symbols.has(symbol) ||
+          !validLine(reported) ||
+          !validLabel(artifact) ||
+          !validLine(line)
+        )
+          throw invalid;
+        const position = symbol + "/" + reported;
+        if (locations.has(position)) throw invalid;
+        locations.set(position, { artifact, line });
+      }
+    }
     books.set(key, {
-      symbols: aliases(book.symbols),
+      symbols,
+      locations,
       logs: aliases(book.logs),
     });
   }
@@ -85,6 +126,7 @@ type Cause = Pick<Event, "at" | "operation" | "runtime"> & {
   symbol: number | null;
   label: string | null;
   line: number | null;
+  original?: Original;
 };
 type Occurrence = {
   operation: number;
@@ -93,7 +135,12 @@ type Occurrence = {
   at: number;
   release: string;
   trace?: string;
-  frames: { symbol: number; line: number; label: string | null }[];
+  frames: {
+    symbol: number;
+    line: number;
+    label: string | null;
+    original?: Original;
+  }[];
 };
 type Group = {
   id: string;
@@ -371,6 +418,10 @@ export function diagnostics(
         fault: cause.fault,
         symbol,
         line,
+        original:
+          symbol === null
+            ? undefined
+            : book?.locations.get(symbol + "/" + line),
         label: symbol === null ? null : (book?.symbols.get(symbol) ?? null),
       });
       current = cause;
@@ -480,6 +531,7 @@ export function diagnostics(
           frames: row.frames.map(([symbol, line]) => ({
             symbol,
             line,
+            original: book?.locations.get(symbol + "/" + line),
             label: book?.symbols.get(symbol) ?? null,
           })),
         });

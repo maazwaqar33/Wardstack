@@ -77,6 +77,10 @@ const books: DiagnosticWindow["books"] = ["2.7.3", "2.8.0"].flatMap(
         [12, "renderSummary"],
         [13, "submitOrder"],
       ],
+      locations: [
+        [11, 42, "Pricing", release === "2.7.3" ? 72 : 91],
+        [12, 108, "Summary", 38],
+      ],
       logs: [[17, "missingCurrency"]],
     },
     {
@@ -90,6 +94,7 @@ const books: DiagnosticWindow["books"] = ["2.7.3", "2.8.0"].flatMap(
         [25, "computeTotals"],
         [26, "formatResponse"],
       ],
+      locations: [[25, 64, "Totals", 122]],
       logs: [],
     },
     {
@@ -611,6 +616,13 @@ function Occurrences({
                         {" "}
                         · {cause.label ?? "Symbol " + cause.symbol} · Line{" "}
                         {cause.line}
+                        {cause.original && (
+                          <>
+                            {" "}
+                            · {cause.original.artifact} line{" "}
+                            {cause.original.line}
+                          </>
+                        )}
                       </>
                     )}
                   </small>
@@ -624,10 +636,17 @@ function Occurrences({
       <h3>Stack trace</h3>
       {event.frames.length ? (
         <ol className="ah-stack">
-          {event.frames.map(({ symbol, line, label }, i) => (
+          {event.frames.map(({ symbol, line, label, original }, i) => (
             <li key={i}>
               <code>{label ?? "Symbol " + symbol}</code>
-              <span>Line {line}</span>
+              <span>
+                {original && (
+                  <strong>
+                    {original.artifact} line {original.line} ·{" "}
+                  </strong>
+                )}
+                Reported line {line}
+              </span>
             </li>
           ))}
         </ol>

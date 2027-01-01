@@ -440,6 +440,18 @@ Use `await inbox.issues(after)` with zero or the previous page's final sequence 
 
 The journal holds up to 10,000 groups and 32 history entries per group with an omitted count. Raw event expiry leaves issue summaries in place. At capacity new groups require a new approved journal. Preserve both journals according to retention and hold rules. Cross-deployment reconciliation, operator directories and the owner-facing issue service are separate work.
 
+## Private release frame mapping
+
+In **App health → Checkout**, the sample stack shows approved artifact aliases and original lines alongside the reported lines. The first frame of a linked cause uses its own runtime. The issue grouping key, frame order and event payload stay unchanged.
+
+To resolve frames in [local diagnostics](#inspect-traces-and-profiles), include an optional `locations` array in a release and runtime book. Each entry contains the numeric symbol, reported line, reviewed artifact alias and original line in that order.
+
+```json
+{"runtime":"browser","release":"1.0.0","symbols":[[41,"runJob"]],"logs":[],"locations":[[41,19,"Worker",63]]}
+```
+
+Use up to 256 unique symbol and reported-line pairs per book. Symbols must be declared in the same book. Lines range from 1 to 10,000,000. Artifact aliases use the symbol label rules. Keep a mapping only when the project, environment, runtime and release identify one immutable build and the reported position is unambiguous. Omit uncertain entries. Unknown positions keep the reported line. Never include source, file paths, URLs or raw source maps. Treat the local policy and report as private.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
@@ -460,7 +472,7 @@ Reviewed 1 January 2027 against this guide and the current observability package
 
 | ID and workflow | Minimum input and boundary | Current evidence and remaining work | Acceptance check |
 | --- | --- | --- | --- |
-| B01 · Error grouping | Fault category, operation, runtime and numeric frames. Exclude messages, source and locals. | Local [grouping](../packages/observability/index.ts) and [explicit local causes](#occurrence-causes-and-breadcrumbs). Private release artifact mapping remains open. | Repeat a fault across builds. Verify group identity, unknown symbols and frame order. |
+| B01 · Error grouping | Fault category, operation, runtime and numeric frames. Exclude messages, source and locals. | Local [grouping](../packages/observability/index.ts) and [explicit local causes](#occurrence-causes-and-breadcrumbs). [Local frame mapping](#private-release-frame-mapping) accepts approved aliases. Managed artifact storage remains open. | Repeat a fault across builds. Verify group identity, unknown symbols and frame order. |
 | B02 · Issue ownership | Group, version, approved actor alias, state and coded note. Check permission per action. | Local [issue history](../packages/observability/issues.mjs) and [sample cross-release review](#issue-review-across-releases). Local merges are supported. Shared review and cross-deployment reconciliation remain open. | Resolve then receive a later occurrence. Verify reopening, history and stale edit rejection. |
 | B03 · Impact and releases | Deployment markers, release, time and outcome counts. User and session counts need separate permission. | Local diagnostics and [release health comparison](#release-health-comparison) with synthetic denominators. Adoption and approved live aggregates are open. | Compare two releases with different traffic and missing intervals. Do not imply a rate without a denominator. |
 | B04 · Traces and slow calls | Random trace reference, numeric operation, category and elapsed time. Exclude query values and arguments. | Local [diagnostics](../packages/observability/diagnostics.ts) and [service timing](#service-relationships-and-latency) from explicit parents. See [slow database calls](#operational-signals). | Correlate a render, request, database call and fault. Keep unrelated traces separate. |

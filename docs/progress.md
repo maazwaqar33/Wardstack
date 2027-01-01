@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `main`.
 
-**Current handoff · [3.04d, privilege recovery checks](#privilege-recovery-checks--2-january-2027).** Next development item is 2.22a, private release frame mapping for application errors. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.22a, private release frame mapping](#private-release-frame-mapping--2-january-2027).** Next development item is 2.22b, summarizing mapping gaps by release and runtime. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -102,6 +102,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.20b · [Quarantine review and exception previews](application-health.md#quarantine-review-and-exception-previews) | Implemented, acceptance pending | Preview a held item decision with a reason, revision, expiry and independent review requirements. |
 | 2.21a · [Adapter health and measurement readiness](application-health.md#adapter-health-and-measurement-readiness) | Implemented, acceptance pending | Reconcile sender counters and summarize optional aggregate SDK overhead, redaction and navigation measurements. |
 | 2.21b · Runtime measurements | Deferred | Benchmark SDK overhead, redaction, loss and interaction cost after implementation. |
+| 2.22a · [Private release frame mapping](application-health.md#private-release-frame-mapping) | Implemented, acceptance pending | Match error and cause positions to reviewed release aliases and original lines in local diagnostics. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -564,6 +565,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Private release frame mapping · 2 January 2027
+
+Milestone 2.22a adds exact per-release frame lookups to the local report and App health sample. No source or paths are imported. During acceptance compare two releases with the same emitted position, an unknown position, a linked cause and a duplicate mapping. Artifact approval and shared storage remain open.
+
+Next development item is 2.22b, summarizing mapping gaps by release and runtime.
 
 ## Privilege recovery checks · 2 January 2027
 
