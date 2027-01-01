@@ -126,6 +126,14 @@ The reader takes compact JSON lines from the adapters. Each line must end with a
 
 Input order breaks ties between equal timestamps. Each accepted row counts once. Do not concatenate overlapping exports. The report covers only the supplied batch. The reader has no persisted issue lifecycle, automatic probing, runtime sampler, network listener or live dashboard connection. See [progress](progress.md) for remaining work.
 
+## Uptime and job schedule controls
+
+With **All releases** selected, open **Uptime checks** or **Receipt worker** and choose **Edit schedule**. Change the interval, grace, timeout, notification destination, escalation delay and backup destination. Grace must be shorter than the interval. The two destinations must differ.
+
+Optionally pause notices for one maintenance window relative to the sample clock. Review the displayed start and end in local time and the recalculated status, outages, missed reports and notice counts. Maintenance preserves the recorded observations. Recovery notices follow the recipients of eligible alerts.
+
+**Apply to sample** confirms this schedule only. **Reset draft** restores defaults for review before applying. Cancel or close to discard. Changes last while the sample is mounted. The check cards continue to show recorded results. The schedule evaluates them against the chosen deadlines. No probes, job execution, background services or outbound messages are started.
+
 ## Evaluate passive schedules
 
 Open **Uptime checks** or **Receipt worker** with **All releases** selected to inspect missed check-ins, maintenance, outages and routing decisions. A release filter hides schedule analysis because filtering out another release can create artificial gaps.
@@ -298,7 +306,7 @@ Reviewed 1 January 2027 against the application health guide and the implementat
 
 | ID and workflow | Minimum input and boundary | Current evidence and remaining work | Acceptance check |
 | --- | --- | --- | --- |
-| C01 · Uptime and jobs | Approved operation, schedule, grace, duration, outcome and maintenance intervals. | Local [passive monitor evaluation](#evaluate-passive-schedules). Managed schedules and notification handoff remain open. | Simulate a missed check, planned maintenance, escalation and recovery. Distinguish unknown coverage. |
+| C01 · Uptime and jobs | Approved operation, schedule, grace, duration, outcome and maintenance intervals. | Local [schedule editor](#uptime-and-job-schedule-controls) and [passive monitor evaluation](#evaluate-passive-schedules). Managed schedules and notification handoff remain open. | Simulate a missed check, planned maintenance, escalation and recovery. Distinguish unknown coverage. |
 | C02 · Search and dashboards | Scoped aggregates and validated filter definitions. Recheck access before each query. | Sample views and filters. Shared application dashboards, saved queries and export controls are open. | Switch deployments and confirm old data, cached counts and shortcuts disappear. |
 | C03 · Alerts and integrations | Bounded rule, approved destination alias and delivery result. No raw telemetry in notifications. | Local routing decisions. Phase 1 incident delivery is separate. Application delivery and integrations are open. | Deduplicate repeated failures, simulate a failed route and verify one recovery alert. |
 | C04 · Administration | Membership, roles, scope, quotas and audit metadata. Restrict administrative changes to approved actors. | Open for application projects. Installation roles alone do not grant app data access. | Revoke one project, verify other scopes remain independent and review audit entries. |

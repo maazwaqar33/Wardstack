@@ -26,6 +26,7 @@ import {
   type ReplayStep,
 } from "../../../packages/observability/diagnostics";
 import { ProjectSetup } from "./ProjectSetup";
+import { ScheduleEditor, defaultSchedule, routes } from "./ScheduleEditor";
 import { OperationalSignals } from "./OperationalSignals";
 import "./health.css";
 
@@ -789,11 +790,7 @@ function samples(now: number) {
   return { rows, links, observations, readings };
 }
 const minute = 60000;
-const routes: Record<number, string> = {
-  1: "Operations",
-  2: "On call",
-  3: "Billing",
-};
+
 const causes = {
   missed: "Missed check-in",
   failure: "Failed check",
@@ -802,38 +799,16 @@ const causes = {
 const actions = { open: "Notify", escalate: "Escalate", recover: "Recovery" };
 
 function CheckSchedule({
-  kind,
+  policy,
   events,
   now,
+  apply,
 }: {
-  kind: "uptime" | "job";
+  policy: MonitorPolicy;
   events: Event[];
   now: number;
+  apply: (next: MonitorPolicy) => void;
 }) {
-  const policy: MonitorPolicy =
-    kind === "job"
-      ? {
-          kind,
-          operation: 5,
-          intervalMs: 60 * minute,
-          graceMs: 5 * minute,
-          timeoutMs: 10000,
-          route: 3,
-          escalateMs: 30 * minute,
-          escalateRoute: 2,
-          maintenance: [],
-        }
-      : {
-          kind,
-          operation: 4,
-          intervalMs: 15 * minute,
-          graceMs: 2 * minute,
-          timeoutMs: 2500,
-          route: 1,
-          escalateMs: 15 * minute,
-          escalateRoute: 2,
-          maintenance: [[now - 50 * minute, now - 35 * minute]],
-        };
   const monitor = reliability(events, {
     project: 1,
     environment: "production",
@@ -842,7 +817,15 @@ function CheckSchedule({
   }).monitors[0];
   return (
     <section className="ah-schedule" aria-label="Schedule and outage history">
-      <h3>Schedule · {monitor.status}</h3>
+      <div className="ah-tools">
+        <h3>Schedule · {monitor.status}</h3>
+        <ScheduleEditor
+          policy={policy}
+          events={events}
+          now={now}
+          apply={apply}
+        />
+      </div>
       <p>
         Every {policy.intervalMs / minute} min · {policy.graceMs / minute} min
         grace · {policy.timeoutMs / 1000}s timeout
@@ -852,6 +835,10 @@ function CheckSchedule({
           Maintenance {stamp(start)} – {stamp(end)}
         </p>
       ))}
+      <p>
+        {routes[policy.route]} · Escalate to {routes[policy.escalateRoute]}{" "}
+        after {policy.escalateMs / minute} min
+      </p>
       {monitor.outages.length === 0 ? (
         <p>No outages recorded</p>
       ) : (
@@ -1006,6 +993,10 @@ export default function Health({ period }: { period: number }) {
     null,
   );
   const [now] = useState(Date.now);
+  const [schedules, configure] = useState(() => ({
+    job: defaultSchedule("job", now),
+    uptime: defaultSchedule("uptime", now),
+  }));
   const [release, setRelease] = useState("");
   const [environment, setEnvironment] = useState("production");
   const [selected, pick] = useState("");
@@ -1239,7 +1230,22 @@ export default function Health({ period }: { period: number }) {
               {release ? (
                 <p>Choose All releases to review schedule gaps.</p>
               ) : (
-                <CheckSchedule kind={details} events={events} now={now} />
+                <CheckSchedule
+                  key={details}
+                  policy={schedules[details]}
+                  events={events}
+                  now={now}
+                  apply={(next) => {
+                    configure((previous) => ({
+                      ...previous,
+                      [next.kind]: next,
+                    }));
+                    announce(
+                      operations[next.operation] +
+                        " schedule updated for this sample.",
+                    );
+                  }}
+                />
               )}
               <h3>Recent observations</h3>
               {checks.slice(0, 5).map(
