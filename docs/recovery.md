@@ -23,6 +23,24 @@ Minute starts use UTC epoch seconds divisible by 60. Report 1–44,640 minutes, 
 
 Record sustained evidence and a concrete unmet capacity or resilience objective before proposing distribution. Document simpler alternatives and the cost of recovery. A short package trial or a completed report alone cannot authorize a topology change.
 
+## Disconnected delivery reconciliation
+
+Build `go build -o bin/reconcile ./cmd/reconcile`. Run `bin/reconcile < "$PRIVATE_MANIFEST"` on the trusted operator host. Use approved, de-identified queue and receiver manifests for the same observation window. The command cannot access agent storage or issue acknowledgments. Agent status counts alone are insufficient. No automatic manifest publisher or inter-site transport is included.
+
+Use WQR1 with plain unsigned decimal fields and no header labels, quoting, leading zeros or spaces. Choose one workspace and a positive window alias. Declare each stream before its observations. Replace the final line's first field with sent, pending, quarantined or receipt.
+
+```text
+WQR1,workspace,window,numberOfStreams
+queue,workspace,window,location,source,generation,firstSequence,expectedCount,refusedCount
+state,workspace,window,location,source,generation,sequence,eventAlias
+```
+
+- Use positive numeric aliases. Change generation after a queue reset or enrollment rotation. Supply the expected contiguous sequence range independently of observed rows. Report refused attempts outside the sequence range. Zero expected items requires at least one refusal.
+- For each sequence, provide exactly one final sender state (sent, pending or quarantined) and any observed receiver receipts. Use the same private event-and-revision mapping on both sides across all sites. Never supply credentials, real event identifiers, payloads or hostnames.
+- Maximum 8 MiB, 256 streams, 50,000 expected items and 150,256 lines after the header. Invalid structure, undeclared streams, out-of-range sequences and mixed workspace or window values reject the report. Observation order within declared streams is immaterial.
+
+Only sent plus a matching receipt counts as acknowledged. The contiguous count stops at the first unresolved sequence even when newer observations arrived first. Missing evidence, confirmations still pending at the sender, quarantined rows, refused additions and conflicting aliases require review. A reused alias across sequences, duplicate sender states or a receipt for a quarantined item is a conflict. Repeated matching receipts are counted separately and never advance coverage twice. Compare the declared streams with the independent site inventory. A successful exit indicates that the report was produced. Inspect `review_required` before deciding how to investigate. Never delete or resend a sample on this evidence alone.
+
 ## Restoring duplicate incident groups
 
 From migrations 041–042, backups include scoped links and reciprocal history. Restore with the matching build. Restore checks the group limit of 20 duplicates and rejects nested links, cycles and self-links. Each case retains its own closing date. Expiring either endpoint removes the current link. Expiring a primary leaves surviving members independent. The surviving case keeps its own decision history, including the other ID and reviewed version, until its own expiry. Linking does not copy observations or extend retention.
