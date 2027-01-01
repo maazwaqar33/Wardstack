@@ -26,6 +26,7 @@ import {
   type ReplayStep,
 } from "../../../packages/observability/diagnostics";
 import { ProjectSetup } from "./ProjectSetup";
+import { IssueFeedback, useIssueFeedback } from "./IssueFeedback";
 import {
   ServiceSummary,
   serviceName,
@@ -867,11 +868,15 @@ function sampleReviews(rows: Event[], now: number): Record<string, Review> {
 
 function ReviewContext({
   review,
+  feedback,
+  scope,
   releases,
   release,
   select,
 }: {
   review?: Review;
+  feedback: ReturnType<typeof useIssueFeedback>;
+  scope: string;
   releases: Diagnostics["groups"][number]["releases"];
   release: string;
   select: (value: string) => void;
@@ -895,6 +900,7 @@ function ReviewContext({
             v{r.release} ({r.count})
           </button>
         ))}
+        <IssueFeedback key={scope} scope={scope} store={feedback} />
       </div>
       {review && (
         <details className="ah-review">
@@ -933,6 +939,7 @@ export default function Health({ period }: { period: number }) {
     null,
   );
   const [now] = useState(Date.now);
+  const feedback = useIssueFeedback();
   const [schedules, configure] = useState(() => ({
     job: defaultSchedule("job", now),
     uptime: defaultSchedule("uptime", now),
@@ -1296,6 +1303,10 @@ export default function Health({ period }: { period: number }) {
                   <ReviewContext
                     key={issue.id}
                     review={decisions[issue.id]}
+                    scope={[scopeWindow.project, environment, issue.id].join(
+                      "/",
+                    )}
+                    feedback={feedback}
                     releases={affected.releases}
                     release={release}
                     select={(value) => {

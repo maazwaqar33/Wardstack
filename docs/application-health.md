@@ -151,6 +151,12 @@ For a private offline batch, prepend one compact JSON policy line, then run `nod
 
 The optional `reliability` result includes the current state, missed counts, outage history and deterministic notice IDs. Evaluation uses only the supplied batch. Keep the full episode and the same policy when comparing repeated runs. Nothing is sent, scheduled in the background or persisted across invocations.
 
+## Coded application feedback
+
+Choose **Add feedback** alongside the release buttons in an issue. Select a category, review the retention notice and explicitly agree before saving. Changing the category clears consent. Closing an unsaved draft discards it. Choose the saved category to review the expiry or **Remove feedback** to withdraw it.
+
+The sample keeps one category per project, environment and issue group across releases, plus its expiry time. Up to 20 entries remain in memory for 15 minutes or until App health unmounts. Expired entries are excluded from view and removed on the expiry timer or when the page resumes. No free text, uploads, contact details, persistent storage or external delivery are involved. A shared workflow would still need access checks, deletion records and retention enforcement.
+
 ## Issue review across releases
 
 In **App health**, select the browser **Checkout** error. Its sample history contains a resolution followed by a new occurrence in v2.8.0. Open **Review history** to see both. A later observation of the same group reopens it in the example. Manually resolving and reopening records a reviewer decision instead. Assignment leaves the regression indicator in place.
@@ -306,7 +312,7 @@ Reviewed 1 January 2027 against the application health guide and the implementat
 | B06 · Profiling | Numeric stacks, sample weights, interval and mode. Require separate sampling approval. | Sample flame graph and call tree with local aggregation. Runtime samplers and continuous overhead controls are open. | Compare self and inclusive time, recursion and unknown frames against a known stack. |
 | B07 · Interaction context | Explicit consent, trace, numeric action and timing. Separate capture and review permission. | Local [action history](#review-a-short-action-history) and sample playback. Real session recording remains disabled. | Withdraw consent mid-session. Check deletion, expiry and denial of unauthorized review. |
 | B08 · Frontend performance | Approved page code, paint, interaction and layout measurements. Exclude URLs, selectors and text. | Local [Web Vitals comparison](#web-vitals-by-release). Browser measurement integration remains open. | Use a slow synthetic route and verify missing readings stay unknown. |
-| B09 · User feedback | Optional issue reference and coded feedback. Require consent and retention limits. | Open. Avoid free text, uploads and contact fields by default. | Decline consent, then submit a coded report and exercise deletion. |
+| B09 · User feedback | Optional issue reference and coded feedback. Require consent and retention limits. | Local [feedback with removal and expiry](#coded-application-feedback). Shared storage and governance remain open. | Decline consent, then submit a coded report and exercise deletion. |
 
 ### Reliability and administration
 
