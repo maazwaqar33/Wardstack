@@ -6,7 +6,7 @@ Last reviewed 1 January 2027. **Phases 1 and 2 are in development.** Module test
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current module · Network monitoring.** The latest implementation is [2.18a](#monitor-only-network-summaries--1-january-2027). **Next proposed implementation · [2.19a, traffic and availability review](#pick-up-219a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
+**Current module · Network monitoring.** The latest implementation is [2.19a](#traffic-and-availability-review--1-january-2027). **Next proposed implementation · [2.20a, mail authentication and reports](#pick-up-220a).** Module acceptance remains deferred. The owner console uses stored records. The dashboard still uses sample data.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -97,18 +97,19 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.16a · [Remediation evidence and owner status](application-health.md#remediation-evidence-and-owner-status) | Implemented, acceptance pending | Inspect owner, release, reported change and independent verification evidence for reviewed records. |
 | 2.17a · [Approved report coverage](application-health.md#approved-report-coverage) | Implemented, acceptance pending | Review website, API and container coverage by release, owner, approved source and evidence freshness. |
 | 2.18a · [Monitor-only network summaries](application-health.md#monitor-only-network-summaries) | Implemented, acceptance pending | Inspect hourly gateway, firewall, DNS, VPN and network totals with independent coverage and a gaps filter. |
-| 2.19a · Traffic and availability review | Proposed next | Compare traffic peaks against prior observations, expected busy periods and service availability before any policy change. |
+| 2.19a · [Traffic and availability review](application-health.md#traffic-and-availability-review) | Implemented, acceptance pending | Review expected and unexpected gateway peaks alongside hourly service check outcomes. |
+| 2.20a · Mail authentication and reports | Proposed next | Summarize approved mail gateway authentication results and impersonation reports using coded metadata only. |
 
 ### Where to continue
 
 When testing resumes, complete 1.32d against the [owner API](incidents.md#owner-api), [batch handlers](../internal/access/bulk_decisions.go) and [decision UI](../apps/web/src/BulkDecisions.tsx). Include [grouping and recovery checks](#duplicate-incidents--30-december-2026) in that run.
 
-### Pick up 2.19a
+### Pick up 2.20a
 
-1. Build on [network summaries](application-health.md#monitor-only-network-summaries) and passive service checks.
-2. Use complete prior intervals from the same source. Explain the baseline and show gaps when evidence is insufficient.
-3. Distinguish expected peaks, unexpected changes and failed checks. Preserve visibility during approved busy periods.
-4. Keep recommendations read-only. Update the guide and both trackers. Defer acceptance.
+1. Use approved gateway metadata and the [integration boundaries](integrations.md). No mailbox access or message content.
+2. Group SPF, DKIM and DMARC results separately with explicit unknown counts. Keep gateway outcomes and human reports distinct.
+3. Provide a direct way to review and flag a synthetic item with an approved reason. Show duplicate reports without adding duplicates.
+4. Update the guide and handoff. Leave quarantine review for 2.20b and defer runtime checks.
 
 | Area | Entry point |
 | --- | --- |
@@ -175,7 +176,8 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 1 January 2027 | `ui/accessible-incident-review` | [`0b8bcc7`](https://github.com/maazwaqar33/Wardstack/commit/0b8bcc7a941835aece07123cc95b4a404d77df19) → [`b8ffb42`](https://github.com/maazwaqar33/Wardstack/commit/b8ffb4229575e1b58c7783bcfaa3bfc5a849f69a) | [2.15a](#reviewed-advisory-records--1-january-2027) adds bounded offline reviewer records and a sample revision preview. No incoming branch changes. | Local report reader and sample web view. Checks under Phase 2 module review. Follow-up in [2.16a](#remediation-evidence-and-owner-status--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`cd598ec`](https://github.com/maazwaqar33/Wardstack/commit/cd598ec5026bde890cd80b72e30ba01ce82d03ce) → [`10828a9`](https://github.com/maazwaqar33/Wardstack/commit/10828a9f65493297c5fa756762323aa881c569a4) | [2.16a](#remediation-evidence-and-owner-status--1-january-2027) adds revision-bound remediation evidence to local report review. No incoming branch changes. | Local reader and synthetic examples. Checks under Phase 2 module review. Follow-up in [2.17a](#approved-report-coverage--1-january-2027). |
 | 1 January 2027 | `ui/accessible-incident-review` | [`ff3bb2c`](https://github.com/maazwaqar33/Wardstack/commit/ff3bb2ce672cc7b779eef93a8014b82d1a8ee4f4) → [`800f774`](https://github.com/maazwaqar33/Wardstack/commit/800f774165beb4a7496d5949712f1ae400054e17) | [2.17a](#approved-report-coverage--1-january-2027) shows approved report coverage and evidence gaps in Compare releases. No incoming branch changes. | Local reader and sample release panel. Checks under Phase 2 module review. Follow-up in [2.18a](#monitor-only-network-summaries--1-january-2027). |
-| 1 January 2027 | `ui/accessible-incident-review` | [`e25a4e0`](https://github.com/maazwaqar33/Wardstack/commit/e25a4e0879c3909cbb598a48952bbe6198220311) → [`45f066f`](https://github.com/maazwaqar33/Wardstack/commit/45f066f0830013e6fb4821a97f34455dbc88fffe) | [2.18a](#monitor-only-network-summaries--1-january-2027) adds service-level network summaries to App health. No incoming branch changes. | Sample web view and local aggregation. Checks under Phase 2 module review. Next proposal is [traffic and availability review](#pick-up-219a). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`e25a4e0`](https://github.com/maazwaqar33/Wardstack/commit/e25a4e0879c3909cbb598a48952bbe6198220311) → [`45f066f`](https://github.com/maazwaqar33/Wardstack/commit/45f066f0830013e6fb4821a97f34455dbc88fffe) | [2.18a](#monitor-only-network-summaries--1-january-2027) adds service-level network summaries to App health. No incoming branch changes. | Sample web view and local aggregation. Checks under Phase 2 module review. Follow-up in [2.19a](#traffic-and-availability-review--1-january-2027). |
+| 1 January 2027 | `ui/accessible-incident-review` | [`e1e8ee0`](https://github.com/maazwaqar33/Wardstack/commit/e1e8ee08bd173198aa677c5e3a4801f8f7534f77) → [`d88d6fa`](https://github.com/maazwaqar33/Wardstack/commit/d88d6fa2a137d992b45ccb4e90612d9455ea4e08) | [2.19a](#traffic-and-availability-review--1-january-2027) adds read-only gateway peak and uptime comparison. No incoming branch changes. | Sample web view and local aggregation. Checks under Phase 2 module review. Next proposal is [mail authentication and reports](#pick-up-220a). |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -197,7 +199,7 @@ A check means the specific result described was demonstrated. An unchecked box m
 
 ## What to do first
 
-1. **Developers** continue with [traffic and availability review](#pick-up-219a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
+1. **Developers** continue with [mail authentication and reports](#pick-up-220a). Keep the overview on sample data pending integration approval. Finish permission and retention controls before enabling additional data sources. For application health, prioritize authenticated intake, durable issue history and access-controlled evidence.
 2. **After implementation**, run the module sequence below with synthetic data. Record the build, results and failures per module. Repeat affected modules after repairs, then run the combined workflow. The owner can review the [sample workflows](preview.md) without credentials.
 3. **Before the release rehearsal**, choose a disposable Linux host, two physical authenticators, an approved test mailbox or internal mail sink, an isolated webhook receiver, a recovery operator, retention periods and recovery objectives. Keep keys and credentials on that host. Confirm supported Linux versions and the channels for release signing and private disclosure.
 4. **At each phase boundary**, attach the evidence, limitations and owner decision here. Continue isolated work in the active phase while hardware or approvals are pending. Do not mark a manual check complete based on a simulation.
@@ -220,7 +222,7 @@ Every entry below awaits a run against the updated build. Earlier demonstrations
 | 6 | 2A · Adapter and intake | [Monitoring coverage](application-health.md#application-monitoring-coverage), [policy preview, browser and React capture, PHP policies and Node journals](application-health.md) with per-operation grants, bounded writes, retry and duplicate handling | Verify consent, mixed scope rejection, disk pressure, restart, receipt loss, deletion and service revocation |
 | 7 | 2B–2C · Diagnostics | Local encrypted issue summaries, sample cross-release review, release codebooks, Web Vitals, occurrence trends, reported causes, breadcrumbs, service timing, operational metrics, timelines, flame graphs and an action-only replay example | Review merge conflicts, regressions, missing spans, sampling bias, denied viewers and expiry. Automated CPU sampling and cross-release issue management remain open |
 | 8 | 2D · Reliability | Passive deadlines, schedule editor, saved service views, feedback expiry, threshold and routing previews | Verify conflicts, repeated reports and delivery handoff before connecting a route |
-| 9 | 2E · Approved integrations | [Release inventory](application-health.md#application-dependency-inventory), [reviewed reports](application-health.md#reviewed-advisory-records) plus [remediation evidence](application-health.md#remediation-evidence-and-owner-status) with [report coverage](application-health.md#approved-report-coverage) and [network summaries](application-health.md#monitor-only-network-summaries) | Implement and review authorized inputs separately before combined acceptance |
+| 9 | 2E · Approved integrations | [Release inventory](application-health.md#application-dependency-inventory), [reviewed reports](application-health.md#reviewed-advisory-records) plus [remediation evidence](application-health.md#remediation-evidence-and-owner-status) with [report coverage](application-health.md#approved-report-coverage) and [network summaries](application-health.md#monitor-only-network-summaries) with [peak review](application-health.md#traffic-and-availability-review) | Implement and review authorized inputs separately before combined acceptance |
 
 ### Evidence recorded before testing was deferred
 
@@ -480,6 +482,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Pending | Pending | Waiting for Phase 2 |
 | 4 | Pending | Pending | Waiting for Phase 3 |
 | 5 | Pending | Pending | Waiting for Phase 4 |
+
+## Traffic and availability review · 1 January 2027
+
+Milestone 2.19a adds [traffic and availability review](application-health.md#traffic-and-availability-review). The comparison excludes incomplete and planned hours from its baseline. A planned peak keeps its failed checks visible. The sample neither sends notices nor applies policy.
+
+Acceptance remains deferred under Phase 2 module review. Cover missing history, zero baselines, planned periods, timing boundaries, repeated check-ins and changing timeouts. Verified totals are unchanged.
 
 ## Monitor-only network summaries · 1 January 2027
 
