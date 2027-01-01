@@ -80,4 +80,21 @@
 .case-evidence [data-relation="gap"] > div::before { background: #d88413; }
 .modal .case-evidence p { margin: 3px 0; font-size: inherit; }
 .case-caution { color: #945000; }
+.case-behavior {
+  margin: 12px 0;
+  padding: 12px;
+  background: var(--soft);
+  border-radius: 9px;
+}
+.case-behavior strong { color: var(--text); }
+.modal .case-behavior dl { margin: 10px 0 0; }
+.case-behavior dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  border-top: 1px solid var(--border);
+  padding: 6px 0;
+}
+.case-behavior dd { margin: 0; font-variant-numeric: tabular-nums; }
 [data-theme="dark"] .case-caution { color: #ffca87; }

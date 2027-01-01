@@ -216,6 +216,14 @@ In the sample **Incidents** list, open an incident title and expand **Evidence t
 
 The [sample correlator](../apps/web/src/caseEvidence.ts) uses explicit workspace, location, asset and incident references within a fixed UTC interval. It orders observations by time, receipt and stable reference. Repeated source and event references within a domain are rejected. Only the original trigger and explicitly supporting records count toward source agreement. Context and nearby timestamps never establish cause. The overview remains synthetic. Real intake, trusted links, clock reconciliation, source authorization and recovery exercises remain pending.
 
+## Behavior and reviewed context
+
+Open **Evidence timeline** on one of the five newest sample incidents. The [comparison](../apps/web/src/behaviorContext.ts) displays a five-minute observation alongside two separate sets of seven comparable intervals for the same sample asset and metric. Routine activity and planned work have independent medians. Each needs five or more complete observations. Missing readings remain unknown. A median of zero produces no ratio.
+
+**INC-1047** reports 400 MiB against a routine median of 100 MiB and a planned transfer median of 400 MiB. Confirm the actual job before drawing conclusions. **INC-1048** illustrates a zero routine baseline and expired review. **INC-1045** lacks sufficient routine history. **INC-1044** has no complete current heartbeat count.
+
+**Review basis** shows the source register, reference, reviewer, review time and expiry. Context is evaluated at the timeline cutoff and limited to the explicit workspace, location, asset and incident. Expired, conflicting or clock-uncertain context cannot explain away an incident. The comparison has no effect on decisions, routing or severity. External intelligence, provenance verification, precision and drift evaluation against representative workloads remain open.
+
 ## Preview a response
 
 On the sample overview select **Preview response** on a critical row. Other active cases offer **Response preview** inside incident details. Try the first two rows to compare a protected service account with a hypothetical 15-minute watch. The sample illustrates potential workflows using local examples only.

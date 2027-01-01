@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { History } from "lucide-react";
+import { BehaviorSummary } from "./BehaviorSummary";
 import { domains, sampleTimeline, type Domain } from "./caseEvidence";
 import type { Incident } from "./data";
 import "./caseTimeline.css";
@@ -37,6 +38,7 @@ export function CaseTimeline({ item }: { item: Incident }) {
           Sample · {new Date(data.scope.from).toISOString().slice(0, 10)} UTC ·
           From five minutes before the signal until one minute after.
         </p>
+        <BehaviorSummary data={data} />
         <label>
           Evidence source
           <select
