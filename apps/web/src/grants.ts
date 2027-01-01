@@ -93,9 +93,24 @@ function membership(before: Set<string>, after: Set<string>) {
 }
 
 export function compare(before: string, after: string, scope: Scope) {
-  const a = parseSnapshot(before, scope),
-    b = parseSnapshot(after, scope);
-  if (a.source !== b.source || a.time >= b.time) throw invalid();
+  return compareSnapshots(
+    parseSnapshot(before, scope),
+    parseSnapshot(after, scope),
+  );
+}
+
+export function compareSnapshots(
+  a: Snapshot,
+  b: Snapshot,
+  adminGroups?: Set<string>,
+) {
+  if (
+    a.workspace !== b.workspace ||
+    a.location !== b.location ||
+    a.source !== b.source ||
+    a.time >= b.time
+  )
+    throw invalid();
   const items: Change[] = [];
   const ids = new Set([...a.accounts.keys(), ...b.accounts.keys()]);
   for (const id of ids) {
@@ -144,6 +159,22 @@ export function compare(before: string, after: string, scope: Scope) {
       if (!details.length) continue;
       elevated = prev.admin === "no" && next.admin === "yes";
       uncertain ||= prev.admin === "unknown" || prev.status === "unknown";
+    }
+    if (adminGroups) {
+      const memberships = (entry?: Account) =>
+        entry
+          ? [...entry.groups]
+              .filter((group) => adminGroups.has(group))
+              .sort()
+              .join(", ") || "None"
+          : "Unobserved";
+      const before = memberships(prev),
+        after = memberships(next);
+      if (
+        before !== after &&
+        ((before !== "None" && prev) || (after !== "None" && next))
+      )
+        details.unshift("Administrative groups · " + before + " → " + after);
     }
     items.push({ id, summary, details, elevated, uncertain });
   }

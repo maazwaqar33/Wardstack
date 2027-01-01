@@ -154,6 +154,14 @@ The [WSD1 reader](../apps/web/src/directorySnapshot.ts) uses the same ASCII, ID,
 
 Each identity and each supplied local link must be unique. Resolve multi-account relationships outside this one-to-one comparison. Equal numeric aliases alone never establish a link. The file readers validate structure and scope only. They do not authenticate an exporter, store account data on a server, schedule reads or modify access.
 
+### Account history and service ownership
+
+Under **Directory and local accounts**, select **Compare with earlier exports**. Add the preceding WSD1 and WSA1 files and enter 1–64 unique comma-separated group aliases from the approved administrative group list for that local source. Use the same alias mapping and group definitions throughout the interval. Each earlier timestamp must precede its own current export. Confirm all four inputs and mappings together.
+
+Use **Changes** to compare directory owner, local link, type and state alongside local account changes. The two source clocks are independent. A service owner transition describes the directory record only. Administrative group membership and the explicit local admin flag are separate observations. Wardstack never derives effective privileges from group names or membership. A dash means no link or owner was supplied. An unobserved record in partial coverage cannot confirm a removal or addition. Use **Needs review** for current gaps, even if no record changed.
+
+Changing any selection clears results and consent. **Clear files** or closing the panel also discards the earlier selections and group list. The same [permission and removal checklist](#permission-and-removal-checklist) applies to both pairs. No comparison history is retained after clearing.
+
 ### Compare Linux account snapshots
 
 Open **Access reviews → Compare Linux accounts**. The sample dashboard shows a built-in example. The owner console accepts two approved, de-identified files from the same source. Choose the earlier snapshot first, then the later one. Results appear automatically. **New admins** filters to confirmed additions or a change from no admin rights to admin rights. **Clear files** and closing the comparison discard the selected inputs and results.

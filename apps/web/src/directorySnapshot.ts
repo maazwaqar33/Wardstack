@@ -1,4 +1,11 @@
-import { maxSize, parseSnapshot, validAlias, type Scope } from "./grants";
+import {
+  compareSnapshots,
+  maxSize,
+  parseSnapshot,
+  validAlias,
+  type Scope,
+  type Change,
+} from "./grants";
 
 type Sources = Scope & { directory: string; local: string };
 type Identity = {
@@ -60,10 +67,96 @@ export function readDirectory(text: string, scope: Sources) {
   return { time, complete: coverage === "complete", identities, linked };
 }
 
+type Previous = { directory: string; local: string; adminGroups: string };
+
+function compareHistory(
+  scope: Sources,
+  directory: ReturnType<typeof readDirectory>,
+  local: ReturnType<typeof parseSnapshot>,
+  previous: Previous,
+) {
+  const earlier = readDirectory(previous.directory, scope);
+  if (earlier.time >= directory.time) throw invalid();
+  const aliases = previous.adminGroups.split(",").map((group) => group.trim());
+  const groups = new Set(aliases);
+  if (
+    !aliases.every(validAlias) ||
+    aliases.length > 64 ||
+    groups.size !== aliases.length
+  )
+    throw invalid();
+  const accounts = compareSnapshots(
+    parseSnapshot(previous.local, scope),
+    local,
+    groups,
+  );
+  const identities: Change[] = [];
+  for (const id of new Set([
+    ...earlier.identities.keys(),
+    ...directory.identities.keys(),
+  ])) {
+    const from = earlier.identities.get(id),
+      to = directory.identities.get(id);
+    const observed = to ?? from!;
+    const details: string[] = [];
+    let summary = observed.kind + " changed";
+    let uncertain = false;
+    if (!from || !to) {
+      uncertain = from ? !directory.complete : !earlier.complete;
+      summary = uncertain
+        ? "Incomplete directory coverage"
+        : from
+          ? "No longer listed"
+          : "Newly listed";
+      details.push(
+        (from ? "Previous" : "Current") +
+          " · " +
+          observed.kind +
+          " · " +
+          observed.status +
+          " · Local " +
+          observed.account +
+          " · Owner " +
+          observed.owner,
+      );
+    } else {
+      for (const [key, label] of [
+        ["owner", "Owner"],
+        ["account", "Local link"],
+        ["status", "Status"],
+        ["kind", "Type"],
+      ] as const) {
+        if (from[key] !== to[key])
+          details.push(label + " · " + from[key] + " → " + to[key]);
+      }
+      if (!details.length) continue;
+    }
+    uncertain ||= [from, to].some(
+      (item) =>
+        item &&
+        (item.account === "-" ||
+          item.owner === "-" ||
+          item.status === "unknown"),
+    );
+    identities.push({ id, details, summary, uncertain, elevated: false });
+  }
+  return {
+    directoryFrom: earlier.time,
+    localFrom: accounts.from,
+    adminGroups: aliases,
+    partial: accounts.partial || !earlier.complete || !directory.complete,
+    rows: [
+      ...identities.map((item) => ({ ...item, source: "Directory" })),
+      ...accounts.items.map((item) => ({ ...item, source: "Local" })),
+    ],
+  };
+}
+
 export function reconcileSources(
   scope: Sources,
   directoryText: string,
   localText: string,
+  previous?: Previous,
 ) {
   const directory = readDirectory(directoryText, scope);
   const local = parseSnapshot(localText, scope);
@@ -112,6 +205,9 @@ export function reconcileSources(
   }
   rows.sort((a, b) => Number(!!b.notes.length) - Number(!!a.notes.length));
   return {
+    history: previous
+      ? compareHistory(scope, directory, local, previous)
+      : undefined,
     directoryAt: directory.time,
     localAt: local.time,
     directory: scope.directory,
