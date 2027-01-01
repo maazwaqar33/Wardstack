@@ -10,7 +10,7 @@ import (
 )
 
 // SQL identifiers only come from this fixed list. The order also defines
-// the policy columns in a backup. Keep defaults aligned with migration 043.
+// the policy columns in a backup. Keep defaults aligned with migrations 043 and 046.
 type RetentionRule struct {
 	Table, Clock, Order string
 	DefaultDays         int
@@ -24,11 +24,12 @@ var retentionRules = [...]RetentionRule{
 	{"account_snapshots", "captured_at", "captured_at,id", 90},
 	{"inventory_decisions", "expires_at", "expires_at,source_id,revision", 180},
 	{"access_audit", "occurred_at", "occurred_at,id", 180},
+	{"privilege_history", "changed_at", "changed_at,directory_id,identity_id,version", 180},
 }
 
 func RetentionRules() [len(retentionRules)]RetentionRule { return retentionRules }
 
-const PolicyColumns = "policy_version,heartbeats_days,signal_gaps_days,incidents_days,review_history_days,account_snapshots_days,inventory_decisions_days,access_audit_days"
+const PolicyColumns = "policy_version,heartbeats_days,signal_gaps_days,incidents_days,review_history_days,account_snapshots_days,inventory_decisions_days,access_audit_days,privilege_history_days"
 
 type RetentionPolicy struct {
 	Version uint64         `json:"version,string"`

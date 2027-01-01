@@ -15,6 +15,7 @@ import {
 import { GrantReview } from "./GrantReview";
 import { IdentitySources } from "./IdentitySources";
 import { RoleReview } from "./RoleReview";
+import { PrivilegeReviews } from "./PrivilegeReviews";
 import { AccountSnapshots, type Approval } from "./AccountSnapshots";
 import type { Scope } from "./grants";
 import "./reviews.css";
@@ -339,6 +340,15 @@ export function AccessReviews(props: Source) {
             : "sample-roles"
         }
         scope={"scope" in props ? props.scope : undefined}
+      />
+      <PrivilegeReviews
+        key={
+          "scope" in props
+            ? "privileges/" + props.scope.workspace + "/" + props.scope.location
+            : "sample-privileges"
+        }
+        scope={"scope" in props ? props.scope : undefined}
+        expired={"expired" in props ? props.expired : undefined}
       />
       <h2 className="agent-schedule-title">Agent permissions</h2>
       <div className="review-meta">

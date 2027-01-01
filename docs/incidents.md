@@ -119,7 +119,7 @@ Blocked reviews keep collecting evidence. New matches can increase priority and 
 
 ### Upgrade for blocked review
 
-Stop affected services and [back up](recovery.md) with the installed build. Update the [migration grants](integrations.md#prepare-an-installation) on `incident_steps` and `incidents`. Run `bin/migrate` through 043 for the current build. Include the [retention upgrade](recovery.md#upgrade-to-policy-aware-retention). See the [duplicate grouping rollout](#duplicate-incidents) for the new table permissions. Migration 036 extends the decision actions and reason codes. Migration 037 extends the incident state. Both preserve existing enum positions. Follow the [assignment rollout](#scoped-assignment) for the additional grants. Deploy matching access, web, notification worker and archive builds together. Earlier workers omit blocked incidents from delivery and older archives require their matching build.
+Stop affected services and [back up](recovery.md) with the installed build. Update the [migration grants](integrations.md#prepare-an-installation) on `incident_steps` and `incidents`. Run `bin/migrate` through 046 for the current build. Include the [retention upgrade](recovery.md#upgrade-to-policy-aware-retention). See the [duplicate grouping rollout](#duplicate-incidents) for the new table permissions. Migration 036 extends the decision actions and reason codes. Migration 037 extends the incident state. Both preserve existing enum positions. Follow the [assignment rollout](#scoped-assignment) for the additional grants. Deploy matching access, web, notification worker and archive builds together. Earlier workers omit blocked incidents from delivery and older archives require their matching build.
 
 ## Duplicate incidents
 

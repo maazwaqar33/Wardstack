@@ -16,10 +16,10 @@ Use the private TLS settings in the installation guide. Point `WARDSTACK_DB_PASS
 
 | Account | Grants in the wardstack schema |
 | --- | --- |
-| wardstack_retention | SELECT and DELETE on heartbeats, signal_gaps, incidents, review_history, account_snapshots and inventory_decisions. SELECT, INSERT and DELETE on access_audit. SELECT, INSERT and UPDATE on retention_state. |
+| wardstack_retention | SELECT and DELETE on heartbeats, signal_gaps, incidents, review_history, privilege_history, account_snapshots and inventory_decisions. SELECT, INSERT and DELETE on access_audit. SELECT, INSERT and UPDATE on retention_state. |
 | wardstack_export | SELECT on workspace_id, location_id, source_id, event_id, received_at and observed_at in heartbeats. SELECT and INSERT on access_audit. |
-| wardstack_backup | SELECT on wardstack_schema, sources, heartbeats, signal_clock, signal_gaps, incidents, incident_links, notification_recipients, notification_attempts, notification_escalations, notification_webhooks, incident_steps, review_history, account_snapshots, inventory_decisions and retention_state. SELECT on workspace_id, location_id, operator_name, inventory_role, revision and revoked_at in management_operators. SELECT on singleton, revision and protected_record in installation_owner. SELECT and INSERT on access_audit. |
-| wardstack_restore | On a fresh recovery target only, SELECT across the schema. INSERT on installation_owner, management_operators, sources, retention_state, signal_clock, heartbeats, signal_gaps, incidents, incident_links, notification_recipients, notification_attempts, notification_escalations, notification_webhooks, incident_steps, review_history, account_snapshots, inventory_decisions and access_audit. DELETE on heartbeats, signal_gaps, incidents, review_history, account_snapshots, inventory_decisions and access_audit for expiry during recovery. Remove this account after the drill. |
+| wardstack_backup | SELECT on wardstack_schema, sources, heartbeats, signal_clock, signal_gaps, incidents, incident_links, notification_recipients, notification_attempts, notification_escalations, notification_webhooks, incident_steps, review_history, privilege_reviews, privilege_history, account_snapshots, inventory_decisions and retention_state. SELECT on workspace_id, location_id, operator_name, inventory_role, revision and revoked_at in management_operators. SELECT on singleton, revision and protected_record in installation_owner. SELECT and INSERT on access_audit. |
+| wardstack_restore | On a fresh recovery target only, SELECT across the schema. INSERT on installation_owner, management_operators, sources, retention_state, signal_clock, heartbeats, signal_gaps, incidents, incident_links, notification_recipients, notification_attempts, notification_escalations, notification_webhooks, incident_steps, review_history, privilege_reviews, privilege_history, account_snapshots, inventory_decisions and access_audit. DELETE on heartbeats, signal_gaps, incidents, review_history, privilege_history, account_snapshots, inventory_decisions and access_audit for expiry during recovery. Remove this account after the drill. |
 
 Backups and restores have installation-wide audit entries at workspace and location zero. Export, hold and deletion entries use the selected location. The audit records an approved archive creation before publication. Keep the successful command receipt as evidence of the completed file.
 
@@ -33,6 +33,7 @@ In **Manage access**, open **Retention preview & storage**. The owner can see th
 | `signal_gaps` | 90 | Gap closure |
 | `incidents` | 90 | Resolution or dismissal, including dependent decisions, links and delivery rows |
 | `review_history` | 180 | Change to an agent review |
+| `privilege_history` | 180 | Change to a user privilege review |
 | `account_snapshots` | 90 | Capture, including the decision on that snapshot |
 | `inventory_decisions` | 180 | Stored expiry, set when each decision is saved |
 | `access_audit` | 180 | Location audit operation |
@@ -112,7 +113,9 @@ The command checks the hold under lock. It commits the batch, existing counters 
 
 ### Upgrade to policy-aware retention
 
-Stop old retention jobs and back up with the installed build. Apply [migration 043 and the access grants](integrations.md#prepare-an-installation). Existing settings start at version 1 with the defaults above. Existing holds and counters stay in place. Deploy matching access, web and archive builds together. Retire older archive commands before editing a policy because they use fixed periods. Replace any old `-apply retention` deletion invocation with the explicit reviewed batch workflow above. The previous invocation now fails closed. Restore older backups with their corresponding build first.
+Stop old retention jobs and back up with the installed build. Apply [migrations through 046 and the access grants](integrations.md#prepare-an-installation). Existing settings start at version 1 with the defaults above. Existing holds and counters stay in place. Deploy matching access, web and archive builds together. Retire older archive commands before editing a policy because they use fixed periods. Replace any old `-apply retention` deletion invocation with the explicit reviewed batch workflow above. The previous invocation now fails closed. Restore older backups with their corresponding build first.
+
+Migrations 044–046 add [user privilege schedules](integrations.md#scheduled-privilege-reviews), decision history and a separate history period. Update the archive grants above. Existing periods and holds stay in force. The new period defaults to 180 days. Review the setting before the first removal batch. Backups retain schedules and history, including cancelled schedules and outstanding flags. Only history expires under this category. Reconcile aliases with the approved directory before resuming owner decisions after a restore.
 
 Scheduled account history contains scope, schedule revision, timestamps, cadence, aggregate counts, file fingerprint, outcome and owner decision. The account review queue follows the current snapshot period. Location holds prevent physical deletion during retention and restore. The archive preserves summary history and the schedule revision. Active file intake settings, WSA1 files and alias mappings are excluded. [Reapprove schedules](integrations.md#schedule-linux-account-snapshots) after source enrollment and publisher review.
 
@@ -166,7 +169,7 @@ Restore repeats verification and compares imported counts before expiry. It calc
 | Field | Meaning |
 | --- | --- |
 | `rows` | Verified counts in the backup, before any recovery changes |
-| `expired` | Direct removals in each of the seven retention categories |
+| `expired` | Direct removals in each of the eight retention categories |
 | `recovery.expiry_as_of` | UTC time used for all expiry decisions |
 | `recovery.cascaded` | Dependent rows removed with incidents, including links, steps and delivery records. A link counts once even if both endpoints expire. |
 | `recovery.audit_added` | One new installation-wide restore audit entry |

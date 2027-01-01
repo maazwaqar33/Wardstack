@@ -12,6 +12,7 @@ const categories = {
   signal_gaps: ["Reporting gaps", "Closed"],
   incidents: ["Incidents", "Closed"],
   review_history: ["Access reviews", "Changed"],
+  privilege_history: ["Privilege reviews", "Changed"],
   account_snapshots: ["Account snapshots", "Captured"],
   inventory_decisions: ["Inventory decisions", "Stored expiry"],
   access_audit: ["Access audit", "Recorded"],

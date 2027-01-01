@@ -38,6 +38,8 @@ var sections = []section{
 	{"sources", "cert_sha256,workspace_id,location_id,source_id,revoked_at,last_seen,review_days,review_version,review_due_at,review_captured_at,review_signal_at,review_outcome,account_version,collection_mask"},
 	{"account_snapshots", "id,workspace_id,location_id,source_id,schedule_version,interval_days,due_at,captured_at,observed_at,export_digest,prior_at,outcome,incomplete,accounts,admins,unknowns,differences,new_admins,decision,decided_at"},
 	{"review_history", "workspace_id,location_id,source_id,version,changed_at,action,reason,review_days,due_at,captured_at,signal_at"},
+	{"privilege_reviews", "workspace_id,location_id,directory_id,identity_id,version,zone,review_days,due_at,flagged"},
+	{"privilege_history", "workspace_id,location_id,directory_id,identity_id,version,changed_at,action,reason,zone,review_days,previous_due_at,due_at,flagged"},
 	{"inventory_decisions", "workspace_id,location_id,source_id,revision,reference_revision,observed_at,decided_at,expires_at,decision,cpu_version,memory_version,spool_version,threshold_percent,cpu_result,memory_result,spool_result,operator_name"},
 	{"signal_clock", "workspace_id,location_id,revision"},
 	{"heartbeats", "workspace_id,location_id,source_id,event_id,observed_at,received_at,revision,linux_arch,logical_cpus,pending,quarantined,refused,memory_total_mib,memory_available_mib,spool_total_mib,spool_available_mib"},

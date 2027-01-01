@@ -24,14 +24,14 @@ Each command that uses MySQL takes `WARDSTACK_DB_ADDR` (private IP and port) and
 
 | Command and database account | Required access |
 | --- | --- |
-| migrate · wardstack_migrate | CREATE and REFERENCES on the schema. Grant CREATE, ALTER and INSERT together on sources, heartbeats, signal_gaps, incidents, incident_steps, management_operators, access_audit, inventory_decisions, enrollment_grants, account_snapshots and notification_attempts, including when pre-granting before table creation. Grant the same migration permissions on retention_state for 043. SELECT, INSERT and UPDATE on wardstack_schema. |
-| access · wardstack_access | SELECT, INSERT, UPDATE on installation_owner and management_operators. SELECT, INSERT, DELETE on enrollment_grants. SELECT and INSERT on access_audit. SELECT and INSERT on sources with UPDATE limited to cert_sha256, revoked_at, last_seen, review_days, review_version, review_due_at, review_captured_at, review_signal_at, review_outcome, account_version, account_days, account_due_at, account_feed and collection_mask. SELECT and INSERT on account_snapshots with UPDATE limited to decision and decided_at. SELECT and INSERT on review_history and inventory_decisions. SELECT on signal_clock and heartbeats. For [retention preview](recovery.md#preview-retention), grant SELECT on workspace_id, location_id, held, policy_version, heartbeats_days, signal_gaps_days, incidents_days, review_history_days, account_snapshots_days, inventory_decisions_days and access_audit_days in retention_state. Keep retention changes with the offline role. Grant SELECT, INSERT and DELETE on incident_links for [duplicate grouping](incidents.md#duplicate-incidents). Apply [incident and assignment grants](incidents.md#scoped-assignment) and [delivery and acknowledgement grants](notifications.md#database-grants) even with notification delivery disabled. |
+| migrate · wardstack_migrate | CREATE and REFERENCES on the schema. Grant CREATE, ALTER and INSERT together on sources, heartbeats, signal_gaps, incidents, incident_steps, management_operators, access_audit, inventory_decisions, enrollment_grants, account_snapshots and notification_attempts, including when pre-granting before table creation. Grant the same migration permissions on retention_state for 043 and 046. SELECT, INSERT and UPDATE on wardstack_schema. |
+| access · wardstack_access | SELECT, INSERT, UPDATE on installation_owner and management_operators. SELECT, INSERT, DELETE on enrollment_grants. SELECT and INSERT on access_audit. SELECT and INSERT on sources with UPDATE limited to cert_sha256, revoked_at, last_seen, review_days, review_version, review_due_at, review_captured_at, review_signal_at, review_outcome, account_version, account_days, account_due_at, account_feed and collection_mask. SELECT and INSERT on account_snapshots with UPDATE limited to decision and decided_at. SELECT and INSERT on review_history, privilege_history and inventory_decisions. SELECT, INSERT and UPDATE on privilege_reviews. SELECT on signal_clock and heartbeats. For [retention preview](recovery.md#preview-retention), grant SELECT on workspace_id, location_id, held, policy_version, heartbeats_days, signal_gaps_days, incidents_days, review_history_days, account_snapshots_days, inventory_decisions_days access_audit_days and privilege_history_days in retention_state. Keep retention changes with the offline role. Grant SELECT, INSERT and DELETE on incident_links for [duplicate grouping](incidents.md#duplicate-incidents). Apply [incident and assignment grants](incidents.md#scoped-assignment) and [delivery and acknowledgement grants](notifications.md#database-grants) even with notification delivery disabled. |
 | control-plane · wardstack_ingest | SELECT on sources and UPDATE on last_seen. SELECT and INSERT on heartbeats, signal_clock and signal_gaps. UPDATE on signal_clock.revision and the id, closed_at and resolution columns of signal_gaps. |
 | coverage · wardstack_reader | SELECT on workspace_id, location_id, source_id, last_seen and revoked_at in sources. SELECT on id, workspace_id, location_id, source_id, last_seen, opened_at, closed_at, resolution and rule_version in signal_gaps. This account can read all lab locations. |
 | notify · wardstack_notify | [Delivery worker grants](notifications.md#database-grants) for batches, watch and retries. |
 | notify -check · wardstack_notify_reader | Optional [monitoring reader grants and upgrade order](notifications.md#provision-the-monitoring-reader). |
 
-Run `bin/migrate` before granting application access. Follow the [retention upgrade](recovery.md#upgrade-to-policy-aware-retention) when deploying 043. Back up before schema changes. Sign in again after upgrading from an earlier session format. A changed or incomplete journal requires inspection and recovery before retrying.
+Run `bin/migrate` before granting application access. Follow the [retention upgrade](recovery.md#upgrade-to-policy-aware-retention) through 046. Back up before schema changes. Sign in again after upgrading from an earlier session format. A changed or incomplete journal requires inspection and recovery before retrying.
 
 ### Start the owner console
 
@@ -63,7 +63,7 @@ The owner record stores the names and profile encrypted with the installation va
 
 #### Upgrade to scoped readings
 
-Drain agent queues where possible, stop affected services and [back up](recovery.md) with the installed build. Update the migration grants for [blocked review](incidents.md#upgrade-for-blocked-review) and run `bin/migrate` through 043. Update the access grants above and the [notification grants](notifications.md#database-grants). Deploy matching controller, access service, web, notification and archive builds together before restarting agents. Keep older controllers offline. They cannot enforce per-source approvals.
+Drain agent queues where possible, stop affected services and [back up](recovery.md) with the installed build. Update the migration grants for [blocked review](incidents.md#upgrade-for-blocked-review) and run `bin/migrate` through 046. Update the access grants above and the [notification grants](notifications.md#database-grants). Deploy matching controller, access service, web, notification and archive builds together before restarting agents. Keep older controllers offline. They cannot enforce per-source approvals.
 
 Migrations 024–025 preserve the previous three optional permissions for existing sources and default new sources to heartbeat and delivery counters only. Migration 026 invalidates unused enrollment and rotation codes from older builds. Issue new codes as needed. Review active permissions in Inventory history. Rotate a source certificate to change permissions.
 
@@ -73,7 +73,7 @@ If one key is lost, sign in with the other and use **Replace a passkey**. A forg
 
 ### Operators and devices
 
-Before upgrading, back up with the installed build. Apply migrations through 043. Migration 019 adds the operator directory, 020 records the operator name on audit events and 021 attributes inventory decisions. Update the access and [archive grants](recovery.md#database-access) before deploying the matching access service, console and archive command.
+Before upgrading, back up with the installed build. Apply migrations through 046. Migration 019 adds the operator directory, 020 records the operator name on audit events and 021 attributes inventory decisions. Update the access and [archive grants](recovery.md#database-access) before deploying the matching access service, console and archive command.
 
 An installation owner can delegate inventory work within the configured workspace and location. The directory accepts up to 100 active accounts and pending invitations combined. Operators can read every source in that location. Inventory permissions apply to all sources in the location. [Assigned incident summaries](incidents.md#scoped-assignment) require a separate passkey-authorized permission after device registration.
 
@@ -177,6 +177,21 @@ The directory lists expected assignments for both targets. Each target lists its
 
 A change to the inputs clears consent and results. **Clear files** or close the panel to discard all inputs and pending results. Comparison runs in the tab without uploads, server history, grant changes or automatic approval.
 
+### Scheduled privilege reviews
+
+Open **Access reviews → User privilege reviews**. The dashboard simulates decisions in memory. The signed-in installation owner can schedule a review of a person's privileges across approved systems. A schedule is keyed by workspace, location, directory source and stable directory identity alias. Confirm permission to retain these aliases separately from the file review. Never enter names or reuse an alias. Wardstack has no server-side directory to verify the alias. Check it against the approved register.
+
+1. Choose **New schedule**. Enter the two IDs, recurrence and time zone. Select daily, weekly, monthly or 1–365 days. The first review is immediately due.
+2. In **Due**, compare current evidence using [Role reconciliation](#role-reconciliation) or [Account history](#account-history-and-service-ownership). Confirm expected privileges or flag unexpected access, missing evidence or unknown ownership. The owner assesses evidence separately. No export, name or free text is sent with the decision.
+3. **Flagged** retains outstanding follow-up across cancellation and restart. Choose **Review again now** to bring an active flagged schedule forward. Only confirmation clears a flag. **All** includes cancelled schedules. Confirm cancellation before restarting with different settings.
+4. **History** shows the latest 20 retained changes. The service saves the schedule, prior and next due instants, coded decision and audit event together. Refresh after a conflict or an uncertain save. The schedule never grants or revokes access, fetches evidence or sends reminders.
+
+The server compares UTC instants at read time. Refresh after a due time passes. Future reviews fall at local noon in the selected IANA zone, counted from the decision's local date. Monthly recurrence clamps to the last day of a shorter month. One decision covers a missed interval. The built-in time zone database supports isolated deployments.
+
+**API.** Owner-only `GET /v1/privilege-reviews?view=due` accepts `due`, `flagged` or `all`. Use the returned `next` value as `after` for pages of 25. Supply `history=8/11` alone for directory 8 and identity 11. The same path accepts POST with the [owner request requirements](#owner-review-api). Send strings for `directory`, `identity`, `version`, `action` and `reason`. Use version `0` only for creation, otherwise use the current version. Only `start` with reason `scheduled` includes `zone` and `days` (use `-1` for monthly). Other pairs are `cancel/cancelled`, `recheck/follow_up`, `confirm/expected` and `flag` with `unexpected`, `missing_evidence` or `unknown_owner`. Duplicate schedules and stale or invalid transitions return 409.
+
+**Upgrade.** Follow the [retention and backup upgrade](recovery.md#upgrade-to-policy-aware-retention) through migration 046. Privilege history has a separate retention period. Schedule records including cancelled rows persist for version continuity and unresolved follow-up. Approve this storage before enabling the workflow.
+
 ### Compare Linux account snapshots
 
 Open **Access reviews → Compare Linux accounts**. The sample dashboard shows a built-in example. The owner console accepts two approved, de-identified files from the same source. Choose the earlier snapshot first, then the later one. Results appear automatically. **New admins** filters to confirmed additions or a change from no admin rights to admin rights. **Clear files** and closing the comparison discard the selected inputs and results.
@@ -254,7 +269,7 @@ Open **Event timeline** in the owner console to browse retained activity across 
 
 Use **Copy event ID** and paste the reference into **Source or event ID**. Press Enter to open that record and its related evidence directly. **Back to results** restores the previous filters and page. The same records may have expired in the meantime.
 
-Before deployment, [back up](recovery.md) with the installed build and grant migration permissions on `account_snapshots` and `incident_steps` as well as the other tables above. Apply migrations through 043. Migrations 032–035 add indexes for time and source lookups. Allow time and disk space for index creation. Deploy the matching console, access service and archive tool. The timeline uses existing owner-service read grants. Inventory operators have no access.
+Before deployment, [back up](recovery.md) with the installed build and grant migration permissions on `account_snapshots` and `incident_steps` as well as the other tables above. Apply migrations through 046. Migrations 032–035 add indexes for time and source lookups. Allow time and disk space for index creation. Deploy the matching console, access service and archive tool. The timeline uses existing owner-service read grants. Inventory operators have no access.
 
 #### Review risk
 
@@ -380,7 +395,7 @@ Under **Inventory history**, enter the source ID and open **Assessment**. CPU-01
 
 Open **Inventory history** in the owner console, enter a source ID and select **View inventory**. The result shows the latest observation, capacity readings and any CPU change. Expand **Snapshot history** for supporting revisions and timestamps. Use **Refresh inventory** for a new assessment. Results describe the time of lookup.
 
-Before upgrading, [back up](recovery.md) with the installed build. Apply migrations through 043, update the source grants and grant access to `account_snapshots`, `management_operators` and `inventory_decisions` as listed above and in the [recovery guide](recovery.md#database-access), then deploy the matching controller, access service, web bundle and archive tool. Update agents last. Older controllers reject the new fields and can cause samples to enter quarantine. Existing agents can continue sending their original payloads. Existing heartbeat grants and retention cover the new fields.
+Before upgrading, [back up](recovery.md) with the installed build. Apply migrations through 046, update the source grants and grant access to `account_snapshots`, `management_operators` and `inventory_decisions` as listed above and in the [recovery guide](recovery.md#database-access), then deploy the matching controller, access service, web bundle and archive tool. Update agents last. Older controllers reject the new fields and can cause samples to enter quarantine. Existing agents can continue sending their original payloads. Existing heartbeat grants and retention cover the new fields.
 
 With the [encrypted queue configured](#buffer-samples-on-linux), each reading is independently optional. For example, `bin/agent -watch -memory -spool-space` reports capacity once per minute with CPU inventory disabled.
 

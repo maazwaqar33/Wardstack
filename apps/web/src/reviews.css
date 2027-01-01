@@ -240,6 +240,24 @@
   gap: 0 12px;
   grid-template-columns: minmax(116px, 1fr) minmax(0, 2fr);
 }
+.privilege-panel fieldset {
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  border: none;
+}
+.privilege-panel .review-tabs {
+  flex-wrap: wrap;
+}
+.privilege-panel select {
+  max-width: 100%;
+  min-width: 0;
+}
+.privilege-panel label select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
 .grant-review .identity-consent {
   display: flex;
   align-items: center;

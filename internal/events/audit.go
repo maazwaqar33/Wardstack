@@ -40,6 +40,10 @@ var auditLabels = func() map[string]label {
 		"review.pause",
 		"review.confirm",
 		"review.recheck",
+		"privilege.start",
+		"privilege.cancel",
+		"privilege.confirm",
+		"privilege.recheck",
 		"inventory.reviewed",
 		"accounts.daily",
 		"accounts.weekly",
@@ -69,6 +73,7 @@ var auditLabels = func() map[string]label {
 	)
 	add("attention", "medium",
 		"review.flag",
+		"privilege.flag",
 		"inventory.follow_up",
 		"accounts.follow_up",
 	)
