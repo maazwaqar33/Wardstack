@@ -36,6 +36,10 @@ import {
 } from "../../../packages/observability/diagnostics";
 import { VitalBudget } from "./VitalBudget";
 import { ProfileComparison } from "./ProfileComparison";
+import {
+  issueImpact,
+  type ImpactBucket,
+} from "../../../packages/observability/issueImpact";
 import type { ProfileWindow } from "../../../packages/observability/profileCoverage";
 import { ProfileView } from "./ProfileView";
 import { ProjectSetup } from "./ProjectSetup";
@@ -841,6 +845,67 @@ function Occurrences({
   );
 }
 
+const checkoutIssue = "browser-1-TypeError-11";
+// These synthetic session totals are independent of the event list.
+function sampleImpact(now: number) {
+  const buckets: ImpactBucket[] = [];
+  for (let i = 0; i < 168; i++) {
+    for (const release of ["2.7.3", "2.8.0"]) {
+      const current = release === "2.8.0";
+      buckets.push({
+        project: 1,
+        environment: "production",
+        release,
+        issue: checkoutIssue,
+        start: now + 1 - (i + 1) * 3600000,
+        total: current
+          ? i === 0
+            ? 710
+            : i === 1
+              ? 340
+              : 0
+          : i < 2
+            ? 400
+            : 980,
+        affected: current ? (i === 0 ? 7 : i === 1 ? 3 : 0) : i === 35 ? 1 : 0,
+        unknown: 0,
+      });
+    }
+  }
+  return buckets;
+}
+type Impact = ReturnType<typeof issueImpact>;
+function ImpactSummary({ impact }: { impact: Impact }) {
+  const { overall: s } = impact;
+  const message =
+    s.reason === "missing_hours"
+      ? s.observed + " of " + s.expected + " release hours reported"
+      : s.reason === "unknown_outcomes"
+        ? "Unconfirmed session outcomes"
+        : s.reason === "small_cohort"
+          ? "Below the minimum cohort"
+          : "No sessions reported";
+  return (
+    <div className="ah-session-health" role="status">
+      {s.rate === null ? (
+        <strong>Session impact unavailable · {message}</strong>
+      ) : (
+        <strong>
+          {s.affected?.toLocaleString()} of {s.total?.toLocaleString()} sessions
+          affected ·{" "}
+          {(s.rate * 100).toLocaleString(undefined, {
+            maximumFractionDigits: 3,
+          })}
+          %
+        </strong>
+      )}
+      <p>
+        Sample counts · Each session counts once, even with repeated errors.
+      </p>
+    </div>
+  );
+}
+
 function samples(now: number) {
   const rows: Event[] = [];
   const readings: VitalReading[] = [];
@@ -1412,6 +1477,28 @@ export default function Health({ period }: { period: number }) {
     [period, environment, now],
   );
   const sample = useMemo(() => samples(now), [now]);
+  const impact = useMemo(() => {
+    if (scopeWindow.environment !== "production") return null;
+    const releases = release ? [release] : ["2.7.3", "2.8.0"];
+    return issueImpact(
+      {
+        project: scopeWindow.project,
+        environment: scopeWindow.environment,
+        from: scopeWindow.from,
+        to: scopeWindow.to,
+        issue: checkoutIssue,
+        releases,
+        minimum: 100,
+        approved: true,
+      },
+      sampleImpact(now).filter(
+        (b) =>
+          b.start >= scopeWindow.from &&
+          b.start < scopeWindow.to &&
+          releases.includes(b.release),
+      ),
+    );
+  }, [scopeWindow, release, now]);
   const [decisions, update] = useState(() => sampleReviews(sample.rows, now));
   const history = useMemo(
     () =>
@@ -1751,6 +1838,10 @@ export default function Health({ period }: { period: number }) {
                   <b>{row.count}</b>
                   <small>
                     {operations[row.operation]} · {row.runtime}
+                    {row.id === checkoutIssue &&
+                      impact &&
+                      impact.overall.affected !== null &&
+                      " · " + impact.overall.affected + " sessions affected"}
                     {decisions[row.id]?.assigned && " · Yours"}
                     {decisions[row.id]?.regression && " · Regressed"}
                   </small>
@@ -1789,6 +1880,9 @@ export default function Health({ period }: { period: number }) {
                     </button>
                   </div>
                 </div>
+                {issue.id === checkoutIssue && impact && (
+                  <ImpactSummary impact={impact} />
+                )}
                 {affected && (
                   <ReviewContext
                     key={issue.id}

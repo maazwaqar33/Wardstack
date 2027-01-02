@@ -558,6 +558,14 @@ In **Compare releases → CPU self time**, use **Product search · node · conti
 
 Supply [samplingCoverage](../packages/observability/profileCoverage.ts) with a single diagnostic report, selected continuous scope, release, profile sample count and up to 1,024 final window summaries. Use a distinct completion time in milliseconds for each window in the same scope. Summaries include the project, environment, release, runtime, operation and the final [counter snapshot](#continuous-profile-windows). A duplicate time, open window, inconsistent totals, absent attempts or mismatch with published samples leaves coverage unavailable. The helper cannot account for observations outside the supplied windows. An unselected window contributes no attempts.
 
+## Affected sessions by issue
+
+Select the checkout TypeError in **App health**. Its issue row and detail show how many sessions encountered the issue at least once. Compare the session count with reported occurrences. Set a release to narrow both views. The sample includes seven days of aggregate counts, so the 30-day selection leaves the rate unavailable. A missing report is never treated as zero impact.
+
+The [issueImpact helper](../packages/observability/issueImpact.ts) accepts a separately approved project, environment, browser issue key, one to eight distinct releases, a minimum session total and a window of 1–744 complete hours. Use exactly one aggregate per release and hour, aligned to the start of that window. Each row includes project, environment, release, issue, start in Unix milliseconds, total, affected and unknown. Counts are nonnegative integers up to one billion. Affected and unknown are disjoint subsets of total.
+
+Count each completed session once at the source. Use a single release and completion hour even if the session had multiple occurrences. Supply explicit zero rows for confirmed empty periods. Obtain permission before deriving these counts. No session or user identifiers enter this workflow. Do not sum across issues. The denominator is all eligible sessions for this issue scope. Incomplete, unknown, empty or undersized populations have no rate. A suppressed small release also suppresses the combined figure. The sample minimum of 100 is illustrative.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
