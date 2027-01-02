@@ -49,9 +49,17 @@
   grid-column: 1/-1;
   margin: 0;
 }
+.reporting-row .ah-setup {
+  min-height: 44px;
+  justify-self: start;
+  grid-column: 1/-1;
+}
 @media (min-width: 820px) {
   .reporting-row {
-    grid-template-columns: minmax(190px, 1fr) 120px minmax(0, 2fr);
+    grid-template-columns: minmax(180px, 1fr) auto minmax(0, 2fr) auto;
+  }
+  .reporting-row .ah-setup {
+    grid-column: auto;
   }
   .reporting-row p {
     grid-column: auto;

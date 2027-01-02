@@ -1638,7 +1638,13 @@ export default function Health({ period }: { period: number }) {
           <option>2.8.0</option>
           <option>2.7.3</option>
         </select>
-        <ProjectSetup />
+        <ProjectSetup
+          preset={{
+            project: scopeWindow.project,
+            environment: scopeWindow.environment,
+            release: release || undefined,
+          }}
+        />
         <MailReview
           key={environment}
           environment={scopeWindow.environment}

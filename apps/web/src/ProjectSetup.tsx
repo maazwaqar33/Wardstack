@@ -39,7 +39,14 @@ function deployment(form: HTMLFormElement) {
   };
 }
 
-export function ProjectSetup() {
+type SetupPreset = Partial<
+  Pick<
+    CapturePolicy,
+    "project" | "service" | "environment" | "runtime" | "release"
+  >
+>;
+type SetupProps = { preset: SetupPreset };
+export function ProjectSetup({ preset }: SetupProps) {
   const [open, show] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
@@ -47,10 +54,15 @@ export function ProjectSetup() {
       <button
         ref={trigger}
         className="ah-setup"
+        aria-label={
+          preset.service
+            ? `Set up ${preset.runtime} service ${preset.service}, ${preset.environment}, version ${preset.release}`
+            : undefined
+        }
         type="button"
         onClick={() => show(true)}
       >
-        <Settings2 size={15} /> Project setup
+        <Settings2 size={15} /> {preset.service ? "Set up" : "Project setup"}
       </button>
       {open && (
         <Modal
@@ -60,15 +72,21 @@ export function ProjectSetup() {
             requestAnimationFrame(() => trigger.current?.focus());
           }}
         >
-          <PolicyChooser />
+          <p>
+            Sample deployment · Verify the prefilled values before approving a
+            policy.
+          </p>
+          <PolicyChooser preset={preset} />
         </Modal>
       )}
     </>
   );
 }
 
-function PolicyChooser() {
+function PolicyChooser({ preset }: SetupProps) {
   const [performance, choose] = useState(false);
+  if (preset.runtime && preset.runtime !== "browser")
+    return <PolicyForm preset={preset} />;
   return (
     <>
       <div className="ah-tabs" role="group" aria-label="Policy type">
@@ -88,10 +106,10 @@ function PolicyChooser() {
         </button>
       </div>
       <div hidden={performance}>
-        <PolicyForm />
+        <PolicyForm preset={preset} />
       </div>
       <div hidden={!performance}>
-        <VitalForm />
+        <VitalForm preset={preset} />
       </div>
     </>
   );
@@ -124,7 +142,7 @@ function readVitalForm(form: HTMLFormElement) {
   }
 }
 
-function VitalForm() {
+function VitalForm({ preset }: SetupProps) {
   const [preview, show] = useState<VitalPolicy>();
   const [approved, approve] = useState(false);
   const [output, publish] = useState("");
@@ -180,11 +198,12 @@ function VitalForm() {
             max="65535"
             placeholder="1"
             name="project"
+            defaultValue={preset.project}
           />
         </label>
         <label>
           Environment
-          <select name="environment">
+          <select name="environment" defaultValue={preset.environment}>
             <option value="development">Development</option>
             <option value="staging">Staging</option>
             <option value="production">Production</option>
@@ -195,6 +214,7 @@ function VitalForm() {
           <input
             required
             name="release"
+            defaultValue={preset.release}
             pattern="[0-9]{1,6}[.][0-9]{1,6}[.][0-9]{1,6}"
             maxLength={20}
             placeholder="1.0.0"
@@ -276,8 +296,10 @@ function VitalForm() {
   );
 }
 
-function PolicyForm() {
-  const [runtime, setRuntime] = useState<CapturePolicy["runtime"]>("node");
+function PolicyForm({ preset }: SetupProps) {
+  const [runtime, setRuntime] = useState<CapturePolicy["runtime"]>(
+    preset.runtime ?? "node",
+  );
   const limited = runtime === "php" || runtime === "go";
   const [preview, setPreview] = useState<ReturnType<typeof deployment>>();
   const [approved, approve] = useState(false);
@@ -334,6 +356,7 @@ function PolicyForm() {
           <input
             required
             name="project"
+            defaultValue={preset.project}
             type="number"
             min="1"
             max="65535"
@@ -345,6 +368,7 @@ function PolicyForm() {
           <input
             required
             name="service"
+            defaultValue={preset.service}
             type="number"
             min="1"
             max="65535"
@@ -353,7 +377,7 @@ function PolicyForm() {
         </label>
         <label>
           Environment
-          <select name="environment">
+          <select name="environment" defaultValue={preset.environment}>
             <option value="development">Development</option>
             <option value="staging">Staging</option>
             <option value="production">Production</option>
@@ -361,7 +385,7 @@ function PolicyForm() {
         </label>
         <label>
           Runtime
-          <select name="runtime">
+          <select name="runtime" defaultValue={runtime}>
             <option value="node">Node</option>
             <option value="browser">Browser</option>
             <option value="php">PHP</option>
@@ -373,6 +397,7 @@ function PolicyForm() {
           <input
             required
             name="release"
+            defaultValue={preset.release}
             placeholder="1.0.0"
             maxLength={20}
             pattern="[0-9]{1,6}[.][0-9]{1,6}[.][0-9]{1,6}"

@@ -5,6 +5,7 @@ import {
   type SourceStatus,
 } from "../../../packages/observability/reportingStatus";
 import type { Scope } from "../../../packages/observability";
+import { ProjectSetup } from "./ProjectSetup";
 import "./reportingStatus.css";
 
 const guidance: Record<ReportingState, [string, string]> = {
@@ -132,6 +133,15 @@ export function ReportingStatus({
           </div>
           <span data-state={row.state}>{guidance[row.state][0]}</span>
           <p>{guidance[row.state][1]}</p>
+          <ProjectSetup
+            preset={{
+              project: report.project,
+              environment: report.environment,
+              runtime: row.runtime,
+              release: row.release,
+              service: row.service,
+            }}
+          />
         </div>
       ))}
     </details>

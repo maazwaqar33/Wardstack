@@ -147,5 +147,10 @@ export function reportingStatus(
       dueAt,
     };
   });
-  return { counts, rows };
+  return {
+    project: scope.project,
+    environment: scope.environment,
+    counts,
+    rows,
+  };
 }

@@ -586,6 +586,12 @@ Expand **Reporting** in App health to see the sample receiver state by service, 
 
 A stale check leaves status unknown. A current inventory record with no configuration shows **Setup needed**. Only explicit disconnection evidence shows **Disconnected**. The first receipt can be pending until its deadline. At the deadline, a sufficiently recent check covering the deadline shows **Delayed**. A check before the deadline cannot establish whether a receipt was missed. **Current** describes receipt freshness only. This example neither polls a collector nor changes a deployment.
 
+## Deployment setup shortcuts
+
+In Application health, expand **Reporting** and choose **Set up** beside a deployment. The local draft starts with the sample project, environment, service, runtime and release. Check every value against the intended deployment. Browser rows also offer Web Vitals. Server rows open the event policy directly.
+
+Use **Project setup** in the toolbar to start from the current project and filters without selecting a service. All releases leaves the release field empty. Choose signals and review approval separately. Closing the dialog discards changes and returns focus to its trigger. Neither entry point changes reporting status, saves a policy or starts collection.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
