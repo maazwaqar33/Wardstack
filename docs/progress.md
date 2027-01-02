@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current handoff · [2.34a, Workspace search navigation](#workspace-search-navigation--2-january-2027).** Next development item is 2.34b, opening App health tools directly from workspace search with the active deployment scope. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.34b, App health search shortcuts](#app-health-search-shortcuts--2-january-2027).** Next development item is 2.34c, finding incidents by current decision, assignment and severity while retaining inline review. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -143,6 +143,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.33b · [Outage evidence and recovery history](application-health.md#outage-evidence-and-recovery-history) | Implemented, acceptance pending | Browse all outages for a schedule and inspect missed deadlines, observed failures, recovery and routing decisions. |
 | 2.33c · [Schedule impact comparison](application-health.md#schedule-impact-comparison) | Implemented, acceptance pending | Compare current and proposed check deadlines, outage counts and route decisions, with independent undo for each sample schedule. |
 | 2.34a · [Workspace search navigation](preview.md#workspace-search-navigation) | Implemented, acceptance pending | Search all sample incidents and assets, switch result types and navigate across pages without losing inline decisions. |
+| 2.34b · [App health search shortcuts](preview.md#app-health-search-shortcuts) | Implemented, acceptance pending | Jump from workspace search to the issue queue, uptime, jobs, services, operations, release comparison or reporting. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -337,6 +338,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 2 January 2027 | `ui/accessible-incident-review` | [`903e301`](https://github.com/maazwaqar33/Wardstack/commit/903e301f9acf067feecceaca54be9ce02d1290c0) → [`0f8ad96`](https://github.com/maazwaqar33/Wardstack/commit/0f8ad9626f37bbbcdd31f31f4d9f5c5389465bc3) | [2.33b](#outage-evidence-and-recovery-history--2-january-2027) Browse all outages for a schedule and inspect missed deadlines, observed failures, recovery and routing decisions. | Local reliability report and sample web bundle only. Acceptance deferred. Next development item is 2.33c, comparing a proposed schedule with current outages and route decisions before applying it. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`8f51063`](https://github.com/maazwaqar33/Wardstack/commit/8f5106381fdf4f08e5819ab2e904089806656c7e) → [`04c2a08`](https://github.com/maazwaqar33/Wardstack/commit/04c2a08f0c0cd8473b0cb483ae42e51bee7f48ca) | [2.33c](#schedule-impact-comparison--2-january-2027) Compare current and proposed check deadlines, outage counts and route decisions, with independent undo for each sample schedule. | Sample web bundle only. Acceptance deferred. Next development item is 2.34a, making workspace search keyboard navigable and removing the seven-result cutoff. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`aaed3ec`](https://github.com/maazwaqar33/Wardstack/commit/aaed3ec2ac60b979d4c4d767fb1f7ec881eb9df2) → [`827311a`](https://github.com/maazwaqar33/Wardstack/commit/827311a3f8a2c4f40808c7eaf0cf7401318ce4e9) | [2.34a](#workspace-search-navigation--2-january-2027) Search all sample incidents and assets, switch result types and navigate across pages without losing inline decisions. | Sample web bundle only. Acceptance deferred. Next development item is 2.34b, opening App health tools directly from workspace search with the active deployment scope. |
+| 2 January 2027 | `ui/accessible-incident-review` | [`6ec6fd4`](https://github.com/maazwaqar33/Wardstack/commit/6ec6fd4ca5e9869afd56938b30cf495f0ee8a139) → [`63b0f94`](https://github.com/maazwaqar33/Wardstack/commit/63b0f943232986753073ced0c5593224ead4e1f2) | [2.34b](#app-health-search-shortcuts--2-january-2027) Jump from workspace search to the issue queue, uptime, jobs, services, operations, release comparison or reporting. | Sample web bundle only. Acceptance deferred. Next development item is 2.34c, finding incidents by current decision, assignment and severity while retaining inline review. |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -646,6 +648,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## App health search shortcuts · 2 January 2027
+
+Milestone 2.34b · Jump from workspace search to the issue queue, uptime, jobs, services, operations, release comparison or reporting. The destination opens with current filters. An unavailable tool leaves the selected deployment intact and explains the gap. During acceptance, verify first load and repeat visits, scope retention, staging, narrow layouts and focus after navigation.
+
+Next development item is 2.34c, finding incidents by current decision, assignment and severity while retaining inline review.
 
 ## Workspace search navigation · 2 January 2027
 
