@@ -338,6 +338,17 @@ function timeline(
   return { trace, start, end, entries };
 }
 
+export function servicePath(
+  row: ReturnType<typeof timeline>["entries"][number],
+) {
+  return [
+    row.parent ? (row.parentService ?? "unknown") : "root",
+    row.service,
+    row.operation,
+    row.category,
+  ].join("/");
+}
+
 function serviceMetrics(
   timelines: ReturnType<typeof timeline>[],
   from: number,
@@ -366,12 +377,7 @@ function serviceMetrics(
         continue;
       }
       const root = !row.parent;
-      const key = [
-        root ? "root" : (row.parentService ?? "unknown"),
-        row.service,
-        row.operation,
-        row.category,
-      ].join("/");
+      const key = servicePath(row);
       let group = groups.get(key);
       if (!group) {
         group = {

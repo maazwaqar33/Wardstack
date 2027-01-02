@@ -27,7 +27,7 @@ export function SignalTrace({ title, label, targets, report }: Link) {
       <button
         type="button"
         ref={trigger}
-        className="ah-gap"
+        className="ah-gap trace-open"
         aria-label={label + " · " + title}
         onClick={() => select(0)}
       >
@@ -52,7 +52,7 @@ export function SignalTrace({ title, label, targets, report }: Link) {
                 >
                   {targets.map((row, i) => (
                     <option key={i} value={i}>
-                      {i + 1} of {targets.length} ·{" "}
+                      {i + 1} of {targets.length} · v{row.release} ·{" "}
                       {row.ms !== undefined ? row.ms + " ms · " : ""}
                       {new Date(row.at).toLocaleString()}
                     </option>
@@ -87,6 +87,11 @@ function Timing({ target, report }: { target: Target; report: Report }) {
       )
     : null;
   const [limit, show] = useState(25);
+  const logs = target.trace
+    ? report.logs.filter(
+        (row) => row.trace === target.trace && row.release === target.release,
+      )
+    : [];
   const matches = (s: (typeof spans)[number]) =>
     target.category !== undefined &&
     target.at === s.at &&
@@ -101,6 +106,7 @@ function Timing({ target, report }: { target: Target; report: Report }) {
   return (
     <>
       <p role="status">
+        {target.runtime} · v{target.release} ·{" "}
         {new Date(target.at).toLocaleString()} ·{" "}
         {spans.length
           ? spans.length + " spans · " + (end - start) + " ms observed"
@@ -145,6 +151,22 @@ function Timing({ target, report }: { target: Target; report: Report }) {
         >
           Show more spans · {spans.length - limit} left
         </button>
+      )}
+      {!!logs.length && (
+        <details className="ah-review">
+          <summary>Coded logs · {logs.length}</summary>
+          {logs.slice(0, 50).map((row, i) => (
+            <p key={i}>
+              {row.at - target.at > 0 ? "+" : ""}
+              {row.at - target.at} ms · {row.level} ·{" "}
+              {row.label ?? "Code " + row.code} · {row.runtime}
+            </p>
+          ))}
+          <small>
+            Offsets from the selected observation.
+            {logs.length > 50 ? " Showing the first 50 logs." : ""}
+          </small>
+        </details>
       )}
       {profile && (
         <details className="ah-review">

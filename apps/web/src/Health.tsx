@@ -1758,7 +1758,7 @@ export default function Health({ period }: { period: number }) {
               saved={views}
               save={saveViews}
               selectRelease={setRelease}
-              data={detail.services}
+              report={detail}
               close={() => showDetails(null)}
             />
           )}

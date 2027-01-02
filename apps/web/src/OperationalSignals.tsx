@@ -126,9 +126,23 @@ export function OperationalSignals({
     return runs.length === 1 ? runs : [];
   };
   const [level, filter] = useState("all");
-  const logs = data.logs.filter(
-    (row) => level === "all" || row.level === level,
-  );
+  const [search, find] = useState("");
+  const terms = search.trim().toLowerCase().split(/\s+/);
+  const logs = data.logs.filter((row) => {
+    if (level !== "all" && row.level !== level) return false;
+    const text = [
+      row.code,
+      row.label,
+      row.level,
+      row.runtime,
+      "v" + row.release,
+      names[row.operation],
+      row.operation,
+    ]
+      .join(" ")
+      .toLowerCase();
+    return terms.every((term) => text.includes(term));
+  });
   const count = data.logs.reduce((total, row) => total + row.count, 0);
   const slow = data.database.reduce((total, row) => total + row.slow, 0);
   const title = (row: {
@@ -169,7 +183,36 @@ export function OperationalSignals({
               <option value="error">Errors</option>
             </select>
           </div>
-          {logs.length === 0 && <p>No matching logs.</p>}
+          <div className="ah-project-fields">
+            <label>
+              Find coded logs
+              <input
+                type="search"
+                autoComplete="off"
+                maxLength={80}
+                value={search}
+                onChange={(e) => find(e.target.value)}
+                placeholder="Code, label or operation"
+              />
+            </label>
+          </div>
+          <p role="status">
+            {logs.length
+              ? logs.length + " matching series"
+              : "No matching logs."}
+          </p>
+          {(search || level !== "all") && (
+            <button
+              type="button"
+              className="ah-gap"
+              onClick={() => {
+                find("");
+                filter("all");
+              }}
+            >
+              Clear log filters
+            </button>
+          )}
           {logs.map((row) => (
             <div
               className="ah-signal"
@@ -181,6 +224,19 @@ export function OperationalSignals({
               <p>
                 {row.level} · {row.code} · {title(row)}
               </p>
+              <SignalTrace
+                title={"Code " + row.code + " · " + title(row)}
+                label="Review occurrences"
+                report={report}
+                targets={report.logs
+                  .filter(
+                    (item) =>
+                      matches(item, row) &&
+                      item.code === row.code &&
+                      item.level === row.level,
+                  )
+                  .reverse()}
+              />
             </div>
           ))}
         </article>

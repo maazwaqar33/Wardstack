@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { SignalTrace } from "./SignalTrace";
+import { servicePath } from "../../../packages/observability/diagnostics";
 import { ServiceDelivery } from "./ServiceDelivery";
 import {
   serviceVerdict,
@@ -58,7 +60,7 @@ export function serviceName(id: number) {
 }
 
 export function ServiceSummary({
-  data,
+  report,
   close,
   operations,
   saved,
@@ -67,7 +69,7 @@ export function ServiceSummary({
   environment,
   selectRelease,
 }: {
-  data: Services;
+  report: ReturnType<typeof diagnostics>;
   close: () => void;
   operations: Record<number, string>;
   saved: SavedServiceView[];
@@ -76,6 +78,24 @@ export function ServiceSummary({
   environment: string;
   selectRelease: (value: string) => void;
 }) {
+  const data = report.services;
+  const observations = useMemo(() => {
+    const grouped = new Map<
+      string,
+      (typeof report.timelines)[number]["entries"]
+    >();
+    for (const timeline of report.timelines)
+      for (const item of timeline.entries) {
+        if (item.service === null) continue;
+        const key = servicePath(item);
+        const list = grouped.get(key) ?? [];
+        list.push(item);
+        grouped.set(key, list);
+      }
+    for (const list of grouped.values())
+      list.sort((a, b) => b.ms - a.ms || b.at - a.at);
+    return grouped;
+  }, [report]);
   const [filters, setFilters] = useState(defaults);
   const [notice, announce] = useState("");
   const views = saved.filter((v) => v.environment === environment);
@@ -259,6 +279,19 @@ export function ServiceSummary({
                 {operations[r.operation]} · {r.category.toUpperCase()} ·{" "}
                 {r.count} spans
               </small>
+              <SignalTrace
+                key={release + data.from}
+                title={
+                  serviceName(r.service) +
+                  " · " +
+                  (operations[r.operation] ?? "Op " + r.operation) +
+                  " · " +
+                  r.category
+                }
+                label="Inspect timing"
+                report={report}
+                targets={observations.get(r.key) ?? []}
+              />
             </div>
             <div>
               <b>

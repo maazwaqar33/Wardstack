@@ -705,6 +705,12 @@ In **Operations → Database timing**, choose **Review slow calls** to inspect c
 
 Each view retains the current project, environment, period and release. Timing starts at the earliest included span and shows 25 spans at a time. A unique matching database span is labelled **Selected**. The dialog reports missing or ambiguous timing and offers a CPU profile only when the trace, release, runtime and operation match. No query text, parameters or raw trace identifiers appear in the dialog.
 
+## Coded log and service traces
+
+In **Operations → Coded logs**, combine a level with search terms for the approved label, code, operation, runtime or release. All terms must match the same series. **Review occurrences** opens its latest observation. Switch observations to inspect linked spans without moving the dashboard. **Clear log filters** restores all levels and series in this scope.
+
+In **Service timing**, choose **Inspect timing** to review a path’s slowest observation first. The path uses the same parent, destination, operation and category as the summary. The observation selector identifies each release. **Coded logs** in the [timing dialog](#trace-timing-from-operations) shows up to 50 same-release entries on the selected trace with millisecond offsets from the observation. No free-text messages are collected. The search is local to the current view.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
