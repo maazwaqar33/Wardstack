@@ -954,6 +954,12 @@ Choose **Save log view** to keep the current search, level, runtime, release, li
 
 The six bars above the results count individual matching observations from oldest to newest. Hover or focus a bar to see local times. Select it to narrow the results, including the events available in trace review. Select the same bar again or choose **Show full period** to restore all six intervals. Saved views remember the interval position within the chosen period. A zero means no matching events were supplied.
 
+## Log count preview
+
+Expand **Count preview** to enter a minimum number of events per interval and a required run length. With two consecutive intervals required, the second and later qualifying intervals in a continuous run are marked with a diamond. A lower count resets the run. **Next qualifying interval** cycles through marked intervals. Saved views include both settings.
+
+The preview uses all six intervals even when results are focused on one. Missing observations can break a run. This sample cannot establish recovery or send notifications.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

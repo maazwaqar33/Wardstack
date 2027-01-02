@@ -1037,3 +1037,15 @@
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+
+.log-limit summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  min-height: 44px;
+  padding-block: 12px;
+}
+.log-limit .ah-gap {
+  margin-inline-end: 10px;
+}

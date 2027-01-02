@@ -32,7 +32,28 @@ function indexLogs(report: Report, linkage: string) {
   return { events, links, runtimes, releases };
 }
 
+function logThreshold(
+  bins: readonly { count: number }[],
+  value: string,
+  required: number,
+) {
+  const valid = value === "" || /^[1-9]\d{0,4}$/.test(value);
+  const limit = Number(value);
+  const hits: number[] = [];
+  let episodes = 0,
+    run = 0;
+  if (valid && limit > 0) {
+    bins.forEach((b, i) => {
+      run = b.count >= limit ? run + 1 : 0;
+      if (run === required) episodes++;
+      if (run >= required) hits.push(i);
+    });
+  }
+  return { valid, hits, episodes };
+}
 export type LogView = {
+  threshold: string;
+  required: number;
   scope: string;
   runtime: string;
   release: string;
@@ -55,6 +76,7 @@ function describe(v: LogView) {
     v.release,
     v.linkage === "missing" ? "no trace" : v.linkage,
     v.interval >= 0 ? "Interval " + (v.interval + 1) : "",
+    v.threshold ? v.threshold + "+ for " + v.required : "",
     v.search,
   ]
     .filter(Boolean)
@@ -84,7 +106,11 @@ export function LogExplorer({
   const [page, go] = useState(0);
   const [notice, say] = useState("");
   const [interval, chooseInterval] = useState(-1);
+  const [threshold, setThreshold] = useState(""),
+    [required, setRequired] = useState(1);
   const currentView = {
+    threshold,
+    required: threshold ? required : 1,
     interval,
     scope,
     runtime,
@@ -138,6 +164,7 @@ export function LogExplorer({
     batch.push(event);
     rows.set(key, batch);
   }
+  const { valid, episodes, hits } = logThreshold(bins, threshold, required);
   const peak = Math.max(1, ...bins.map((b) => b.count));
   const range = (b: (typeof bins)[number]) =>
     new Date(b.from).toLocaleString() +
@@ -257,6 +284,8 @@ export function LogExplorer({
               setLinkage(v.linkage);
               view(v.individual);
               chooseInterval(v.interval);
+              setThreshold(v.threshold);
+              setRequired(v.required);
               filter(v.level);
               find(v.search);
               go(0);
@@ -277,7 +306,7 @@ export function LogExplorer({
           <button
             className="ah-gap"
             type="button"
-            disabled={views.length >= 8}
+            disabled={views.length >= 8 || !valid}
             onClick={() => {
               save([...saved, currentView]);
               say("Log view saved for this session.");
@@ -303,13 +332,89 @@ export function LogExplorer({
           ? "Eight views saved for this scope. Remove one to save another."
           : notice}
       </small>
+      <details className="log-limit">
+        <summary>
+          Count preview
+          {!valid
+            ? " · Check limit"
+            : threshold
+              ? " · " + episodes + " runs"
+              : ""}
+        </summary>
+        <div className="ah-project-fields">
+          <label>
+            Events per interval
+            <input
+              inputMode="numeric"
+              maxLength={5}
+              placeholder="Off"
+              value={threshold}
+              aria-invalid={!valid}
+              onChange={(e) => setThreshold(e.target.value)}
+            />
+          </label>
+          <label>
+            Consecutive intervals
+            <select
+              value={required}
+              disabled={!threshold}
+              onChange={(e) => setRequired(Number(e.target.value))}
+            >
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p role="status">
+          {!valid
+            ? "Enter a whole number from 1 to 99999."
+            : threshold
+              ? hits.length +
+                " qualifying intervals · " +
+                episodes +
+                " runs · No notifications"
+              : "Preview only · No notifications"}
+        </p>
+        {hits.length > 0 && (
+          <button
+            type="button"
+            className="ah-gap"
+            onClick={() => {
+              chooseInterval(hits.find((i) => i > interval) ?? hits[0]);
+              go(0);
+              say("");
+            }}
+          >
+            Next qualifying interval
+          </button>
+        )}
+        {threshold && (
+          <button
+            type="button"
+            className="ah-gap"
+            onClick={() => {
+              setThreshold("");
+              setRequired(1);
+              say("");
+            }}
+          >
+            Turn off
+          </button>
+        )}
+      </details>
       <div
         className="log-volume"
         role="group"
         aria-label="Matching events by time, oldest first"
       >
         {bins.map((b, i) => {
-          const label = range(b) + " · " + b.count + " events";
+          const label =
+            range(b) +
+            " · " +
+            b.count +
+            " events" +
+            (hits.includes(i) ? " · Qualifies" : "");
           return (
             <Tip key={i} label={label}>
               <button
@@ -322,7 +427,10 @@ export function LogExplorer({
                   say("");
                 }}
               >
-                <span>{b.count}</span>
+                <span>
+                  {hits.includes(i) ? "◆ " : ""}
+                  {b.count}
+                </span>
                 <i
                   aria-hidden="true"
                   style={{
@@ -364,6 +472,7 @@ export function LogExplorer({
         runtime ||
         release ||
         linkage ||
+        threshold ||
         interval >= 0) && (
         <button
           type="button"
@@ -374,6 +483,8 @@ export function LogExplorer({
             setRuntime("");
             setRelease("");
             setLinkage("");
+            setThreshold("");
+            setRequired(1);
             chooseInterval(-1);
             go(0);
             say("");
