@@ -1,3 +1,6 @@
+.issue-decision[data-outcome="Open"] {
+  --solid: #185bb3;
+}
 .issue-multi,
 .issue-multi > div {
   display: flex;

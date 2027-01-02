@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
-  CheckCircle2,
   CircleAlert,
   Clock3,
   GitBranch,
@@ -59,6 +58,7 @@ import { MailReview } from "./MailReview";
 import "./health.css";
 import "./issueQueue.css";
 import { IssueRows } from "./IssueRows";
+import { IssueDecision, reasonLabels, type IssueReason } from "./IssueDecision";
 import {
   IssueFilters,
   allIssues,
@@ -1388,7 +1388,12 @@ type Assignment = { id: string; assigned: boolean };
 type Review = {
   assigned?: boolean;
   resolved?: boolean;
-  history: { at: number; label: string; release?: string }[];
+  history: {
+    at: number;
+    label: string;
+    release?: string;
+    reason?: IssueReason;
+  }[];
   regression?: string;
 };
 
@@ -1485,6 +1490,7 @@ function ReviewContext({
               <li key={i}>
                 <div>
                   {item.label}
+                  {item.reason && " · " + reasonLabels[item.reason]}
                   {item.release && " · v" + item.release}
                 </div>
                 <span>{stamp(item.at)}</span>
@@ -1710,26 +1716,43 @@ export default function Health({ period }: { period: number }) {
       else queue.current?.focus();
     });
   }
-  function decide(change: { resolved: boolean }) {
+  function decide(reason: IssueReason) {
     setUndo(null);
     const at = Date.now();
-    const label = change.resolved ? "Resolved by you" : "Reopened by you";
+    const label = resolved ? "Reopened by you" : "Resolved by you";
     update((prev) => {
       const current = prev[issue.id];
       return {
         ...prev,
         [issue.id]: {
           ...current,
-          ...change,
+          resolved: !resolved,
           regression: undefined,
-          history: [{ at, label }, ...(current?.history ?? [])].slice(0, 32),
+          history: [{ at, label, reason }, ...(current?.history ?? [])].slice(
+            0,
+            32,
+          ),
         },
       };
     });
     announce(
-      operations[issue.operation] + " · " + label + " across all releases",
+      operations[issue.operation] +
+        " · " +
+        label +
+        " across all releases · " +
+        reasonLabels[reason],
     );
-    if (visible.length === 1) showResolved(!resolved);
+    visit(null);
+    const index = visible.findIndex((row) => row.id === issue.id);
+    const next =
+      index < 0 ? visible[0] : (visible[index + 1] ?? visible[index - 1]);
+    if (!next && !criteria.regression) showResolved(!resolved);
+    pick(next?.id ?? issue.id);
+    requestAnimationFrame(() => {
+      const target = evidence.current ?? queue.current;
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "nearest" });
+    });
   }
   return (
     <section
@@ -2108,17 +2131,25 @@ export default function Health({ period }: { period: number }) {
                         {assigned ? "Assigned" : "Assign"}
                       </button>
                     </Tip>
-                    <button
-                      className="primary"
-                      onClick={() => decide({ resolved: !resolved })}
-                    >
-                      {resolved ? (
-                        <RotateCcw size={15} />
-                      ) : (
-                        <CheckCircle2 size={15} />
-                      )}
-                      {resolved ? "Reopen" : "Resolve"}
-                    </button>
+                    <IssueDecision
+                      key={JSON.stringify([
+                        issue.id,
+                        resolved,
+                        environment,
+                        release,
+                        period,
+                      ])}
+                      resolved={resolved}
+                      title={
+                        operations[issue.operation] +
+                        " · " +
+                        issue.fault +
+                        " · " +
+                        issue.runtime
+                      }
+                      environment={environment}
+                      confirm={decide}
+                    />
                   </div>
                 </div>
                 {issue.id === checkoutIssue && impact && (

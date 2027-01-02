@@ -737,6 +737,12 @@ In a [filtered issue queue](#saved-issue-queues) with at least two results, choo
 
 **Assign to me** counts only unassigned matches. **Unassign** counts only your assignments. Both actions apply across releases for the selected groups. A single **Undo** restores the changed rows together. Review history records each change and its reversal. Bulk actions leave resolution and regression state alone.
 
+## Issue decision confirmation
+
+Select **Resolve** or **Reopen** in the issue header. The dialog identifies the operation, fault, runtime, environment and all-release scope. Choose a reason, then confirm. Resolution offers **Fix verified** and **Service recovered**. Reopening offers **Issue recurred** and **Further review needed**. No reason is preselected. Cancel or press Escape to return to the original control without changing the issue.
+
+Confirmation records the reason in [Review history](#issue-review-across-releases) and leaves ownership unchanged. Focus moves to the next matching issue or the previous one at the end of the list. When the last match changes status, the new status opens unless a regression filter excludes it. Empty results return focus to the queue. Decisions affect sample state only.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
