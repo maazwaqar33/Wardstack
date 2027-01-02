@@ -767,6 +767,12 @@ With **All releases** selected, open **Uptime checks** or **Receipt worker**. Th
 
 **Open trace** appears for a unique check-in with matching timing. The result filter on observations leaves outage calculations intact. Routing is a preview. The [offline reliability report](#evaluate-passive-schedules) now includes an `evidence` array per outage with the same sequence, without raw trace identifiers.
 
+## Schedule impact comparison
+
+Choose **Edit schedule** for uptime or the receipt worker. Compare **Current** and **Draft** against the same recorded observations. The table shows the next deadline based on the last observed check, missed checks, timeouts, outage and notification counts, routes and maintenance at sample time. Counts can stay the same even when individual timestamps change. These are simulated decisions.
+
+Apply a changed, valid draft to the sample. **Undo schedule change** restores the previous settings once for that monitor. Editing the other monitor preserves this option. Closing the editor without applying leaves the current schedule intact. Reloading resets both schedules.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

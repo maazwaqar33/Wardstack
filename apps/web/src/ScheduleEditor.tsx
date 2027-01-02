@@ -5,6 +5,69 @@ import {
   type MonitorPolicy,
 } from "../../../packages/observability";
 import { Modal } from "./Primitives";
+import "./scheduleImpact.css";
+
+type Monitor = ReturnType<typeof reliability>["monitors"][number];
+function impact(policy: MonitorPolicy, monitor: Monitor) {
+  const notices = monitor.outages.flatMap((o) => o.decisions);
+  return {
+    Status: monitor.status,
+    "Next deadline":
+      monitor.deadline === null
+        ? "Unknown"
+        : new Date(monitor.deadline).toLocaleString(),
+    Outages: monitor.outages.length,
+    "Missed checks": monitor.missed,
+    "Timed out": monitor.outages.reduce(
+      (n, o) => n + o.evidence.filter((e) => e.kind === "timeout").length,
+      0,
+    ),
+    "Opening notices": notices.filter((n) => n.action === "open").length,
+    Escalations: notices.filter((n) => n.action === "escalate").length,
+    "Recovery notices": notices.filter((n) => n.action === "recover").length,
+    Notify: routes[policy.route],
+    "Escalate to": routes[policy.escalateRoute],
+    Maintenance: monitor.inMaintenance ? "Active" : "Inactive",
+  };
+}
+function ImpactTable({
+  before,
+  after,
+}: {
+  before: ReturnType<typeof impact>;
+  after: ReturnType<typeof impact>;
+}) {
+  const fields = Object.keys(before) as (keyof typeof before)[];
+  const differences = fields.filter((k) => before[k] !== after[k]);
+  return (
+    <>
+      <p role="status">
+        {differences.length
+          ? "Changed results · " + differences.join(", ")
+          : "No changes in the measures below."}
+      </p>
+      <table className="schedule-impact">
+        <caption>Impact on this period</caption>
+        <thead>
+          <tr>
+            <th scope="col">Measure</th>
+            <th scope="col">Current</th>
+            <th scope="col">Draft</th>
+          </tr>
+        </thead>
+        <tbody>
+          {fields.map((k) => (
+            <tr key={k}>
+              <th scope="row">{k}</th>
+              <td>{before[k]}</td>
+              <td data-changed={before[k] !== after[k]}>{after[k]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
 
 const minute = 60000;
 export const routes: Record<number, string> = {
@@ -32,11 +95,17 @@ export function defaultSchedule(
 }
 
 export function ScheduleEditor({
+  current,
+  scope,
+  undo,
   policy,
   events,
   now,
   apply,
 }: {
+  current: Monitor;
+  scope: Pick<Event, "project" | "environment">;
+  undo?: () => void;
   policy: MonitorPolicy;
   events: Event[];
   now: number;
@@ -50,14 +119,27 @@ export function ScheduleEditor({
   }
   if (!draft)
     return (
-      <button
-        ref={trigger}
-        type="button"
-        aria-haspopup="dialog"
-        onClick={() => setDraft(policy)}
-      >
-        Edit schedule
-      </button>
+      <>
+        <button
+          ref={trigger}
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setDraft(policy)}
+        >
+          Edit schedule
+        </button>
+        {undo && (
+          <button
+            type="button"
+            onClick={() => {
+              undo();
+              requestAnimationFrame(() => trigger.current?.focus());
+            }}
+          >
+            Undo schedule change
+          </button>
+        )}
+      </>
     );
   const problem =
     draft.graceMs >= draft.intervalMs
@@ -69,11 +151,11 @@ export function ScheduleEditor({
     ? null
     : reliability(events, {
         asOf: now,
-        project: 1,
-        environment: "production",
+        project: scope.project,
+        environment: scope.environment,
         monitors: [draft],
       }).monitors[0];
-  const notices = preview?.outages.flatMap((o) => o.decisions) ?? [];
+  const changed = JSON.stringify(draft) !== JSON.stringify(policy);
   const fields = [
     ["intervalMs", "Interval (min)", [5, 10, 15, 30, 60, 120], minute],
     ["graceMs", "Grace (min)", [0, 1, 2, 5, 10, 15], minute],
@@ -105,7 +187,7 @@ export function ScheduleEditor({
         className="ah-project"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!preview) return;
+          if (!preview || !changed) return;
           apply(draft);
           close();
         }}
@@ -188,21 +270,13 @@ export function ScheduleEditor({
             </label>
           </div>
         )}
-        <div role="status" className="ah-preview">
+        <div className="ah-preview">
           {preview ? (
             <>
-              <strong>
-                {preview.status} · {preview.outages.length} outages ·{" "}
-                {preview.missed} missed
-              </strong>
-              <p>
-                {notices.filter((n) => n.action === "open").length} opening
-                notices ·{" "}
-                {notices.filter((n) => n.action === "escalate").length}{" "}
-                escalations ·{" "}
-                {notices.filter((n) => n.action === "recover").length} recovery
-                notices
-              </p>
+              <ImpactTable
+                before={impact(policy, current)}
+                after={impact(draft, preview)}
+              />
               {window && (
                 <p>
                   Muted from {new Date(window[0]).toLocaleString()} to{" "}
@@ -211,7 +285,7 @@ export function ScheduleEditor({
               )}
             </>
           ) : (
-            problem
+            <span role="alert">{problem}</span>
           )}
         </div>
         <div className="ah-tools">
@@ -225,7 +299,7 @@ export function ScheduleEditor({
           <button type="button" className="ah-setup" onClick={close}>
             Cancel
           </button>
-          <button className="primary" disabled={!preview}>
+          <button className="primary" disabled={!preview || !changed}>
             Apply to sample
           </button>
         </div>

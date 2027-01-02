@@ -1348,6 +1348,7 @@ function samples(now: number) {
 const minute = 60000;
 
 function CheckSchedule({
+  undo,
   report,
   related,
   policy,
@@ -1358,6 +1359,7 @@ function CheckSchedule({
   policy: MonitorPolicy;
   report: Diagnostics;
   related: RelatedIssues;
+  undo?: () => void;
   events: Event[];
   now: number;
   apply: (next: MonitorPolicy) => void;
@@ -1373,6 +1375,9 @@ function CheckSchedule({
       <div className="ah-tools">
         <h3>Schedule · {monitor.status}</h3>
         <ScheduleEditor
+          current={monitor}
+          scope={report}
+          undo={undo}
           policy={policy}
           events={events}
           now={now}
@@ -1535,6 +1540,9 @@ export default function Health({ period }: { period: number }) {
     job: defaultSchedule("job", now),
     uptime: defaultSchedule("uptime", now),
   }));
+  const [priorSchedules, rememberSchedule] = useState<
+    Partial<Record<MonitorPolicy["kind"], MonitorPolicy>>
+  >({});
   const [release, setRelease] = useState("");
   const [views, saveViews] = useState<SavedServiceView[]>([]);
   const [environment, setEnvironment] = useState("production");
@@ -1999,7 +2007,31 @@ export default function Health({ period }: { period: number }) {
                   policy={schedules[details]}
                   events={events}
                   now={now}
+                  undo={
+                    priorSchedules[details]
+                      ? () => {
+                          const prior = priorSchedules[details];
+                          if (!prior) return;
+                          configure((current) => ({
+                            ...current,
+                            [details]: prior,
+                          }));
+                          rememberSchedule((old) => ({
+                            ...old,
+                            [details]: undefined,
+                          }));
+                          announce(
+                            operations[prior.operation] +
+                              " schedule restored for this sample.",
+                          );
+                        }
+                      : undefined
+                  }
                   apply={(next) => {
+                    rememberSchedule((old) => ({
+                      ...old,
+                      [next.kind]: schedules[next.kind],
+                    }));
                     configure((previous) => ({
                       ...previous,
                       [next.kind]: next,

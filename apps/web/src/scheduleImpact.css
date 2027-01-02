@@ -1,0 +1,26 @@
+.schedule-impact {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.schedule-impact caption {
+  text-align: left;
+  font-weight: 600;
+  margin: 8px 0;
+}
+.schedule-impact td,
+.schedule-impact th {
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding: 7px 3px;
+  border-bottom: 1px solid var(--border);
+}
+.schedule-impact th:first-child {
+  width: 42%;
+}
+.schedule-impact td[data-changed="true"] {
+  font-weight: 700;
+  color: var(--link);
+}
