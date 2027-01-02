@@ -773,6 +773,26 @@ Choose **Edit schedule** for uptime or the receipt worker. Compare **Current** a
 
 Apply a changed, valid draft to the sample. **Undo schedule change** restores the previous settings once for that monitor. Editing the other monitor preserves this option. Closing the editor without applying leaves the current schedule intact. Reloading resets both schedules.
 
+## Explicit trace handoff
+
+Use `linkedSpan` on an approved browser or Node project monitor with timing enabled. Start a root without an incoming link. For a child, pass the value from the open parent’s `link()`. The browser adapter can also wrap an explicit request. It runs the supplied callback once and records its HTTP timing and any permitted error against the same trace.
+
+```ts
+const response = await browser.tracedRequest(12, link => sendApprovedRequest(link));
+
+// Within the approved receiving operation
+const work = incoming ? server.linkedSpan(18, "work", incoming) : null;
+try {
+  await handleOrder();
+} finally {
+  work?.finish();
+}
+```
+
+The caller provides the approved channel and both applications apply their own authorization and capture policy. Accept links only from a trusted instrumentation boundary. Never use a link to establish identity or permission. A link contains only project, environment, trace ID, parent span ID and parent depth. Cross-project and cross-environment links, invalid identifiers and chains deeper than 64 edges are refused. A child may belong to a different release. Use matching sampling settings across participants.
+
+A null link means continue the application operation without forwarding context. Link creation stops on completion, revocation or a sampling exclusion. Completion is one-shot. No headers are read or set. Do not put the link into logs, URLs or the dashboard. Existing local diagnostics reconstruct the timeline from emitted events.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

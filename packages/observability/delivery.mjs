@@ -202,13 +202,17 @@ export async function openNodeMonitor(options, authorize, deliver) {
     }
     return deliver(record, signal);
   });
-  const app = projectMonitor(policy, (line) => {
-    if (!allowed("capture")) {
-      denied.capture++;
-      return false;
-    }
-    return outbox.sink(line);
-  });
+  const app = projectMonitor(
+    policy,
+    (line) => {
+      if (!allowed("capture")) {
+        denied.capture++;
+        return false;
+      }
+      return outbox.sink(line);
+    },
+    () => allowed("capture"),
+  );
   function close() {
     stopped = true;
     app.revoke();

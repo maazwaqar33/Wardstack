@@ -1,3 +1,5 @@
+import { spanFactory } from "./traceLink.ts";
+export type { TraceLink } from "./traceLink.ts";
 /** Privacy-limited event contract shared by the adapters and offline reader. */
 export type Scope = {
   project: number;
@@ -743,6 +745,7 @@ export function permits(policy: CapturePolicy, row: Event) {
 export function projectMonitor(
   config: CapturePolicy,
   sink: (line: string) => boolean,
+  canLink: () => boolean = () => true,
 ) {
   const policy = capturePolicy(config);
   let disabled = false,
@@ -773,6 +776,11 @@ export function projectMonitor(
   });
   return {
     ...app,
+    linkedSpan: spanFactory(
+      policy,
+      app,
+      () => !disabled && canLink() === true && !disabled,
+    ),
     revoke() {
       disabled = true;
     },

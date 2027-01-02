@@ -1,4 +1,9 @@
-import { capturePolicy, projectMonitor, type CapturePolicy } from "./index.ts";
+import {
+  capturePolicy,
+  projectMonitor,
+  type CapturePolicy,
+  type TraceLink,
+} from "./index.ts";
 
 /** Explicit boundaries only. Never register window listeners or replace fetch. */
 export function browserMonitor(
@@ -46,5 +51,21 @@ export function browserMonitor(
     }
     return response;
   }
-  return { ...app, request };
+  async function tracedRequest<T extends { readonly status: number }>(
+    operation: number,
+    send: (link: TraceLink | null) => Promise<T>,
+    incoming?: TraceLink,
+  ): Promise<T> {
+    const timing = app.linkedSpan(operation, "http", incoming);
+    try {
+      return await request(
+        operation,
+        () => send(timing?.link() ?? null),
+        timing?.trace,
+      );
+    } finally {
+      timing?.finish();
+    }
+  }
+  return { ...app, request, tracedRequest };
 }
