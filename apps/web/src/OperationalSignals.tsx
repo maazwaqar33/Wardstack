@@ -1,3 +1,4 @@
+import { DatabaseTiming } from "./DatabaseTiming";
 import { LogExplorer, type LogLibrary } from "./LogExplorer";
 import { RuntimeBudget } from "./RuntimeBudget";
 import {
@@ -110,16 +111,6 @@ export function OperationalSignals({
     event.environment === report.environment &&
     event.at >= report.from &&
     event.at < report.to;
-  const slowCalls = (row: (typeof data.database)[number]) =>
-    events
-      .filter(
-        (e): e is Extract<Event, { kind: "span" }> =>
-          e.kind === "span" &&
-          e.category === "db" &&
-          e.ms >= data.thresholdMs &&
-          matches(e, row),
-      )
-      .sort((a, b) => b.ms - a.ms || b.at - a.at);
   const job = (row: (typeof data.jobs)[number]) => {
     const runs = events.filter(
       (e) =>
@@ -164,35 +155,12 @@ export function OperationalSignals({
           names={names}
           related={related}
         />
-        <article
-          tabIndex={-1}
-          data-health="database"
-          aria-label="Database timing"
-        >
-          <strong>Database timing</strong>
-          <p>Slow at {data.thresholdMs} ms or more</p>
-          {!data.database.length && <p>No database spans.</p>}
-          {data.database.map((row) => (
-            <div className="ah-signal" key={title(row)}>
-              <b>
-                {row.slow} of {row.count} slow · Max {row.max} ms
-              </b>
-              <p>{title(row)}</p>
-              <p>
-                p50 {row.p50} ms · p95 {row.p95} ms
-              </p>
-              {row.slow > 0 && (
-                <SignalTrace
-                  related={related}
-                  title={title(row)}
-                  label="Review slow calls"
-                  report={report}
-                  targets={slowCalls(row)}
-                />
-              )}
-            </div>
-          ))}
-        </article>
+        <DatabaseTiming
+          events={events}
+          report={report}
+          related={related}
+          title={title}
+        />
         <article>
           <strong>Latest job runs</strong>
           {!data.jobs.length && <p>No job check-ins.</p>}

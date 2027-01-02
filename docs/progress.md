@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `main`.
 
-**Current handoff · [2.40e, Direct operational navigation](#direct-operational-navigation--2-january-2027).** Next development item is 2.41a, an indexed slow database call explorer with bounded paging. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.41a, Slow database call explorer](#slow-database-call-explorer--2-january-2027).** Next development item is 2.41b, comparing database duration and slow call rates across two releases. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -181,6 +181,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.40c · [Named dashboard layouts](application-health.md#named-dashboard-layouts) | Implemented, acceptance pending | Switch between eight session layouts and undo the most recent change to a saved layout. |
 | 2.40d · [Operational summary cards](application-health.md#operational-summary-cards) | Implemented, acceptance pending | Add optional counts for error logs and slow database calls and a mapped frame percentage for the selected scope. |
 | 2.40e · [Direct operational navigation](application-health.md#direct-operational-navigation) | Implemented, acceptance pending | Open error events or database timing directly from dashboard cards, shortcuts and workspace search. |
+| 2.41a · [Slow database call explorer](application-health.md#slow-database-call-explorer) | Implemented, acceptance pending | Index slow database spans once per report and page through series or individual calls, longest first. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -723,6 +724,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Slow database call explorer · 2 January 2027
+
+Milestone 2.41a · Index slow database spans once per report and page through series or individual calls, longest first. Restrict calls to represented series in the active deployment and window. Check threshold equality, paging, missing traces and release changes during acceptance.
+
+Next development item is 2.41b, comparing database duration and slow call rates across two releases.
 
 ## Direct operational navigation · 2 January 2027
 

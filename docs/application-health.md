@@ -984,6 +984,12 @@ Mapped coverage divides mapped frames by all supplied frames across the filtered
 
 Open **Log errors** from a summary card, a pinned shortcut or workspace search to see error-level events in the current App health scope. **Restore log view** returns to the previous query and page. Saved views are unchanged. **Database timing** opens the database section inside Operations. Both destinations also work with their summary cards hidden.
 
+## Slow database call explorer
+
+In **Database timing**, choose **Review slow calls** on a series or switch to **Slow calls** to review all represented series. Both views show up to five results per page. Calls are ordered by duration, then by most recent observation. Select **Open call trace** to inspect the supplied trace. Rows without trace IDs still contribute to timing.
+
+The index includes only series admitted to the current report and uses its displayed duration threshold. No database connection or query text is required.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
