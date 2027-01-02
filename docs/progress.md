@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current handoff · [2.31a, Trace timing from operations](#trace-timing-from-operations--2-january-2027).** Next development item is 2.31b, connecting coded log search and service paths to the same trace inspector. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.31b, Coded log and service traces](#coded-log-and-service-traces--2-january-2027).** Next development item is 2.31c, jumping from trace evidence to the exact related issue occurrence in the active period. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -131,6 +131,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.30a · [Runtime overhead budgets](application-health.md#runtime-overhead-budgets) | Implemented, acceptance pending | Compare elapsed time, CPU, peak memory and settled delivery loss by workload and sink mode in an offline report. |
 | 2.30b · [Runtime budget rehearsal](application-health.md#runtime-budget-rehearsal) | Implemented, acceptance pending | Explore fictional runtime costs and delivery loss across three sink modes with editable limits and queue recovery. |
 | 2.31a · [Trace timing from operations](application-health.md#trace-timing-from-operations) | Implemented, acceptance pending | Inspect slow calls and uniquely linked job timing in place, with a matching CPU profile when available. |
+| 2.31b · [Coded log and service traces](application-health.md#coded-log-and-service-traces) | Implemented, acceptance pending | Find coded log series, open their observations and inspect path timing with same-release log context. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -313,6 +314,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 2 January 2027 | `ui/accessible-incident-review` | [`3e9d35d`](https://github.com/maazwaqar33/Wardstack/commit/3e9d35dd4494f7a4cb1649e46dad50e875a41e6c) → [`48f4fa3`](https://github.com/maazwaqar33/Wardstack/commit/48f4fa3ef4c11f86b3f190052a87d0787f9b39fd) | [2.30a](#runtime-overhead-budgets--2-january-2027) Compare elapsed time, CPU, peak memory and settled delivery loss by workload and sink mode in an offline report. | Aggregate Node report only. Acceptance deferred. Next development item is 2.30b, showing an editable runtime budget rehearsal beside the Node adapter counters. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`b1adb11`](https://github.com/maazwaqar33/Wardstack/commit/b1adb114fdf91ae8afd5ca9e6141381f69da3bd3) → [`546a2d4`](https://github.com/maazwaqar33/Wardstack/commit/546a2d4adf895ff2e435b140d0fe612887f051bc) | [2.30b](#runtime-budget-rehearsal--2-january-2027) Explore fictional runtime costs and delivery loss across three sink modes with editable limits and queue recovery. | Sample web bundle only. Acceptance deferred. Next development item is 2.31a, opening scoped trace timing from slow database calls and latest job runs. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`838bb98`](https://github.com/maazwaqar33/Wardstack/commit/838bb98080a54d6bf5a92fa1d4930bb661bfff8b) → [`707c471`](https://github.com/maazwaqar33/Wardstack/commit/707c471c5ca652f86ff18e79683a4685ee761d65) | [2.31a](#trace-timing-from-operations--2-january-2027) Inspect slow calls and uniquely linked job timing in place, with a matching CPU profile when available. | Sample web bundle only. Acceptance deferred. Next development item is 2.31b, connecting coded log search and service paths to the same trace inspector. |
+| 2 January 2027 | `ui/accessible-incident-review` | [`2b7b5df`](https://github.com/maazwaqar33/Wardstack/commit/2b7b5df84cc63cc35599de2b798ae8dc748c2dc7) → [`fe82484`](https://github.com/maazwaqar33/Wardstack/commit/fe82484139ee64b84918a8b5766b3f9ab20f6653) | [2.31b](#coded-log-and-service-traces--2-january-2027) Find coded log series, open their observations and inspect path timing with same-release log context. | Local diagnostics and sample web bundle only. Acceptance deferred. Next development item is 2.31c, jumping from trace evidence to the exact related issue occurrence in the active period. |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -622,6 +624,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Coded log and service traces · 2 January 2027
+
+Milestone 2.31b · Find coded log series, open their observations and inspect path timing with same-release log context. Service paths reuse the diagnostic grouping key. Search terms stay in the current view. During acceptance, verify multiple terms, reset, release boundaries, missing timing and the selected service path.
+
+Next development item is 2.31c, jumping from trace evidence to the exact related issue occurrence in the active period.
 
 ## Trace timing from operations · 2 January 2027
 
