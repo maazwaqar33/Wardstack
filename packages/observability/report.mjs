@@ -1,5 +1,6 @@
 // One project/environment per invocation. No network, files or long-lived state.
 import { decode, report, reliability } from "./index.ts";
+import { traceQuality } from "./traceQuality.ts";
 import { diagnostics, vitalReport } from "./diagnostics.ts";
 import { profileReport } from "./profileComparison.ts";
 import { issueImpact } from "./issueImpact.ts";
@@ -9,6 +10,7 @@ import { runtimeBudget } from "./runtimeBudget.ts";
 
 async function readBatch() {
   const scheduled = process.argv[2] === "--reliability";
+  const quality = process.argv[2] === "--trace-quality";
   const detailed = process.argv[2] === "--diagnostics";
   const vitals = process.argv[2] === "--vitals";
   const profiles = process.argv[2] === "--profiles";
@@ -17,12 +19,12 @@ async function readBatch() {
   const services = process.argv[2] === "--service-alerts";
   const runtime = process.argv[2] === "--runtime-budget";
   const aggregate = vitals || impact || reporting || services || runtime;
-  const configured = scheduled || detailed || profiles || aggregate;
+  const configured = quality || scheduled || detailed || profiles || aggregate;
   if (process.argv.length !== (configured ? 3 : 2)) throw Error();
   let policy;
   const limit = () =>
     configured && policy === undefined
-      ? detailed || profiles || reporting
+      ? detailed || quality || profiles || reporting
         ? 32768
         : 16384
       : 2048;
@@ -47,6 +49,7 @@ async function readBatch() {
     }
   }
   if (pending) throw Error();
+  if (quality) return traceQuality(policy, rows);
   if (runtime) return runtimeBudget(policy, rows);
   if (services) return serviceReport(policy, rows);
   if (reporting) return reportingCoverage(policy, rows);

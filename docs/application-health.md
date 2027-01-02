@@ -805,6 +805,14 @@ Expand **Observed** on a request or an observation. **Direct child timing** list
 
 The diagnostic report’s `childTiming` array points to zero-based positions in the trace’s ordered entries. Child intervals are clipped to the parent, merged across overlaps and counted once. A clipped count indicates work extending beyond that parent. The remaining time can include waiting, sampling gaps or other work. Use a CPU profile to investigate execution time.
 
+## Offline trace quality
+
+Use `node packages/observability/report.mjs --trace-quality < "$PRIVATE_BATCH"` with the same compact input as [local diagnostics](#inspect-traces-and-profiles). This mode emits only aggregate counts and ratios. All ordinary input, scope and trace validation still apply. Protect the report, particularly for small batches.
+
+Each trace with timing counts once. Affected traces have a missing parent, a child outside the parent’s recorded interval, uncovered time between spans, a missing span ID or multiple explicitly identified roots. These flags overlap. Mixed runtime and release counts are informational. Timing coverage divides summed covered milliseconds by summed elapsed milliseconds across traces. A zero denominator yields null.
+
+Spans with no trace are counted separately. Errors are split into no trace, no matching timing and matching timing anywhere in the scoped trace. Correlation alone cannot establish a cause.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
