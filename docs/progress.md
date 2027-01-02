@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current handoff · [2.29e, Receiver capacity preview](#receiver-capacity-preview--2-january-2027).** Next development item is 2.30a, evaluating runtime overhead budgets from paired host measurement summaries. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.30a, Runtime overhead budgets](#runtime-overhead-budgets--2-january-2027).** Next development item is 2.30b, showing an editable runtime budget rehearsal beside the Node adapter counters. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -128,6 +128,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.29c · [Sample membership editor](application-health.md#sample-membership-editor) | Implemented, acceptance pending | Change sample roles, expiry and membership in the selected deployment’s setup dialog and review recent decisions in place. |
 | 2.29d · [Receiver capacity limits](application-health.md#receiver-capacity-limits) | Implemented, acceptance pending | Apply optional record and payload limits during receiver admission and report retained capacity through a separate grant. |
 | 2.29e · [Receiver capacity preview](application-health.md#receiver-capacity-preview) | Implemented, acceptance pending | Compare sample retained records and payload bytes with proposed limits directly in Reporting. |
+| 2.30a · [Runtime overhead budgets](application-health.md#runtime-overhead-budgets) | Implemented, acceptance pending | Compare elapsed time, CPU, peak memory and settled delivery loss by workload and sink mode in an offline report. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -307,6 +308,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 2 January 2027 | `ui/accessible-incident-review` | [`69375b3`](https://github.com/maazwaqar33/Wardstack/commit/69375b3c14f2813b06c186cbd7a8faba381b5a09) → [`0e9ffd8`](https://github.com/maazwaqar33/Wardstack/commit/0e9ffd8a9633c07137cf5a3ce8af69e06f82dd86) | [2.29c](#sample-membership-editor--2-january-2027) Change sample roles, expiry and membership in the selected deployment’s setup dialog and review recent decisions in place. | Sample web bundle only. Acceptance deferred. Next development item is 2.29d, limiting retained receiver records and payload bytes per deployment with explicit capacity reporting. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`5e06409`](https://github.com/maazwaqar33/Wardstack/commit/5e064091bce139b24588b9628e804db17ac29b5b) → [`66fc2ae`](https://github.com/maazwaqar33/Wardstack/commit/66fc2aeed27be1f8cdeb257ee57c92d927403feb) | [2.29d](#receiver-capacity-limits--2-january-2027) Apply optional record and payload limits during receiver admission and report retained capacity through a separate grant. | Linux Node receiver only. No schema change. Acceptance deferred. Next development item is 2.29e, previewing receiver capacity and proposed limits in the reporting panel. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`7175f40`](https://github.com/maazwaqar33/Wardstack/commit/7175f402054fae2ecb9fdc169635f5bca3757f9a) → [`ebec152`](https://github.com/maazwaqar33/Wardstack/commit/ebec15278cc7e8dafdd29955ce39269a404c1f70) | [2.29e](#receiver-capacity-preview--2-january-2027) Compare sample retained records and payload bytes with proposed limits directly in Reporting. | Sample web bundle only. Acceptance deferred. Next development item is 2.30a, evaluating runtime overhead budgets from paired host measurement summaries. |
+| 2 January 2027 | `ui/accessible-incident-review` | [`3e9d35d`](https://github.com/maazwaqar33/Wardstack/commit/3e9d35dd4494f7a4cb1649e46dad50e875a41e6c) → [`48f4fa3`](https://github.com/maazwaqar33/Wardstack/commit/48f4fa3ef4c11f86b3f190052a87d0787f9b39fd) | [2.30a](#runtime-overhead-budgets--2-january-2027) Compare elapsed time, CPU, peak memory and settled delivery loss by workload and sink mode in an offline report. | Aggregate Node report only. Acceptance deferred. Next development item is 2.30b, showing an editable runtime budget rehearsal beside the Node adapter counters. |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -616,6 +618,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Runtime overhead budgets · 2 January 2027
+
+Milestone 2.30a · Compare elapsed time, CPU, peak memory and settled delivery loss by workload and sink mode in an offline report. Absent measurements and pending deliveries remain explicit. No host benchmark has been performed. During acceptance, compare equal-count runs and verify minimums, missing modes, pending receipts and inclusive limits.
+
+Next development item is 2.30b, showing an editable runtime budget rehearsal beside the Node adapter counters.
 
 ## Receiver capacity preview · 2 January 2027
 
