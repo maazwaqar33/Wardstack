@@ -578,6 +578,14 @@ Run `node packages/observability/report.mjs --issue-impact < "$PRIVATE_BATCH"` f
 
 A two-release policy lists the baseline first. Missing hours or unknown outcomes withhold the comparison. Each shared population and any nonempty remainder must independently meet the minimum to avoid disclosing a small group by subtraction. Other release counts return full-period summaries only. A matching hour does not control for differences in workload or adoption.
 
+## Application reporting status
+
+Expand **Reporting** in App health to see the sample receiver state by service, runtime and release. Switching releases filters this list. Changing the chart period leaves receiver status unchanged. Production includes recent, late, disconnected and outdated checks. Staging has an explicit record that configuration is absent. A blank chart alone cannot establish why data is missing.
+
+[reportingStatus](../packages/observability/reportingStatus.ts) takes a project, environment, optional release (null for all), an evaluation time and a maximum check age. Provide up to 256 unique service, runtime and release records from a trusted receiver. Use UTC Unix milliseconds for configuration, last receipt and check times. Use a reporting cadence and maximum check age of 1 second to 24 hours. This requires scheduled check-ins. Do not derive last receipt from error frequency.
+
+A stale check leaves status unknown. A current inventory record with no configuration shows **Setup needed**. Only explicit disconnection evidence shows **Disconnected**. The first receipt can be pending until its deadline. At the deadline, a sufficiently recent check covering the deadline shows **Delayed**. A check before the deadline cannot establish whether a receipt was missed. **Current** describes receipt freshness only. This example neither polls a collector nor changes a deployment.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

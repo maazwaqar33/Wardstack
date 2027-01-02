@@ -43,6 +43,7 @@ import {
 import type { ProfileWindow } from "../../../packages/observability/profileCoverage";
 import { ProfileView } from "./ProfileView";
 import { ProjectSetup } from "./ProjectSetup";
+import { ReportingStatus, sampleReporting } from "./ReportingStatus";
 import { ReleaseInventory } from "./ReleaseInventory";
 import { ReportCoverage } from "./ReportCoverage";
 import { IssueFeedback, useIssueFeedback } from "./IssueFeedback";
@@ -1574,6 +1575,7 @@ export default function Health({ period }: { period: number }) {
   const assigned = issue && decisions[issue.id]?.assigned;
   const age = (at: number) => ago(Math.round((now - at) / 60000));
   const deploy = data.deployments.at(-1);
+  const reporting = sampleReporting(scopeWindow.environment, release, now);
   const check = data.checks.find((c) => c.kind === "uptime");
   const job = data.checks.find((c) => c.kind === "job");
   const http = data.timings.find((t) => t.key === "node/1/http");
@@ -1649,13 +1651,21 @@ export default function Health({ period }: { period: number }) {
           </span>
         )}
       </div>
+      <ReportingStatus
+        key={environment + release}
+        report={reporting}
+        now={now}
+      />
       {!data.count ? (
         <div className="panel empty">
           <Activity />
-          <h2>No telemetry received</h2>
-          <p>
-            Check the project, environment and release on the local adapter.
-          </p>
+          <h2>
+            {reporting.rows.length &&
+            reporting.counts.unconfigured === reporting.rows.length
+              ? "Project setup needed"
+              : "No events in this period"}
+          </h2>
+          <p>Review the selected environment and release in Project setup.</p>
           <button
             className="primary"
             onClick={() => {
