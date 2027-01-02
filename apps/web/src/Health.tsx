@@ -35,6 +35,7 @@ import {
   type ReplayStep,
 } from "../../../packages/observability/diagnostics";
 import { VitalBudget } from "./VitalBudget";
+import { ProfileComparison } from "./ProfileComparison";
 import { ProjectSetup } from "./ProjectSetup";
 import { ReleaseInventory } from "./ReleaseInventory";
 import { ReportCoverage } from "./ReportCoverage";
@@ -330,6 +331,12 @@ function ReleaseComparison({
       <VitalBudget
         page={page}
         readings={vitals}
+        baseline="2.7.3"
+        candidate="2.8.0"
+      />
+      <ProfileComparison
+        data={data}
+        names={operations}
         baseline="2.7.3"
         candidate="2.8.0"
       />
@@ -957,6 +964,26 @@ function samples(now: number) {
   }
   for (const minutes of [90, 1700])
     rows.push({ ...base(minutes, 1), kind: "deploy" });
+  // Baseline traces include successful checkouts without an error occurrence.
+  for (const minutes of [105, 120, 135, 150]) {
+    const trace = (30000 + minutes).toString(16).padStart(32, "0");
+    for (const [symbol, samples] of [
+      [24, 30],
+      [25, 42],
+      [26, 19],
+      [23, 6],
+    ]) {
+      rows.push({
+        ...base(minutes, 1),
+        kind: "profile",
+        mode: "transaction",
+        trace,
+        stack: symbol === 23 ? [23] : [23, symbol],
+        samples,
+        intervalUs: 1000,
+      });
+    }
+  }
   for (const [i, minutes] of [
     4, 9, 13, 23, 26, 27, 32, 36, 41, 47, 51, 58, 64, 75, 81, 83, 2100, 12000,
   ].entries()) {

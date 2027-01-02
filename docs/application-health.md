@@ -516,6 +516,14 @@ In **App health → Compare releases**, choose a page under **Web Vitals** and e
 
 The [compareVitalBudget helper](../packages/observability/diagnostics.ts) takes one page summary from [webVitals](#web-vitals-by-release), two distinct release labels, and a rule containing minimum and limits. Equal values pass. Comparisons use unrounded p75 values. The current release can be evaluated when the baseline has no readings, but a change requires adequate data on both sides. Product search shows this case for INP. The defaults are examples. This preview does not block a deployment or send a notification.
 
+## CPU self time by release
+
+Open **App health → Compare releases → CPU self time**. The overview highlights the largest absolute change. The sample uses checkout on Node in v2.7.3 and v2.8.0 for the full selected period. Review the trace counts, sample counts and sampling intervals before interpreting a difference. The sample includes baseline traces without an associated error. Increasing the minimum to 500 over the last day demonstrates insufficient coverage.
+
+[compareProfiles](../packages/observability/profileComparison.ts) takes a single validated diagnostic report and two distinct releases, runtime, operation, mode and minimum sample count. Compare one project and environment at a time. Use stable, reviewed function aliases with the same meaning across releases. Unmapped frames and aliases repeated within a release codebook remain in the total weight but outside the comparison. A missing function has no inferred zero. A dash means the comparison lacks sufficient evidence.
+
+Self time counts the leaf of each sampled stack once, including recursion and shared functions under multiple callers. Weight equals count times interval in microseconds. Transaction mode divides each function's weight by all sampled traces for that operation and release. Continuous mode compares its share of total sampled time in percentage points. Sample counts alone cannot establish equivalent workloads, CPU overhead or causation. No report changes a deployment or sends an alert.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

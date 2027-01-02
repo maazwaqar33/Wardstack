@@ -68,6 +68,7 @@ function loadBooks(window: DiagnosticWindow) {
     string,
     {
       symbols: Map<number, string>;
+      ambiguous: Set<string>;
       logs: Map<number, string>;
       locations: Map<string, Original>;
     }
@@ -100,6 +101,12 @@ function loadBooks(window: DiagnosticWindow) {
     const key = book.release + "/" + book.runtime;
     if (books.has(key)) throw invalid;
     const symbols = aliases(book.symbols);
+    const seen = new Set<string>(),
+      ambiguous = new Set<string>();
+    for (const label of symbols.values()) {
+      if (seen.has(label)) ambiguous.add(label);
+      seen.add(label);
+    }
     const locations = new Map<string, Original>();
     if (Object.hasOwn(book, "locations")) {
       const entries = book.locations;
@@ -121,6 +128,7 @@ function loadBooks(window: DiagnosticWindow) {
     }
     books.set(key, {
       symbols,
+      ambiguous,
       locations,
       logs: aliases(book.logs),
     });
@@ -197,7 +205,7 @@ type Branch = {
 
 function profile(
   stacks: Stack[],
-  symbols?: Map<number, string>,
+  book?: { symbols: Map<number, string>; ambiguous: Set<string> },
   requests: Span[] = [],
 ) {
   const { runtime, operation, release, mode, trace } = stacks[0];
@@ -229,7 +237,7 @@ function profile(
       if (!node) {
         node = {
           symbol,
-          label: symbols?.get(symbol) ?? null,
+          label: book?.symbols.get(symbol) ?? null,
           inclusiveUs: 0,
           selfUs: 0,
           children: new Map(),
@@ -244,6 +252,7 @@ function profile(
   // Flatten in preorder so each stack prefix has one contiguous horizontal
   // range. Self time occupies the unused space above a parent's children.
   const frames: (Omit<Branch, "children"> & {
+    ambiguous: boolean;
     depth: number;
     offsetUs: number;
   })[] = [];
@@ -252,7 +261,12 @@ function profile(
       (a, b) => b.inclusiveUs - a.inclusiveUs || a.symbol - b.symbol,
     );
     for (const { children, ...frame } of ordered) {
-      frames.push({ ...frame, depth, offsetUs });
+      frames.push({
+        ...frame,
+        ambiguous: !!frame.label && !!book?.ambiguous.has(frame.label),
+        depth,
+        offsetUs,
+      });
       walk(children, offsetUs, depth + 1);
       offsetUs += frame.inclusiveUs;
     }
@@ -590,7 +604,7 @@ export function diagnostics(
     profiles: Array.from(stacks.values(), (list) =>
       profile(
         list,
-        books.get(list[0].release + "/" + list[0].runtime)?.symbols,
+        books.get(list[0].release + "/" + list[0].runtime),
         list[0].trace ? requests.get(requestKey(list[0])) : undefined,
       ),
     ),
