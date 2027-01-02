@@ -68,7 +68,11 @@ import "./responsive.css";
 import "./review.css";
 import Explorer, { type View } from "./Explorer";
 import { useWorkspaceSearches } from "./SavedSearches";
-import { WorkspaceSearch, initialSearch } from "./WorkspaceSearch";
+import {
+  WorkspaceSearch,
+  WorkspaceShortcuts,
+  initialSearch,
+} from "./WorkspaceSearch";
 import { SampleOwners, SampleAssignment } from "./SampleAssignment";
 import type { HealthDestination } from "./healthDestinations";
 
@@ -901,6 +905,18 @@ function App() {
               K
             </kbd>
           </button>
+          {!empty && !disconnected && (
+            <WorkspaceShortcuts
+              items={library.items}
+              log={log}
+              mine={mine}
+              open={(next, button) => {
+                show("search");
+                setSearch(next);
+                trigger.current = button;
+              }}
+            />
+          )}
           {!compact && controls}
           <Tip label={dark ? "Light theme" : "Dark theme"}>
             <button

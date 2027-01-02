@@ -100,6 +100,12 @@ Open **Search workspace**, enter a query or choose a result type, then choose **
 
 Up to eight searches fit in a tab. Repeated criteria ignore case and extra spaces. Only explicitly saved criteria go to session storage. If storage is unavailable, shortcuts stay in memory until reload. Keep private data out of search text. Sample assignments reset on reload, so an ownership filter can reopen with no matches.
 
+## Workspace search shortcuts
+
+After saving a workspace search, open the bookmark beside **Search workspace**. Each shortcut shows its current match count, including zero. Use the arrow keys and Enter or select a row to open its first page. The count includes every page. Changes to sample assignments and incident decisions affect the next count.
+
+The button appears only when a shortcut exists and the sample is available. Remove shortcuts inside Search workspace.
+
 ## Interface conventions
 
 Use the same workspace navigation, summary totals, list header, typography and focus styles for new views. Place the list beneath the charts with its most useful filters in the header. Keep secondary controls under **Filters**. Use the shared decision dropdown for each incident. Pair each action color with an icon and a text label. Keep the row stable while the menu is open. Show the incident name, ID and asset in a confirmation dialog for resolution and dismissal. Use the shared details panel for evidence and history. Preserve keyboard access, mobile controls and the originating list when opening and closing details.

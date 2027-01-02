@@ -1,5 +1,12 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { Search, Server, ChevronRight, HeartPulse } from "lucide-react";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import {
+  Search,
+  Server,
+  ChevronRight,
+  HeartPulse,
+  Bookmark,
+} from "lucide-react";
 import {
   healthDestinations,
   type HealthDestination,
@@ -12,6 +19,9 @@ import {
   decisions,
   SavedSearches,
   type SearchLibrary,
+  type SavedSearch,
+  searchTitle,
+  searchKey,
 } from "./SavedSearches";
 import { AssignmentUndo } from "./SampleAssignment";
 
@@ -31,25 +41,11 @@ const pageSize = 10;
 const id = (row: Item) =>
   "id" in row ? row.id : "target" in row ? row.target : row.name;
 
-export function WorkspaceSearch({
-  library,
-  log,
-  mine,
-  state,
-  change,
-  open,
-  renderCase,
-}: {
-  library: SearchLibrary;
-  log: CaseLog;
-  mine: ReadonlySet<string>;
-  state: SearchState;
-  change: (s: SearchState) => void;
-  open: (row: Item) => void;
-  renderCase: (incident: Incident, activate: () => void) => ReactNode;
-}) {
-  const field = useRef<HTMLInputElement>(null),
-    box = useRef<HTMLDivElement>(null);
+function workspaceMatches(
+  state: SearchState,
+  log: CaseLog,
+  mine: ReadonlySet<string>,
+) {
   const { query, group } = state;
   const terms = query.trim().toLowerCase().split(/\s+/);
   const matches = (text: string) =>
@@ -76,9 +72,6 @@ export function WorkspaceSearch({
   const cases = base.filter(
     (r) => !state.decision || statusOf(log, r.id) === state.decision,
   );
-  function filter(values: Partial<SearchState>) {
-    change({ ...state, ...values, page: 0, origin: undefined });
-  }
   const machines = assets.filter((r) => matches([r.name, r.state].join(" ")));
   const tools = healthDestinations.filter((r) =>
     matches("App health " + r.title + " " + r.terms),
@@ -99,6 +92,113 @@ export function WorkspaceSearch({
     "App health": tools.length,
     All: candidates.length + machines.length + tools.length,
   };
+  return { items, counts, base };
+}
+
+function ShortcutItem({
+  item,
+  log,
+  mine,
+  choose,
+}: {
+  item: SavedSearch;
+  log: CaseLog;
+  mine: ReadonlySet<string>;
+  choose: () => void;
+}) {
+  const title = searchTitle(item);
+  const count = workspaceMatches({ ...item, page: 0 }, log, mine).items.length;
+  return (
+    <Menu.Item onSelect={choose} textValue={title}>
+      <span>{title}</span>
+      <strong aria-label={count + " matches"}>{count}</strong>
+    </Menu.Item>
+  );
+}
+
+export function WorkspaceShortcuts({
+  items,
+  log,
+  mine,
+  open,
+}: {
+  items: SavedSearch[];
+  log: CaseLog;
+  mine: ReadonlySet<string>;
+  open: (next: SearchState, button: HTMLButtonElement) => void;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const opening = useRef(false);
+  if (!items.length) return null;
+  return (
+    <Menu.Root modal={false}>
+      <Menu.Trigger
+        className="icon ws-shortcuts"
+        ref={trigger}
+        aria-label="Open saved searches"
+        title="Saved searches"
+      >
+        <Bookmark size={18} />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content
+          className="ws-shortcut-menu"
+          sideOffset={6}
+          align="end"
+          collisionPadding={12}
+          aria-label="Saved searches"
+          onCloseAutoFocus={(event) => {
+            if (opening.current) {
+              event.preventDefault();
+              opening.current = false;
+            }
+          }}
+        >
+          <Menu.Label>Saved searches · Matches</Menu.Label>
+          {items.map((item) => (
+            <ShortcutItem
+              key={searchKey(item)}
+              item={item}
+              log={log}
+              mine={mine}
+              choose={() => {
+                if (trigger.current) {
+                  opening.current = true;
+                  open({ ...item, page: 0 }, trigger.current);
+                }
+              }}
+            />
+          ))}
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
+export function WorkspaceSearch({
+  library,
+  log,
+  mine,
+  state,
+  change,
+  open,
+  renderCase,
+}: {
+  library: SearchLibrary;
+  log: CaseLog;
+  mine: ReadonlySet<string>;
+  state: SearchState;
+  change: (s: SearchState) => void;
+  open: (row: Item) => void;
+  renderCase: (incident: Incident, activate: () => void) => ReactNode;
+}) {
+  const field = useRef<HTMLInputElement>(null),
+    box = useRef<HTMLDivElement>(null);
+  const { query, group } = state;
+  const { items, counts, base } = workspaceMatches(state, log, mine);
+  function filter(values: Partial<SearchState>) {
+    change({ ...state, ...values, page: 0, origin: undefined });
+  }
   const totalPages = Math.ceil(items.length / pageSize);
   const page = Math.min(state.page, Math.max(0, totalPages - 1));
   const start = page * pageSize;
