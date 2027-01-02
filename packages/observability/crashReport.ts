@@ -196,3 +196,53 @@ export function crashReport(
     comparisons,
   };
 }
+
+export type CrashRule = {
+  coveragePercent: number;
+  minimumExits: number;
+  minimumCrashes: number;
+  increaseBasisPoints: number;
+};
+
+export function crashDecision(
+  comparison: ReturnType<typeof sharedHours>,
+  rule: CrashRule,
+) {
+  if (
+    !exact(rule, [
+      "coveragePercent",
+      "minimumExits",
+      "minimumCrashes",
+      "increaseBasisPoints",
+    ]) ||
+    !integer(rule.coveragePercent, 100, 1) ||
+    !integer(rule.minimumExits, 1e9, 1) ||
+    !integer(rule.minimumCrashes, 1e9, 1) ||
+    !integer(rule.increaseBasisPoints, 10000, 1)
+  )
+    throw Error("Invalid crash rule");
+  const { shared, excluded, before, after } = comparison;
+  const hours = shared + excluded.missing + excluded.unknown + excluded.empty;
+  const hold = (reason: string) => ({ state: "hold" as const, reason });
+  if (!shared || shared * 100 < hours * rule.coveragePercent)
+    return hold("Too few shared hours");
+  if (
+    before.ratio === null ||
+    after.ratio === null ||
+    Math.min(before.total, after.total) < rule.minimumExits
+  )
+    return hold("Too few exits in one or both releases");
+  if (after.crashes < rule.minimumCrashes)
+    return { state: "clear" as const, reason: "Below crash count threshold" };
+  // Compare the unrounded rates by cross multiplication. The permitted
+  // counts across a month can exceed the exact range of float products.
+  const a = BigInt(before.total),
+    b = BigInt(after.total);
+  const increase = BigInt(after.crashes) * a - BigInt(before.crashes) * b;
+  return increase * 10000n >= BigInt(rule.increaseBasisPoints) * a * b
+    ? {
+        state: "review" as const,
+        reason: "Crash rate increase reached the threshold",
+      }
+    : { state: "clear" as const, reason: "Below rate increase threshold" };
+}

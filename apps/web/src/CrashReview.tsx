@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import {
   crashReport,
+  crashDecision,
+  type CrashRule,
   type CrashWindow,
   type Terminations,
 } from "../../../packages/observability/crashReport";
@@ -68,6 +70,62 @@ function time(start: number) {
     timeZoneName: "short",
   });
 }
+const defaults: CrashRule = {
+  coveragePercent: 100,
+  minimumExits: 100,
+  minimumCrashes: 3,
+  increaseBasisPoints: 50,
+};
+const controls = [
+  ["coveragePercent", "Shared hours (%)", [75, 90, 95, 100]],
+  ["minimumExits", "Exits per release", [100, 250, 500, 1000, 5000]],
+  ["minimumCrashes", "Candidate crashes", [1, 3, 5, 10, 25]],
+  ["increaseBasisPoints", "Increase (pp)", [10, 25, 50, 100, 200]],
+] as const;
+
+function CrashRulePreview({
+  comparison,
+}: {
+  comparison: ReturnType<typeof crashReport>["comparisons"][number];
+}) {
+  const [rule, update] = useState(defaults);
+  const result = crashDecision(comparison, rule);
+  const label = {
+    review: "Review release",
+    hold: "Insufficient evidence",
+    clear: "Below threshold",
+  }[result.state];
+  return (
+    <details className="ah-review">
+      <summary>Regression preview · {label}</summary>
+      <div className="ah-project-fields">
+        {controls.map(([field, name, choices]) => (
+          <label key={field}>
+            {name}
+            <select
+              value={rule[field]}
+              onChange={(event) =>
+                update({ ...rule, [field]: Number(event.target.value) })
+              }
+            >
+              {choices.map((value) => (
+                <option key={value} value={value}>
+                  {field === "increaseBasisPoints"
+                    ? (value / 100).toFixed(2)
+                    : value}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
+      <p role="status">{result.reason} · No alerts sent</p>
+      <button type="button" onClick={() => update(defaults)}>
+        Reset rule
+      </button>
+    </details>
+  );
+}
 function SharedHours({
   comparison: c,
 }: {
@@ -104,6 +162,7 @@ function SharedHours({
         Positive change means a higher crash rate in v{c.candidate}. Only paired
         hours count.
       </small>
+      <CrashRulePreview comparison={c} />
     </details>
   );
 }

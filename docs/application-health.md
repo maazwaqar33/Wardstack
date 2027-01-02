@@ -900,6 +900,12 @@ Under **Application crashes**, choose **All releases** in the application toolba
 
 The [offline report](#application-termination-reports) treats the first release in the policy as the baseline. Each subsequent release gets its own comparison. The reader excludes an hour once if either side lacks a report, contains unknown outcomes or has no terminations, in that order. It divides confirmed crashes by observed terminations across retained hours on each side. The percentage-point change is candidate minus baseline and requires both totals to meet the minimum. Partial coverage can bias this comparison.
 
+## Crash regression preview
+
+In **Application crashes → Shared hours**, expand **Regression preview**. Set required coverage, minimum exits per release, minimum confirmed candidate crashes and the minimum increase in percentage points. The example starts at full coverage. Try the seven-day view to see the hold reason. Reset restores the sample values.
+
+The local `crashDecision` helper accepts a comparison from [shared termination hours](#shared-termination-hours) and a rule with **coveragePercent**, **minimumExits**, **minimumCrashes** and **increaseBasisPoints**. The first ranges from 1 to 100, both counts from 1 to one billion and the increase from 1 to 10,000 basis points. The original report minimum still applies. Coverage or volume gaps hold the decision. Reaching both impact and increase thresholds flags the release for review. Decisions use exact counts before display rounding. This preview neither establishes cause nor changes deployments.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
