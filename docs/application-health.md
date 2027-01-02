@@ -968,6 +968,12 @@ Use the shortcuts below the deployment filters to go directly to the issue queue
 
 Under **Customize → Summary cards**, select the cards to show and change their position with the numbered selectors. Changes apply immediately. **Reset cards** restores all four. Hiding a card leaves workspace search and pinned shortcuts intact. Select **Error events** to open the issue queue.
 
+## Named dashboard layouts
+
+In **Customize**, give the current shortcuts and summary cards a name and choose **Save layout**. Switch layouts next to the shortcuts. Names ignore case and surrounding spaces. Select an existing name to update or remove its layout. Undo restores the previous list of saved layouts. The current display stays in place until you select another layout.
+
+Up to eight layouts are kept in memory. Switching layouts leaves the deployment, time range and issue selection alone. Reloading clears the saved list.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

@@ -1134,3 +1134,33 @@
   border-radius: 6px;
   border: 1px solid var(--border);
 }
+
+.layout-save {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.layout-save label {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.layout-save button {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  text-align: start;
+}
+.layout-save input,
+.health-shortcuts nav select {
+  min-height: 44px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  color: var(--body);
+  background: var(--surface);
+  font-size: 13px;
+}
