@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current handoff · [2.27c, Deployment reporting coverage](#deployment-reporting-coverage--2-january-2027).** Next development item is 2.28a, tracking service threshold breaches and recoveries across consecutive windows. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.28a, Service alert history](#service-alert-history--2-january-2027).** Next development item is 2.28b, rehearsing notification delivery with deduplication, failures and recovery handling. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -120,6 +120,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.27a · [Application reporting status](application-health.md#application-reporting-status) | Implemented, acceptance pending | Show per-deployment receipt freshness, pending setup, delay, explicit disconnection and unknown coverage. |
 | 2.27b · [Deployment setup shortcuts](application-health.md#deployment-setup-shortcuts) | Implemented, acceptance pending | Open a local policy draft directly from the selected deployment without granting consent or enabling capture. |
 | 2.27c · [Deployment reporting coverage](application-health.md#deployment-reporting-coverage) | Implemented, acceptance pending | Keep missing deployments visible in Reporting and the offline roster report. Reject unexpected deployments and conflicting check intervals. |
+| 2.28a · [Service alert history](application-health.md#service-alert-history) | Implemented, acceptance pending | Review sustained latency and failure alerts on each path with independent sample minimums and recovery history. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -291,6 +292,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 2 January 2027 | `ui/accessible-incident-review` | [`a90e5ba`](https://github.com/maazwaqar33/Wardstack/commit/a90e5bac3770bd558f00f77072807ac7365d0c76) → [`bd315b9`](https://github.com/maazwaqar33/Wardstack/commit/bd315b9321ccfe16c33a6c59c307af131127a7b1) | [2.27a](#application-reporting-status--2-january-2027) Show per-deployment receipt freshness, pending setup, delay, explicit disconnection and unknown coverage. | Local diagnostics and sample web build only. Acceptance deferred. Next development item is 2.27b, opening project setup from a reporting row with its deployment fields prefilled. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`5ff73f1`](https://github.com/maazwaqar33/Wardstack/commit/5ff73f11cd901a91703c9bf2cee1af4d5e546401) → [`1766706`](https://github.com/maazwaqar33/Wardstack/commit/1766706e046c22c2c297f3d132c2804133431910) | [2.27b](#deployment-setup-shortcuts--2-january-2027) Open a local policy draft directly from the selected deployment without granting consent or enabling capture. | Web bundle only. Acceptance deferred. Next development item is 2.27c, reviewing local reporting snapshots against an independent deployment roster. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`c1bebd3`](https://github.com/maazwaqar33/Wardstack/commit/c1bebd3fe886011b5bd89dfa3616956fb06c39d1) → [`4b2394e`](https://github.com/maazwaqar33/Wardstack/commit/4b2394e191af243601424eec4f478bcd6a14c13d) | [2.27c](#deployment-reporting-coverage--2-january-2027) Keep missing deployments visible in Reporting and the offline roster report. Reject unexpected deployments and conflicting check intervals. | Web bundle and local Node report only. Acceptance deferred. Next development item is 2.28a, tracking service threshold breaches and recoveries across consecutive windows. |
+| 2 January 2027 | `ui/accessible-incident-review` | [`4aa7763`](https://github.com/maazwaqar33/Wardstack/commit/4aa776346fb621307774427a3f6ff23694c828a1) → [`44ad856`](https://github.com/maazwaqar33/Wardstack/commit/44ad8564772dbfcd914f400f837ae62b3f1c7d54) | [2.28a](#service-alert-history--2-january-2027) Review sustained latency and failure alerts on each path with independent sample minimums and recovery history. | Diagnostic aggregates and sample web bundle only. Acceptance deferred. Next development item is 2.28b, rehearsing notification delivery with deduplication, failures and recovery handling. |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -600,6 +602,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Service alert history · 2 January 2027
+
+Milestone 2.28a · Review sustained latency and failure alerts on each path with independent sample minimums and recovery history. Changes are local to the current period and rule. A gap cannot close an open alert. During acceptance, check exact boundaries, partial first windows, missing outcomes, independent recovery and filter changes.
+
+Next development item is 2.28b, rehearsing notification delivery with deduplication, failures and recovery handling.
 
 ## Deployment reporting coverage · 2 January 2027
 
