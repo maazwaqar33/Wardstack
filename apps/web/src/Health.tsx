@@ -1,3 +1,4 @@
+import type { LogView } from "./LogExplorer";
 import { SampleReplay } from "./SampleReplay";
 import { CrashReview } from "./CrashReview";
 import { TraceCoverage, traceNote } from "./TraceCoverage";
@@ -1540,6 +1541,7 @@ export default function Health({
     Partial<Record<MonitorPolicy["kind"], MonitorPolicy>>
   >({});
   const [release, setRelease] = useState("");
+  const [logViews, saveLogViews] = useState<LogView[]>([]);
   const [views, saveViews] = useState<SavedServiceView[]>([]);
   const [environment, setEnvironment] = useState("production");
   const [selected, pick] = useState("");
@@ -2101,6 +2103,13 @@ export default function Health({
             </section>
           )}
           <OperationalSignals
+            library={{
+              scope: [scopeWindow.project, environment, release, period].join(
+                "/",
+              ),
+              saved: logViews,
+              save: saveLogViews,
+            }}
             related={related}
             key={[environment, release, period].join("/")}
             report={detail}

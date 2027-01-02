@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `main`.
 
-**Current handoff · [2.39b, Log filters by deployment and issue](#log-filters-by-deployment-and-issue--2-january-2027).** Next development item is 2.39c, saved sample log views for repeat investigations. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.39c, Saved log views](#saved-log-views--2-january-2027).** Next development item is 2.39d, an interactive timeline of matching log events with time window drill down. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -173,6 +173,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.38e · [Permission checked playback](application-health.md#permission-checked-playback) | Implemented, acceptance pending | Play a bounded action history one authorized frame at a time and clear the viewer on cancellation. |
 | 2.39a · [Log event explorer](application-health.md#log-event-explorer) | Implemented, acceptance pending | Switch from coded log series to individual events and open the unique issue occurrence directly. |
 | 2.39b · [Log filters by deployment and issue](application-health.md#log-filters-by-deployment-and-issue) | Implemented, acceptance pending | Narrow log events and series by runtime, release and trace linkage, including records without a trace. |
+| 2.39c · [Saved log views](application-health.md#saved-log-views) | Implemented, acceptance pending | Save and reapply up to eight log queries per deployment and time range in the current App health session. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -707,6 +708,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Saved log views · 2 January 2027
+
+Milestone 2.39c · Save and reapply up to eight log queries per deployment and time range in the current App health session. Keep filters in component memory only. Check duplicate suppression, scope changes, removal and page reset during acceptance.
+
+Next development item is 2.39d, an interactive timeline of matching log events with time window drill down.
 
 ## Log filters by deployment and issue · 2 January 2027
 

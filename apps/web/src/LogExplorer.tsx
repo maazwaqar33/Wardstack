@@ -38,11 +38,39 @@ function indexLogs(report: Report, linkage: string) {
   return { events, rows, links, runtimes, releases };
 }
 
+export type LogView = {
+  scope: string;
+  runtime: string;
+  release: string;
+  linkage: string;
+  individual: boolean;
+  level: string;
+  search: string;
+};
+export type LogLibrary = {
+  scope: string;
+  saved: LogView[];
+  save: (items: LogView[]) => void;
+};
+function describe(v: LogView) {
+  return [
+    v.individual ? "Events" : "Series",
+    v.level === "all" ? "" : v.level,
+    v.runtime,
+    v.release,
+    v.linkage === "missing" ? "no trace" : v.linkage,
+    v.search,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 export function LogExplorer({
+  library: { scope, saved, save },
   report,
   names,
   related,
 }: {
+  library: LogLibrary;
   report: Report;
   names: Record<number, string>;
   related: RelatedIssues;
@@ -58,6 +86,22 @@ export function LogExplorer({
   const [level, filter] = useState("all");
   const [search, find] = useState("");
   const [page, go] = useState(0);
+  const [notice, say] = useState("");
+  const currentView = {
+    scope,
+    runtime,
+    release,
+    linkage,
+    level,
+    individual,
+    search: search.trim(),
+  };
+  const views = saved.filter((v) => v.scope === scope);
+  const selected = views.findIndex((v) =>
+    Object.entries(currentView).every(
+      ([k, value]) => v[k as keyof LogView] === value,
+    ),
+  );
   const terms = search.trim().toLowerCase().split(/\s+/);
   const title = (row: Series | Log) =>
     (names[row.operation] ?? "Operation " + row.operation) +
@@ -91,7 +135,7 @@ export function LogExplorer({
   const pages = Math.ceil(results.length / pageSize);
   const current = Math.max(0, Math.min(page, pages - 1));
   return (
-    <article>
+    <article onChangeCapture={() => say("")}>
       <div className="ah-tools">
         <strong>Coded logs</strong>
         <select
@@ -178,6 +222,65 @@ export function LogExplorer({
           <option value="missing">No trace</option>
         </select>
       </div>
+      <div className="ah-tools" role="group" aria-label="Session log views">
+        {views.length > 0 && (
+          <select
+            style={{ maxWidth: "100%", minWidth: 0 }}
+            aria-label="Saved log views"
+            value={selected}
+            onChange={(e) => {
+              const v = views[Number(e.target.value)];
+              if (!v) return;
+              setRelease(v.release);
+              setRuntime(v.runtime);
+              setLinkage(v.linkage);
+              view(v.individual);
+              filter(v.level);
+              find(v.search);
+              go(0);
+              say("Log view applied.");
+            }}
+          >
+            <option disabled value={-1}>
+              Saved views ({views.length})
+            </option>
+            {views.map((v, i) => (
+              <option key={i} value={i}>
+                {describe(v)}
+              </option>
+            ))}
+          </select>
+        )}
+        {selected < 0 ? (
+          <button
+            className="ah-gap"
+            type="button"
+            disabled={views.length >= 8}
+            onClick={() => {
+              save([...saved, currentView]);
+              say("Log view saved for this session.");
+            }}
+          >
+            Save log view
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="ah-gap"
+            onClick={() => {
+              save(saved.filter((v) => v !== views[selected]));
+              say("Saved view removed. Filters kept.");
+            }}
+          >
+            Remove saved view
+          </button>
+        )}
+      </div>
+      <small role="status">
+        {views.length >= 8
+          ? "Eight views saved for this scope. Remove one to save another."
+          : notice}
+      </small>
       <p role="status">
         {results.length
           ? results.length +
@@ -196,6 +299,7 @@ export function LogExplorer({
             setRelease("");
             setLinkage("");
             go(0);
+            say("");
           }}
         >
           Clear log filters

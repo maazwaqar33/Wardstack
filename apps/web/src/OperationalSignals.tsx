@@ -1,4 +1,4 @@
-import { LogExplorer } from "./LogExplorer";
+import { LogExplorer, type LogLibrary } from "./LogExplorer";
 import { RuntimeBudget } from "./RuntimeBudget";
 import {
   deliveryHealth,
@@ -82,12 +82,14 @@ function AdapterHealth({ now }: { now: number }) {
 }
 
 export function OperationalSignals({
+  library,
   related,
   report,
   events,
   names,
   sampleTime,
 }: {
+  library: LogLibrary;
   report: ReturnType<typeof diagnostics>;
   related: RelatedIssues;
   events: readonly Event[];
@@ -153,7 +155,12 @@ export function OperationalSignals({
         </p>
       )}
       <div>
-        <LogExplorer report={report} names={names} related={related} />
+        <LogExplorer
+          library={library}
+          report={report}
+          names={names}
+          related={related}
+        />
         <article>
           <strong>Database timing</strong>
           <p>Slow at {data.thresholdMs} ms or more</p>

@@ -946,6 +946,10 @@ In **App health → Operations → Coded logs**, switch from **Series** to **Eve
 
 Use **Log runtime**, **Log release** and **Log issue link** in Operations. Filters narrow the current App health scope. **With issue** includes traces matching one or more occurrences in the same release. **No issue match** includes only traces without a matching occurrence. **No trace** isolates observations without a trace ID. Series counts and trace choices reflect these filters. **Clear log filters** restores all rows in scope.
 
+## Saved log views
+
+Choose **Save log view** to keep the current search, level, runtime, release, linkage and view mode in memory. The saved views list changes with the project, environment, release filter and selected period. Choosing a saved view returns to page one. **Remove saved view** keeps the current filters. Each scope holds up to eight views. Reloading the app clears them.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
