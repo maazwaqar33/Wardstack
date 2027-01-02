@@ -1000,3 +1000,40 @@
   outline-offset: 2px;
   scroll-margin-top: 5rem;
 }
+
+.log-volume {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(42px, 1fr));
+  gap: 3px;
+  overflow-x: auto;
+  margin-block: 10px 4px;
+  padding: 3px;
+}
+.log-volume button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  min-height: 70px;
+  padding: 4px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.log-volume button i {
+  width: 80%;
+  background: var(--link);
+  border-radius: 3px 3px 0 0;
+}
+.log-volume button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--link);
+  font-weight: 700;
+}
+.log-volume + small {
+  display: block;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}

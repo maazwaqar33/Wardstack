@@ -950,6 +950,10 @@ Use **Log runtime**, **Log release** and **Log issue link** in Operations. Filte
 
 Choose **Save log view** to keep the current search, level, runtime, release, linkage and view mode in memory. The saved views list changes with the project, environment, release filter and selected period. Choosing a saved view returns to page one. **Remove saved view** keeps the current filters. Each scope holds up to eight views. Reloading the app clears them.
 
+## Log volume timeline
+
+The six bars above the results count individual matching observations from oldest to newest. Hover or focus a bar to see local times. Select it to narrow the results, including the events available in trace review. Select the same bar again or choose **Show full period** to restore all six intervals. Saved views remember the interval position within the chosen period. A zero means no matching events were supplied.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

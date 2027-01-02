@@ -1,3 +1,4 @@
+import { Tip } from "./Primitives";
 import { useMemo, useState } from "react";
 import type { diagnostics } from "../../../packages/observability/diagnostics";
 import { SignalTrace, type RelatedIssues } from "./SignalTrace";
@@ -28,14 +29,7 @@ function indexLogs(report: Report, linkage: string) {
       return matched ? linkage === "linked" : linkage === "unlinked";
     })
     .sort((a, b) => b.at - a.at);
-  const rows = new Map<string, Log[]>();
-  for (const event of events) {
-    const key = seriesKey(event);
-    const batch = rows.get(key) ?? [];
-    batch.push(event);
-    rows.set(key, batch);
-  }
-  return { events, rows, links, runtimes, releases };
+  return { events, links, runtimes, releases };
 }
 
 export type LogView = {
@@ -43,6 +37,7 @@ export type LogView = {
   runtime: string;
   release: string;
   linkage: string;
+  interval: number;
   individual: boolean;
   level: string;
   search: string;
@@ -59,6 +54,7 @@ function describe(v: LogView) {
     v.runtime,
     v.release,
     v.linkage === "missing" ? "no trace" : v.linkage,
+    v.interval >= 0 ? "Interval " + (v.interval + 1) : "",
     v.search,
   ]
     .filter(Boolean)
@@ -78,7 +74,7 @@ export function LogExplorer({
   const [runtime, setRuntime] = useState(""),
     [release, setRelease] = useState(""),
     [linkage, setLinkage] = useState("");
-  const { events, rows, links, runtimes, releases } = useMemo(
+  const { events, links, runtimes, releases } = useMemo(
     () => indexLogs(report, linkage),
     [report, linkage],
   );
@@ -87,7 +83,9 @@ export function LogExplorer({
   const [search, find] = useState("");
   const [page, go] = useState(0);
   const [notice, say] = useState("");
+  const [interval, chooseInterval] = useState(-1);
   const currentView = {
+    interval,
     scope,
     runtime,
     release,
@@ -121,10 +119,33 @@ export function LogExplorer({
       .toLowerCase();
     return terms.every((term) => text.includes(term));
   };
+  const bins = Array.from({ length: 6 }, (_, i) => ({
+    from: report.from + Math.floor((i * (report.to - report.from)) / 6),
+    to: report.from + Math.floor(((i + 1) * (report.to - report.from)) / 6),
+    count: 0,
+  }));
+  const visible: Log[] = [];
+  const rows = new Map<string, Log[]>();
+  for (const event of events) {
+    if (!matches(event)) continue;
+    const i = bins.findIndex((b) => event.at >= b.from && event.at < b.to);
+    if (i < 0) continue;
+    bins[i].count++;
+    if (interval !== -1 && i !== interval) continue;
+    visible.push(event);
+    const key = seriesKey(event);
+    const batch = rows.get(key) ?? [];
+    batch.push(event);
+    rows.set(key, batch);
+  }
+  const peak = Math.max(1, ...bins.map((b) => b.count));
+  const range = (b: (typeof bins)[number]) =>
+    new Date(b.from).toLocaleString() +
+    " – " +
+    new Date(b.to - 1).toLocaleString();
   const results: (Series | Log)[] = individual
-    ? events.filter(matches)
+    ? visible
     : report.signals.logs
-        .filter(matches)
         .flatMap((row) => {
           const batch = rows.get(seriesKey(row));
           return batch
@@ -235,6 +256,7 @@ export function LogExplorer({
               setRuntime(v.runtime);
               setLinkage(v.linkage);
               view(v.individual);
+              chooseInterval(v.interval);
               filter(v.level);
               find(v.search);
               go(0);
@@ -281,6 +303,55 @@ export function LogExplorer({
           ? "Eight views saved for this scope. Remove one to save another."
           : notice}
       </small>
+      <div
+        className="log-volume"
+        role="group"
+        aria-label="Matching events by time, oldest first"
+      >
+        {bins.map((b, i) => {
+          const label = range(b) + " · " + b.count + " events";
+          return (
+            <Tip key={i} label={label}>
+              <button
+                type="button"
+                aria-label={label}
+                aria-pressed={i === interval}
+                onClick={() => {
+                  chooseInterval(i === interval ? -1 : i);
+                  go(0);
+                  say("");
+                }}
+              >
+                <span>{b.count}</span>
+                <i
+                  aria-hidden="true"
+                  style={{
+                    height: b.count
+                      ? Math.max(3, Math.round((36 * b.count) / peak))
+                      : 1,
+                  }}
+                />
+              </button>
+            </Tip>
+          );
+        })}
+      </div>
+      <small aria-live="polite">
+        {interval < 0 ? "Events · Oldest to newest" : range(bins[interval])}
+      </small>
+      {interval >= 0 && (
+        <button
+          className="ah-gap"
+          type="button"
+          onClick={() => {
+            chooseInterval(-1);
+            go(0);
+            say("");
+          }}
+        >
+          Show full period
+        </button>
+      )}
       <p role="status">
         {results.length
           ? results.length +
@@ -288,7 +359,12 @@ export function LogExplorer({
           : "No matching logs."}
         {pages > 1 && " · Page " + (current + 1) + " of " + pages}
       </p>
-      {(search || level !== "all" || runtime || release || linkage) && (
+      {(search ||
+        level !== "all" ||
+        runtime ||
+        release ||
+        linkage ||
+        interval >= 0) && (
         <button
           type="button"
           className="ah-gap"
@@ -298,6 +374,7 @@ export function LogExplorer({
             setRuntime("");
             setRelease("");
             setLinkage("");
+            chooseInterval(-1);
             go(0);
             say("");
           }}
