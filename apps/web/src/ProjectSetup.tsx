@@ -10,6 +10,7 @@ import {
   type VitalPolicy,
 } from "../../../packages/observability/browserVitals";
 import { Modal } from "./Primitives";
+import { ProjectMembers } from "./ProjectMembers";
 
 const fields = {
   error: "Errors · Fault type, numeric symbols and lines",
@@ -84,33 +85,57 @@ export function ProjectSetup({ preset }: SetupProps) {
 }
 
 function PolicyChooser({ preset }: SetupProps) {
-  const [performance, choose] = useState(false);
-  if (preset.runtime && preset.runtime !== "browser")
-    return <PolicyForm preset={preset} />;
+  const [section, choose] = useState<"events" | "performance" | "members">(
+    "events",
+  );
+  const { project, environment, release, runtime, service } = preset;
+  const deployment =
+    project && environment && release && runtime && service
+      ? { project, environment, release, runtime, service }
+      : null;
+  const browser = !runtime || runtime === "browser";
   return (
     <>
-      <div className="ah-tabs" role="group" aria-label="Policy type">
+      <div className="ah-tabs" role="group" aria-label="Setup section">
         <button
           type="button"
-          aria-pressed={!performance}
-          onClick={() => choose(false)}
+          aria-pressed={section === "events"}
+          onClick={() => choose("events")}
         >
           Events
         </button>
-        <button
-          type="button"
-          aria-pressed={performance}
-          onClick={() => choose(true)}
-        >
-          Web Vitals
-        </button>
+        {browser && (
+          <button
+            type="button"
+            aria-pressed={section === "performance"}
+            onClick={() => choose("performance")}
+          >
+            Web Vitals
+          </button>
+        )}
+        {deployment && (
+          <button
+            type="button"
+            aria-pressed={section === "members"}
+            onClick={() => choose("members")}
+          >
+            Members
+          </button>
+        )}
       </div>
-      <div hidden={performance}>
+      <div hidden={section !== "events"}>
         <PolicyForm preset={preset} />
       </div>
-      <div hidden={!performance}>
-        <VitalForm preset={preset} />
-      </div>
+      {browser && (
+        <div hidden={section !== "performance"}>
+          <VitalForm preset={preset} />
+        </div>
+      )}
+      {deployment && (
+        <div hidden={section !== "members"}>
+          <ProjectMembers deployment={deployment} />
+        </div>
+      )}
     </>
   );
 }

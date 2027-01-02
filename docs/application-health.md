@@ -657,6 +657,14 @@ Use [localMembership](../packages/observability/membership.ts) for an isolated d
 
 History keeps the latest 100 successful changes with the operator, time, revision, reason and before and after membership. The omitted count tracks older changes. Each handle holds one in-memory roster. A restart loses changes. Do not use this as a durable directory or audit store. A shared deployment needs authoritative storage, coordinated revisions, revocation on restart and retained audit records.
 
+## Sample membership editor
+
+In **App health → Reporting**, choose **Set up** on one row and then **Members**. This example uses a separate fictional error policy for the original deployment. Editing the Events draft leaves membership unchanged. The toolbar’s generic setup has no deployment roster.
+
+Select a numbered member to review current access. Choose a role, an expiry and a reason, then apply the sample change. To remove access choose **Remove access** in the same role list. An unassigned alias starts with a 24-hour viewer proposal. **Change history** lists the before and after values, steward, reason and revision.
+
+Switching setup sections keeps the rehearsal open. Closing the dialog clears it. This [local roster](#local-project-membership) does not grant access to the dashboard, change a host directory or enable event collection.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

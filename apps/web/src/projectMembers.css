@@ -1,0 +1,37 @@
+.sample-members {
+  font-size: 14px;
+}
+.sample-members summary {
+  cursor: pointer;
+  color: var(--link);
+  font-weight: 600;
+  padding-block: 14px;
+}
+.sample-members article {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.sample-members [role="status"]:not(:empty) {
+  padding: 10px;
+  background: var(--soft);
+  color: var(--body);
+  border-radius: 8px;
+}
+.sample-members .member-apply {
+  min-height: 44px;
+  color: var(--link);
+  background: var(--soft);
+  border-radius: 8px;
+  font-weight: 600;
+  border: 1px solid currentColor;
+}
+.sample-members .member-apply[data-remove="true"] {
+  color: var(--dismiss, #b52d46);
+}
+.sample-members .member-apply:disabled {
+  opacity: 0.56;
+  cursor: default;
+}
+.sample-members select {
+  min-height: 44px;
+}
