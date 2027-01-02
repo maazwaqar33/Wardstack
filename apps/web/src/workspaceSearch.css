@@ -1,3 +1,76 @@
+.workspace-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(118px, 100%), 1fr));
+  gap: 8px;
+  margin-block: 10px;
+}
+.workspace-filters label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 0;
+}
+.workspace-filters select {
+  width: 100%;
+  min-height: 44px;
+  color: var(--body);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 5px;
+}
+.workspace-filters button {
+  grid-column: 1/-1;
+  justify-self: start;
+}
+.sample-owner-age {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+.sample-owner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--link);
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 44px;
+  border-radius: 8px;
+  padding: 0 6px;
+}
+.sample-owner[data-compact="true"] {
+  justify-content: center;
+  width: 44px;
+  color: var(--muted);
+}
+.sample-owner:hover,
+.sample-owner[aria-pressed="true"] {
+  color: var(--link);
+  background: var(--soft);
+}
+.linked-case .sample-owner {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+}
+.linked-case .result {
+  grid-area: incident;
+}
+.case-list .sample-owner-age {
+  min-width: 0;
+}
+@media (min-width: 901px) {
+  .case-list .sample-owner-age {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+  .case-list .sample-owner-age .sample-owner {
+    flex-shrink: 0;
+  }
+}
 .workspace-results {
   min-width: 0;
 }

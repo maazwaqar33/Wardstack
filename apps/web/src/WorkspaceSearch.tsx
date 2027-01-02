@@ -4,12 +4,16 @@ import {
   healthDestinations,
   type HealthDestination,
 } from "./healthDestinations";
-import { incidents, assets, type Asset, type Incident } from "./data";
+import { incidents, assets, severity, type Asset, type Incident } from "./data";
+import { statusOf, type CaseLog, type CaseState } from "./CaseActions";
 import "./workspaceSearch.css";
 
 type Item = Incident | Asset | HealthDestination;
 const groups = ["All", "Incidents", "Assets", "App health"] as const;
 export type SearchState = {
+  decision?: CaseState;
+  owner?: "Yours" | "Unassigned";
+  severity?: Incident["level"];
   query: string;
   group: (typeof groups)[number];
   page: number;
@@ -21,11 +25,15 @@ const id = (row: Item) =>
   "id" in row ? row.id : "target" in row ? row.target : row.name;
 
 export function WorkspaceSearch({
+  log,
+  mine,
   state,
   change,
   open,
   renderCase,
 }: {
+  log: CaseLog;
+  mine: ReadonlySet<string>;
   state: SearchState;
   change: (s: SearchState) => void;
   open: (row: Item) => void;
@@ -37,9 +45,38 @@ export function WorkspaceSearch({
   const terms = query.trim().toLowerCase().split(/\s+/);
   const matches = (text: string) =>
     terms.every((t) => text.toLowerCase().includes(t));
-  const cases = incidents.filter((r) =>
-    matches([r.id, r.title, r.asset, r.source, r.level].join(" ")),
+  const candidates = incidents.filter((r) =>
+    matches(
+      [
+        r.id,
+        r.title,
+        r.asset,
+        r.source,
+        r.level,
+        statusOf(log, r.id),
+        mine.has(r.id) ? "Yours" : "Unassigned",
+      ].join(" "),
+    ),
   );
+  const ownerOf = (r: Incident) => (mine.has(r.id) ? "Yours" : "Unassigned");
+  const base = candidates.filter(
+    (r) =>
+      (!state.severity || state.severity === r.level) &&
+      (!state.owner || state.owner === ownerOf(r)),
+  );
+  const cases = base.filter(
+    (r) => !state.decision || statusOf(log, r.id) === state.decision,
+  );
+  const decisions: CaseState[] = [
+    "Open",
+    "In review",
+    "Blocked",
+    "Resolved",
+    "Dismissed",
+  ];
+  function filter(values: Partial<SearchState>) {
+    change({ ...state, ...values, page: 0, origin: undefined });
+  }
   const machines = assets.filter((r) => matches([r.name, r.state].join(" ")));
   const tools = healthDestinations.filter((r) =>
     matches("App health " + r.title + " " + r.terms),
@@ -58,7 +95,7 @@ export function WorkspaceSearch({
     Incidents: cases.length,
     Assets: machines.length,
     "App health": tools.length,
-    All: cases.length + machines.length + tools.length,
+    All: candidates.length + machines.length + tools.length,
   };
   const totalPages = Math.ceil(items.length / pageSize);
   const page = Math.min(state.page, Math.max(0, totalPages - 1));
@@ -89,11 +126,11 @@ export function WorkspaceSearch({
     }
     if (index >= items.length) return;
     const next = Math.floor(index / pageSize);
-    if (next !== page) change({ query, group, page: next });
+    if (next !== page) change({ ...state, page: next, origin: undefined });
     requestAnimationFrame(() => focus(index % pageSize));
   }
   function activate(item: Item) {
-    change({ query, group, page, origin: id(item) });
+    change({ ...state, page, origin: id(item) });
     open(item);
   }
   return (
@@ -108,7 +145,7 @@ export function WorkspaceSearch({
           placeholder="Incidents, assets or App health…"
           value={query}
           maxLength={100}
-          onChange={(e) => change({ query: e.target.value, group, page: 0 })}
+          onChange={(e) => filter({ query: e.target.value })}
           onKeyDown={(e) => {
             if (
               e.nativeEvent.isComposing ||
@@ -136,12 +173,74 @@ export function WorkspaceSearch({
             type="button"
             key={g}
             aria-pressed={group === g}
-            onClick={() => change({ query, group: g, page: 0 })}
+            onClick={() => {
+              if (group !== g) change({ query, group: g, page: 0 });
+            }}
           >
             {g} · {counts[g]}
           </button>
         ))}
       </div>
+      {group === "Incidents" && (
+        <div className="workspace-filters">
+          <label>
+            Decision
+            <select
+              value={state.decision ?? ""}
+              onChange={(e) =>
+                filter({ decision: (e.target.value as CaseState) || undefined })
+              }
+            >
+              <option value="">Any ({base.length})</option>
+              {decisions.map((d) => (
+                <option key={d} value={d}>
+                  {d} ({base.filter((r) => statusOf(log, r.id) === d).length})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Owner
+            <select
+              value={state.owner ?? ""}
+              onChange={(e) =>
+                filter({
+                  owner: (e.target.value as SearchState["owner"]) || undefined,
+                })
+              }
+            >
+              <option value="">Anyone</option>
+              <option>Yours</option>
+              <option>Unassigned</option>
+            </select>
+          </label>
+          <label>
+            Severity
+            <select
+              value={state.severity ?? ""}
+              onChange={(e) =>
+                filter({
+                  severity: (e.target.value as Incident["level"]) || undefined,
+                })
+              }
+            >
+              <option value="">Any</option>
+              {severity.map((level) => (
+                <option key={level}>{level}</option>
+              ))}
+            </select>
+          </label>
+          {(state.decision || state.severity || state.owner) && (
+            <button
+              type="button"
+              className="workspace-reset"
+              onClick={() => change({ query, group, page: 0 })}
+            >
+              Reset filters
+            </button>
+          )}
+        </div>
+      )}
       <p role="status">
         {items.length
           ? start +

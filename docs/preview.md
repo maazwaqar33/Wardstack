@@ -80,6 +80,12 @@ Choose **App health** in [workspace search](#workspace-search-navigation) or typ
 
 These results are shortcuts to tools. Counts reflect matching tools. Opening one keeps the time period and current deployment filters. If the sample has no data for the target, review the filter notice. Release comparison continues to use the full comparison window for the selected environment.
 
+## Workspace incident filters
+
+In **Search workspace → Incidents**, combine **Decision**, **Owner** and **Severity** with search terms. Decision counts use the current query, owner and severity. **Reset filters** keeps the search text. Switching result type clears the incident filters.
+
+Use the person icon in the overview or **Assign to me** on a result or in details. Choose the selected control again to remove the assignment. Starting a review leaves ownership unchanged. The same sample assignments appear on related incidents and notifications. A reload clears assignments. These controls have no connection to live owner permissions or App health issue assignments.
+
 ## Interface conventions
 
 Use the same workspace navigation, summary totals, list header, typography and focus styles for new views. Place the list beneath the charts with its most useful filters in the header. Keep secondary controls under **Filters**. Use the shared decision dropdown for each incident. Pair each action color with an icon and a text label. Keep the row stable while the menu is open. Show the incident name, ID and asset in a confirmation dialog for resolution and dismissal. Use the shared details panel for evidence and history. Preserve keyboard access, mobile controls and the originating list when opening and closing details.

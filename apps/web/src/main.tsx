@@ -68,6 +68,7 @@ import "./responsive.css";
 import "./review.css";
 import Explorer, { type View } from "./Explorer";
 import { WorkspaceSearch, initialSearch } from "./WorkspaceSearch";
+import { SampleOwners, SampleAssignment } from "./SampleAssignment";
 import type { HealthDestination } from "./healthDestinations";
 
 const Health = lazy(() => import("./Health"));
@@ -230,6 +231,22 @@ function App() {
   }, [page, panel]);
   const [announcement, announce] = useState("");
   const [log, setLog] = useState<CaseLog>({});
+  const [mine, setMine] = useState<ReadonlySet<string>>(new Set());
+  function toggleAssignment(item: Incident, origin: HTMLButtonElement) {
+    const next = new Set(mine);
+    if (next.has(item.id)) next.delete(item.id);
+    else next.add(item.id);
+    setMine(next);
+    announce(
+      item.id + (next.has(item.id) ? " assigned to you" : " unassigned"),
+    );
+    requestAnimationFrame(() => {
+      if (!origin.isConnected)
+        document
+          .querySelector<HTMLInputElement>(".workspace-results input")
+          ?.focus();
+    });
+  }
   const delivery = useSampleDelivery(
     panel === "alerts" || panel === "health",
     activeCase(log, incidents[0].id),
@@ -265,9 +282,13 @@ function App() {
     announce(id + " · " + decision.state + " · " + decision.reason);
     requestAnimationFrame(() => {
       if (!inList) {
-        document
-          .querySelector<HTMLElement>('.modal [data-decision-id="' + id + '"]')
-          ?.focus();
+        const control = document.querySelector<HTMLElement>(
+          '.modal [data-decision-id="' + id + '"]',
+        );
+        (
+          control ??
+          document.querySelector<HTMLInputElement>(".workspace-results input")
+        )?.focus();
         return;
       }
       const buttons = document.querySelectorAll<HTMLElement>(".case-open");
@@ -494,6 +515,7 @@ function App() {
           </span>
           <ChevronRight />
         </button>
+        <SampleAssignment item={item} />
         <CaseActions
           inline
           key={history.length}
@@ -514,6 +536,7 @@ function App() {
               {item.source} · Last seen {item.age} ago
             </div>
             <h2>{item.title}</h2>
+            <SampleAssignment item={item} />
             <button
               className="asset-jump"
               onClick={() => show(assets.find((a) => a.name === item.asset)!)}
@@ -584,6 +607,8 @@ function App() {
       case "search":
         return (
           <WorkspaceSearch
+            log={log}
+            mine={mine}
             state={search}
             change={setSearch}
             open={(item) => {
@@ -814,7 +839,7 @@ function App() {
     </div>
   );
   return (
-    <Tooltip.Provider delayDuration={250}>
+    <SampleOwners.Provider value={{ mine, toggle: toggleAssignment }}>
       <a className="skip" href="#content">
         Skip to content
       </a>
@@ -1041,7 +1066,11 @@ function App() {
           {content()}
         </Modal>
       )}
-    </Tooltip.Provider>
+    </SampleOwners.Provider>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <Tooltip.Provider delayDuration={250}>
+    <App />
+  </Tooltip.Provider>,
+);

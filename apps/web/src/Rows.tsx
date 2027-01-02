@@ -1,5 +1,6 @@
 import { ChevronRight, Server, Eye } from "lucide-react";
 import { assets, type Incident, type Asset } from "./data";
+import { SampleAssignment } from "./SampleAssignment";
 import {
   CaseActions,
   activeCase,
@@ -60,10 +61,13 @@ export function IncidentRows({
                 <Server size={14} />
                 {item.asset}
               </button>
-              <span className="case-age">
-                <span className="sr-only">Last seen </span>
-                {item.age} ago
-              </span>
+              <div className="case-age sample-owner-age">
+                <span>
+                  <span className="sr-only">Last seen </span>
+                  {item.age} ago
+                </span>
+                <SampleAssignment item={item} compact />
+              </div>
               {history[0]?.state === "Blocked" ? (
                 <p className="next-check">{history[0].reason}</p>
               ) : (
