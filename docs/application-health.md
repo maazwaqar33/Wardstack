@@ -711,6 +711,12 @@ In **Operations → Coded logs**, combine a level with search terms for the appr
 
 In **Service timing**, choose **Inspect timing** to review a path’s slowest observation first. The path uses the same parent, destination, operation and category as the summary. The observation selector identifies each release. **Coded logs** in the [timing dialog](#trace-timing-from-operations) shows up to 50 same-release entries on the selected trace with millisecond offsets from the observation. No free-text messages are collected. The search is local to the current view.
 
+## Linked issue occurrences
+
+From a timing dialog in **Operations** or **Service timing**, select **Open** beside the related fault. The issue list switches to Open or Resolved as appropriate, keeps the active dashboard filters and focuses the exact occurrence. No issue decision is changed.
+
+Only errors with the same nonempty trace and release in the current diagnostic window appear. If several match, use **Related occurrence** to choose one. The closest timestamp appears first. The relationship is shared trace context and does not establish cause. Closing the timing dialog without opening an issue returns to its trigger.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

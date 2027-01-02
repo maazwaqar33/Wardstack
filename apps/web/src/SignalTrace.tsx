@@ -10,14 +10,19 @@ type Target = Pick<
   Event,
   "at" | "operation" | "runtime" | "release" | "trace"
 > & { ms?: number; span?: string; category?: string };
+export type RelatedIssues = {
+  faults: ReadonlyMap<string, string>;
+  open: (id: string, occurrence: number) => void;
+};
 type Link = {
+  related: RelatedIssues;
   title: string;
   label: string;
   targets: readonly Target[];
   report: Report;
 };
 
-export function SignalTrace({ title, label, targets, report }: Link) {
+export function SignalTrace({ title, label, targets, report, related }: Link) {
   const [index, select] = useState<number | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   if (!targets.length) return null;
@@ -60,7 +65,18 @@ export function SignalTrace({ title, label, targets, report }: Link) {
                 </select>
               </label>
             )}
-            <Timing key={index} target={target} report={report} />
+            <Timing
+              key={index}
+              target={target}
+              report={report}
+              related={{
+                faults: related.faults,
+                open: (id, i) => {
+                  select(null);
+                  related.open(id, i);
+                },
+              }}
+            />
           </div>
         </Modal>
       )}
@@ -68,7 +84,33 @@ export function SignalTrace({ title, label, targets, report }: Link) {
   );
 }
 
-function Timing({ target, report }: { target: Target; report: Report }) {
+function Timing({
+  target,
+  report,
+  related,
+}: {
+  target: Target;
+  report: Report;
+  related: RelatedIssues;
+}) {
+  const issues = target.trace
+    ? report.groups
+        .flatMap((group) => {
+          const fault = related.faults.get(group.id);
+          if (!fault) return [];
+          return group.occurrences.flatMap((event, index) =>
+            event.trace === target.trace && event.release === target.release
+              ? [{ event, index, fault, id: group.id }]
+              : [],
+          );
+        })
+        .sort(
+          (a, b) =>
+            Math.abs(a.event.at - target.at) - Math.abs(b.event.at - target.at),
+        )
+    : [];
+  const [choice, pick] = useState(0);
+  const selectedIssue = issues[choice];
   const timeline = target.trace
     ? report.timelines.find((t) => t.trace === target.trace)
     : null;
@@ -112,6 +154,34 @@ function Timing({ target, report }: { target: Target; report: Report }) {
           ? spans.length + " spans · " + (end - start) + " ms observed"
           : "No linked timing in this release and period."}
       </p>
+      {selectedIssue && (
+        <div className="ah-tools">
+          {issues.length > 1 && (
+            <label>
+              Related occurrence
+              <select
+                value={choice}
+                onChange={(e) => pick(Number(e.target.value))}
+              >
+                {issues.map(({ fault, event }, i) => (
+                  <option key={i} value={i}>
+                    {i + 1} · {fault} · {event.runtime} · Op {event.operation} ·{" "}
+                    {event.at - target.at} ms
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button
+            type="button"
+            className="ah-setup"
+            onClick={() => related.open(selectedIssue.id, selectedIssue.index)}
+          >
+            Open {selectedIssue.fault} · {selectedIssue.event.runtime} ·
+            Occurrence {selectedIssue.index + 1}
+          </button>
+        </div>
+      )}
       {selected && !visible.includes(selected) && (
         <p>
           Selected span · +{selected.at - selected.ms - start} ms ·{" "}

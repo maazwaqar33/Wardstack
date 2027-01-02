@@ -585,27 +585,40 @@ function SampleReplay({
 
 function Occurrences({
   startAtGap,
+  startIndex,
   group,
   data,
   timings,
 }: {
   timings: InteractionTiming[];
   startAtGap: boolean;
+  startIndex?: number;
   group: Diagnostics["groups"][number];
   data: Diagnostics;
 }) {
-  const [index, select] = useState(() =>
-    startAtGap
-      ? Math.max(
-          0,
-          group.occurrences.findIndex(
-            (event) =>
-              !event.frames.length ||
-              event.frames.some((frame) => !frame.original),
-          ),
-        )
-      : 0,
+  const [index, select] = useState(
+    () =>
+      startIndex ??
+      (startAtGap
+        ? Math.max(
+            0,
+            group.occurrences.findIndex(
+              (event) =>
+                !event.frames.length ||
+                event.frames.some((frame) => !frame.original),
+            ),
+          )
+        : 0),
   );
+  const selector = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    if (startIndex === undefined) return;
+    const frame = requestAnimationFrame(() => {
+      selector.current?.focus({ preventScroll: true });
+      selector.current?.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [startIndex]);
   const event = group.occurrences[index];
   const logs = event.trace
     ? data.logs.filter((row) => row.trace === event.trace)
@@ -659,6 +672,7 @@ function Occurrences({
         <label htmlFor="ah-event">Occurrence</label>
         <select
           id="ah-event"
+          ref={selector}
           value={index}
           onChange={(e) => select(Number(e.target.value))}
         >
@@ -1489,20 +1503,25 @@ export default function Health({ period }: { period: number }) {
   const [views, saveViews] = useState<SavedServiceView[]>([]);
   const [environment, setEnvironment] = useState("production");
   const [selected, pick] = useState("");
-  const [gapVisit, visit] = useState<{
+  const [issueVisit, visit] = useState<{
     id: string;
     release: string;
     sequence: number;
+    period: number;
+    occurrence?: number;
   } | null>(null);
   const [resolved, showResolved] = useState(false);
   const [notice, announce] = useState("");
   useEffect(() => {
     visit((current) =>
-      current && (current.release !== release || current.id !== selected)
+      current &&
+      (current.release !== release ||
+        current.id !== selected ||
+        current.period !== period)
         ? null
         : current,
     );
-  }, [release, selected, environment]);
+  }, [release, selected, environment, period]);
   const scopeWindow = useMemo<DiagnosticWindow>(
     () => ({
       project: 1,
@@ -1570,6 +1589,36 @@ export default function Health({ period }: { period: number }) {
     (i) => !!decisions[i.id]?.resolved === resolved,
   );
   const issue = visible.find((i) => i.id === selected) ?? visible[0];
+  const related = {
+    faults: new Map(data.issues.map((i) => [i.id, i.fault])),
+    open(id: string, occurrence: number) {
+      const event = detail.groups.find((g) => g.id === id)?.occurrences[
+        occurrence
+      ];
+      if (!event) return;
+      pick(id);
+      showResolved(!!decisions[id]?.resolved);
+      visit((prev) => ({
+        id,
+        release,
+        period,
+        occurrence,
+        sequence: (prev?.sequence ?? 0) + 1,
+      }));
+      announce(
+        "Showing linked occurrence · " +
+          stamp(event.at) +
+          " · v" +
+          event.release,
+      );
+    },
+  };
+  const destination =
+    issueVisit?.id === issue?.id &&
+    issueVisit?.release === release &&
+    issueVisit.period === period
+      ? issueVisit
+      : null;
   const group = detail.groups.find((g) => g.id === issue?.id);
   const affected = compare.groups.find((g) => g.id === issue?.id);
   const assigned = issue && decisions[issue.id]?.assigned;
@@ -1751,6 +1800,7 @@ export default function Health({ period }: { period: number }) {
           </div>
           {details === "services" && (
             <ServiceSummary
+              related={related}
               key={environment}
               operations={operations}
               release={release}
@@ -1812,6 +1862,7 @@ export default function Health({ period }: { period: number }) {
             </section>
           )}
           <OperationalSignals
+            related={related}
             key={[environment, release, period].join("/")}
             report={detail}
             events={events}
@@ -1833,6 +1884,7 @@ export default function Health({ period }: { period: number }) {
               visit((previous) => ({
                 id,
                 release: version,
+                period,
                 sequence: (previous?.sequence ?? 0) + 1,
               }));
               announce("Showing the latest stack gap in v" + version);
@@ -1960,12 +2012,16 @@ export default function Health({ period }: { period: number }) {
                 )}
                 {group && (
                   <Occurrences
-                    key={[group.id, release, period, gapVisit?.sequence].join(
-                      "/",
-                    )}
+                    key={[
+                      group.id,
+                      release,
+                      period,
+                      destination?.sequence,
+                    ].join("/")}
                     startAtGap={
-                      gapVisit?.id === group.id && gapVisit.release === release
+                      !!destination && destination.occurrence === undefined
                     }
+                    startIndex={destination?.occurrence}
                     group={group}
                     data={detail}
                     timings={sample.timings}

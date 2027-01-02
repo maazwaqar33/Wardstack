@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { SignalTrace } from "./SignalTrace";
+import { SignalTrace, type RelatedIssues } from "./SignalTrace";
 import { servicePath } from "../../../packages/observability/diagnostics";
 import { ServiceDelivery } from "./ServiceDelivery";
 import {
@@ -60,6 +60,7 @@ export function serviceName(id: number) {
 }
 
 export function ServiceSummary({
+  related,
   report,
   close,
   operations,
@@ -70,6 +71,7 @@ export function ServiceSummary({
   selectRelease,
 }: {
   report: ReturnType<typeof diagnostics>;
+  related: RelatedIssues;
   close: () => void;
   operations: Record<number, string>;
   saved: SavedServiceView[];
@@ -280,6 +282,7 @@ export function ServiceSummary({
                 {r.count} spans
               </small>
               <SignalTrace
+                related={related}
                 key={release + data.from}
                 title={
                   serviceName(r.service) +

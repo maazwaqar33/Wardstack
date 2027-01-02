@@ -6,7 +6,7 @@ import {
 } from "../../../packages/observability/health";
 import type { diagnostics } from "../../../packages/observability/diagnostics";
 import type { Event } from "../../../packages/observability";
-import { SignalTrace } from "./SignalTrace";
+import { SignalTrace, type RelatedIssues } from "./SignalTrace";
 
 function AdapterHealth({ now }: { now: number }) {
   const sample = deliveryHealth(
@@ -82,12 +82,14 @@ function AdapterHealth({ now }: { now: number }) {
 }
 
 export function OperationalSignals({
+  related,
   report,
   events,
   names,
   sampleTime,
 }: {
   report: ReturnType<typeof diagnostics>;
+  related: RelatedIssues;
   events: readonly Event[];
   names: Record<number, string>;
   sampleTime?: number;
@@ -225,6 +227,7 @@ export function OperationalSignals({
                 {row.level} · {row.code} · {title(row)}
               </p>
               <SignalTrace
+                related={related}
                 title={"Code " + row.code + " · " + title(row)}
                 label="Review occurrences"
                 report={report}
@@ -255,6 +258,7 @@ export function OperationalSignals({
               </p>
               {row.slow > 0 && (
                 <SignalTrace
+                  related={related}
                   title={title(row)}
                   label="Review slow calls"
                   report={report}
@@ -285,6 +289,7 @@ export function OperationalSignals({
               </p>
               {!!row.spans && (
                 <SignalTrace
+                  related={related}
                   title={title(row)}
                   label="Open job trace"
                   report={report}
