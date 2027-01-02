@@ -566,6 +566,18 @@ The [issueImpact helper](../packages/observability/issueImpact.ts) accepts a sep
 
 Count each completed session once at the source. Use a single release and completion hour even if the session had multiple occurrences. Supply explicit zero rows for confirmed empty periods. Obtain permission before deriving these counts. No session or user identifiers enter this workflow. Do not sum across issues. The denominator is all eligible sessions for this issue scope. Incomplete, unknown, empty or undersized populations have no rate. A suppressed small release also suppresses the combined figure. The sample minimum of 100 is illustrative.
 
+## Shared session hours
+
+In the checkout TypeError, select **All releases** and expand the change in affected sessions. The comparison uses only hours where both releases had reported traffic. Each side shows its own affected count, denominator and percentage. The change is candidate minus baseline in percentage points. The full-period figure above it includes hours with traffic on only one version.
+
+Run `node packages/observability/report.mjs --issue-impact < "$PRIVATE_BATCH"` for the same [aggregate calculations](#affected-sessions-by-issue) offline. Start with a compact approved policy line. Each subsequent line is an aggregate with exactly project, environment, release, issue, start, total, affected and unknown. End each line with a newline. The command accepts at most 4 MiB, a 16,384-character policy and 2,048 characters per aggregate. Supply no raw events or individual identifiers.
+
+```json
+{"project":1,"environment":"staging","from":1798416000000,"to":1798502400000,"issue":"browser-1-TypeError-11","releases":["1.0.0","1.1.0"],"minimum":100,"approved":true}
+```
+
+A two-release policy lists the baseline first. Missing hours or unknown outcomes withhold the comparison. Each shared population and any nonempty remainder must independently meet the minimum to avoid disclosing a small group by subtraction. Other release counts return full-period summaries only. A matching hour does not control for differences in workload or adoption.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

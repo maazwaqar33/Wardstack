@@ -179,5 +179,71 @@ export function issueImpact(
       affected: null,
       rate: null,
     });
-  return { project, environment, issue, from, to, minimum, overall, byRelease };
+  const shared =
+    releases.length === 2
+      ? compareActiveHours(releases, buckets, minimum, overall.reason)
+      : null;
+  return {
+    project,
+    environment,
+    issue,
+    from,
+    to,
+    minimum,
+    overall,
+    byRelease,
+    shared,
+  };
+}
+
+// Compare only hours in which both builds were used. A missing or unknown
+// interval anywhere in the window invalidates the comparison. Do not expose
+// an undersized remainder by subtracting a shared total from a full total.
+function compareActiveHours(
+  releases: string[],
+  buckets: readonly ImpactBucket[],
+  minimum: number,
+  reason: string | null,
+) {
+  const unavailable = (why: string) => ({
+    reason: why,
+    hours: null,
+    baseline: null,
+    candidate: null,
+    deltaPoints: null,
+  });
+  if (reason) return unavailable(reason);
+  const [baseline, candidate] = releases.map(
+    (release) =>
+      new Map(
+        buckets.filter((b) => b.release === release).map((b) => [b.start, b]),
+      ),
+  );
+  const shared = new Set<number>();
+  for (const [at, b] of baseline)
+    if (b.total && candidate.get(at)?.total) shared.add(at);
+  if (!shared.size) return unavailable("no_shared_hours");
+  const summarize = (rows: Map<number, ImpactBucket>, release: string) => {
+    let total = 0,
+      affected = 0,
+      other = 0;
+    for (const [at, b] of rows) {
+      if (shared.has(at)) {
+        total += b.total;
+        affected += b.affected;
+      } else other += b.total;
+    }
+    if (total < minimum || (other > 0 && other < minimum)) return null;
+    return { release, total, affected, rate: affected / total };
+  };
+  const a = summarize(baseline, releases[0]),
+    b = summarize(candidate, releases[1]);
+  if (!a || !b) return unavailable("small_cohort");
+  return {
+    reason: null,
+    hours: shared.size,
+    baseline: a,
+    candidate: b,
+    deltaPoints: (b.rate - a.rate) * 100,
+  };
 }

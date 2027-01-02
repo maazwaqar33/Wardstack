@@ -657,6 +657,16 @@
 .ah-session-health strong {
   font-size: 16px;
 }
+.impact-hours summary {
+  color: var(--link);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding-block: 12px;
+  min-height: 44px;
+  line-height: 1.5;
+}
+.impact-hours p { margin-block: 4px; }
 .ah-session-health small {
   color: var(--muted);
 }

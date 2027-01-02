@@ -876,7 +876,7 @@ function sampleImpact(now: number) {
 }
 type Impact = ReturnType<typeof issueImpact>;
 function ImpactSummary({ impact }: { impact: Impact }) {
-  const { overall: s } = impact;
+  const { overall: s, shared } = impact;
   const message =
     s.reason === "missing_hours"
       ? s.observed + " of " + s.expected + " release hours reported"
@@ -902,6 +902,42 @@ function ImpactSummary({ impact }: { impact: Impact }) {
       <p>
         Sample counts · Each session counts once, even with repeated errors.
       </p>
+      {shared &&
+        s.rate !== null &&
+        (shared.deltaPoints === null ? (
+          <p>
+            {shared.reason === "no_shared_hours"
+              ? "No shared hours with traffic."
+              : "Shared comparison below the cohort minimum."}
+          </p>
+        ) : (
+          <details className="impact-hours">
+            <summary>
+              v{shared.candidate.release} vs v{shared.baseline.release} ·{" "}
+              {shared.deltaPoints.toLocaleString(undefined, {
+                maximumFractionDigits: 3,
+                signDisplay: "exceptZero",
+              })}{" "}
+              pp over {shared.hours} shared{" "}
+              {shared.hours === 1 ? "hour" : "hours"}
+            </summary>
+            {[shared.baseline, shared.candidate].map((r) => (
+              <p key={r.release}>
+                <b>v{r.release}</b> · {r.affected.toLocaleString()} of{" "}
+                {r.total.toLocaleString()} affected (
+                {r.rate.toLocaleString(undefined, {
+                  style: "percent",
+                  maximumFractionDigits: 3,
+                })}
+                )
+              </p>
+            ))}
+            <small>
+              Percentage-point change uses only hours with sessions on both
+              versions. Traffic mix may differ.
+            </small>
+          </details>
+        ))}
     </div>
   );
 }
