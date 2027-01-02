@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current handoff · [2.32f, Issue evidence shortcuts](#issue-evidence-shortcuts--2-january-2027).** Next development item is 2.33a, opening failed uptime and scheduled job observations beyond the latest five checks. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.33a, Check history and failure filters](#check-history-and-failure-filters--2-january-2027).** Next development item is 2.33b, linking each scheduled outage to its checks, recovery and missed deadlines. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -139,6 +139,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.32d · [Issue decision confirmation](application-health.md#issue-decision-confirmation) | Implemented, acceptance pending | Review the full issue scope and record a required reason in a resolution or reopening dialog. |
 | 2.32e · [Issue queue keyboard navigation](application-health.md#issue-queue-keyboard-navigation) | Implemented, acceptance pending | Move between visible issue titles and return from evidence without changing the current filters or checked rows. |
 | 2.32f · [Issue evidence shortcuts](application-health.md#issue-evidence-shortcuts) | Implemented, acceptance pending | Inspect the top frame and jump directly to available evidence for the selected issue occurrence. |
+| 2.33a · [Check history and failure filters](application-health.md#check-history-and-failure-filters) | Implemented, acceptance pending | Browse all recorded check-ins, filter failed or timed-out observations and open linked traces from the same release. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -329,6 +330,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 2 January 2027 | `ui/accessible-incident-review` | [`233a3d3`](https://github.com/maazwaqar33/Wardstack/commit/233a3d37e91b26e7adde481cc646b389df1334ba) → [`d2f90e1`](https://github.com/maazwaqar33/Wardstack/commit/d2f90e1b9ebcfda8247980cd1c19bd320abdb879) | [2.32d](#issue-decision-confirmation--2-january-2027) Review the full issue scope and record a required reason in a resolution or reopening dialog. | Sample web bundle only. Acceptance deferred. Next development item is 2.32e, adding keyboard navigation and a return path from issue evidence to the filtered queue. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`1f0ed3f`](https://github.com/maazwaqar33/Wardstack/commit/1f0ed3fd57dc6cdebbe6a24d49d74555b6745cd2) → [`162995a`](https://github.com/maazwaqar33/Wardstack/commit/162995a4bb7d6606022f08318074c92d9fef7b19) | [2.32e](#issue-queue-keyboard-navigation--2-january-2027) Move between visible issue titles and return from evidence without changing the current filters or checked rows. | Sample web bundle only. Acceptance deferred. Next development item is 2.32f, adding direct access to stack, replay and CPU evidence from issue review. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`12d5864`](https://github.com/maazwaqar33/Wardstack/commit/12d5864c1fb570763778dca0cb5bde7e53f3994f) → [`32f937f`](https://github.com/maazwaqar33/Wardstack/commit/32f937fb7be4df020b531c8e43349a74c69bbc25) | [2.32f](#issue-evidence-shortcuts--2-january-2027) Inspect the top frame and jump directly to available evidence for the selected issue occurrence. | Sample web bundle only. Acceptance deferred. Next development item is 2.33a, opening failed uptime and scheduled job observations beyond the latest five checks. |
+| 2 January 2027 | `ui/accessible-incident-review` | [`19270d4`](https://github.com/maazwaqar33/Wardstack/commit/19270d49f64347eb87dacb68ef89f3bfa27621c5) → [`7d4ff0a`](https://github.com/maazwaqar33/Wardstack/commit/7d4ff0aedeb3ea61b4d13289fcdf1963c5109d09) | [2.33a](#check-history-and-failure-filters--2-january-2027) Browse all recorded check-ins, filter failed or timed-out observations and open linked traces from the same release. | Sample web bundle only. Acceptance deferred. Next development item is 2.33b, linking each scheduled outage to its checks, recovery and missed deadlines. |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -638,6 +640,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Check history and failure filters · 2 January 2027
+
+Milestone 2.33a · Browse all recorded check-ins, filter failed or timed-out observations and open linked traces from the same release. Recorded failures take priority over duration. The summary percentage still reflects reported outcomes. During acceptance, check multi-page history, timeout equality, scope changes, missing traces and keyboard controls.
+
+Next development item is 2.33b, linking each scheduled outage to its checks, recovery and missed deadlines.
 
 ## Issue evidence shortcuts · 2 January 2027
 
