@@ -552,6 +552,12 @@ Call `finish()` before expiry. It emits one continuous aggregate per stack witho
 
 Both request and continuous helpers expose `counts()`. Sampled observations equal published, rejected, discarded and buffered observations combined. Omitted counters cover interval, capacity, invalid input and permission checks while active. Closed and reentrant calls are ignored. Sample time measures local helper work including approval checks. It excludes runtime sampling and final sink work. Measure end-to-end overhead and sampling bias separately before enabling collection.
 
+## Sampling coverage by release
+
+In **Compare releases → CPU self time**, use **Product search · node · continuous** to compare two synthetic continuous windows. The release cards show published samples as a fraction of attempts. The denominator includes samples that the helper omitted, discarded or submitted unsuccessfully. The helper time is simulated and excludes runtime collection and sink work. It is not an overhead benchmark.
+
+Supply [samplingCoverage](../packages/observability/profileCoverage.ts) with a single diagnostic report, selected continuous scope, release, profile sample count and up to 1,024 final window summaries. Use a distinct completion time in milliseconds for each window in the same scope. Summaries include the project, environment, release, runtime, operation and the final [counter snapshot](#continuous-profile-windows). A duplicate time, open window, inconsistent totals, absent attempts or mismatch with published samples leaves coverage unavailable. The helper cannot account for observations outside the supplied windows. An unselected window contributes no attempts.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

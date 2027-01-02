@@ -36,6 +36,7 @@ import {
 } from "../../../packages/observability/diagnostics";
 import { VitalBudget } from "./VitalBudget";
 import { ProfileComparison } from "./ProfileComparison";
+import type { ProfileWindow } from "../../../packages/observability/profileCoverage";
 import { ProfileView } from "./ProfileView";
 import { ProjectSetup } from "./ProjectSetup";
 import { ReleaseInventory } from "./ReleaseInventory";
@@ -232,6 +233,7 @@ function RegressionRule({
 }
 
 function ReleaseComparison({
+  profileWindows,
   adoption,
   reviewGap,
   data,
@@ -240,6 +242,7 @@ function ReleaseComparison({
   scope,
 }: {
   reviewGap: (release: string, id: string) => void;
+  profileWindows: ProfileWindow[];
   data: Diagnostics;
   readings: VitalReading[];
   sessions: SessionBucket[];
@@ -336,6 +339,7 @@ function ReleaseComparison({
         candidate="2.8.0"
       />
       <ProfileComparison
+        windows={profileWindows}
         data={data}
         names={operations}
         baseline="2.7.3"
@@ -1004,6 +1008,49 @@ function samples(now: number) {
         intervalUs: 1000,
       });
   }
+  const profileWindows: ProfileWindow[] = [];
+  for (const minutes of [110, 12]) {
+    const older = minutes > 90,
+      target = base(minutes, 2);
+    const published = older ? 360 : 320,
+      rejected = older ? 0 : 12;
+    profileWindows.push({
+      ...target,
+      counts: {
+        mode: "continuous",
+        intervalMs: 10,
+        durationMs: 5000,
+        maxSamples: 400,
+        sampled: published + rejected,
+        published,
+        rejected,
+        discarded: 0,
+        buffered: 0,
+        reason: "finished",
+        omitted: {
+          access: 0,
+          capacity: 0,
+          interval: older ? 12 : 40,
+          invalid: 0,
+        },
+        sampleTimeMs: older ? 4 : 7,
+      },
+    });
+    const catalog = older ? 160 : 208;
+    for (const [stack, count] of [
+      [[22, 21], catalog],
+      [[22], published - catalog],
+    ] as const) {
+      rows.push({
+        ...target,
+        kind: "profile",
+        mode: "continuous",
+        stack: [...stack],
+        samples: count,
+        intervalUs: 10000,
+      });
+    }
+  }
   for (const minutes of [18, 45, 86, 152, 180, 250, 3100, 14500]) {
     const trace = (100 + minutes).toString(16).padStart(32, "0");
     rows.push(
@@ -1111,7 +1158,16 @@ function samples(now: number) {
       ],
     };
   });
-  return { rows, links, observations, readings, sessions, timings, adoption };
+  return {
+    rows,
+    links,
+    observations,
+    readings,
+    sessions,
+    timings,
+    adoption,
+    profileWindows,
+  };
 }
 const minute = 60000;
 
@@ -1645,6 +1701,7 @@ export default function Health({ period }: { period: number }) {
               });
             }}
             data={compare}
+            profileWindows={sample.profileWindows}
             adoption={sample.adoption.filter(
               (bucket) =>
                 bucket.environment === scopeWindow.environment &&

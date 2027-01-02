@@ -5,6 +5,10 @@ import {
 } from "../../../packages/observability/profileComparison";
 import { Modal } from "./Primitives";
 import { ProfileView } from "./ProfileView";
+import {
+  samplingCoverage,
+  type ProfileWindow,
+} from "../../../packages/observability/profileCoverage";
 import type { diagnostics } from "../../../packages/observability/diagnostics";
 import "./profileComparison.css";
 
@@ -130,12 +134,14 @@ function Contributors({
   );
 }
 export function ProfileComparison({
+  windows,
   data,
   names,
   baseline,
   candidate,
 }: {
   data: Data;
+  windows: ProfileWindow[];
   names: Record<number, string>;
   baseline: string;
   candidate: string;
@@ -237,24 +243,56 @@ export function ProfileComparison({
         </label>
       </div>
       <div className="profile-counts">
-        {[result.baseline, result.candidate].map((s) => (
-          <article key={s.release}>
-            <b>v{s.release}</b> · {s.samples} samples
-            <small>
-              {transaction && s.count + " traces · "}
-              {number(s.totalUs / 1000, "ms")} sampled
-            </small>
-            {!!s.intervalsUs.length && (
-              <small>Interval {s.intervalsUs.join(", ")} µs</small>
-            )}
-            {!!s.unmappedUs && (
+        {[result.baseline, result.candidate].map((s) => {
+          const coverage = samplingCoverage(
+            data,
+            selected,
+            s.release,
+            s.samples,
+            windows,
+          );
+          return (
+            <article key={s.release}>
+              <b>v{s.release}</b> · {s.samples} samples
               <small>
-                {number(s.unmappedUs / 1000, "ms")} with missing or ambiguous
-                labels
+                {transaction && s.count + " traces · "}
+                {number(s.totalUs / 1000, "ms")} sampled
               </small>
-            )}
-          </article>
-        ))}
+              {!!s.intervalsUs.length && (
+                <small>Interval {s.intervalsUs.join(", ")} µs</small>
+              )}
+              {!!s.unmappedUs && (
+                <small>
+                  {number(s.unmappedUs / 1000, "ms")} with missing or ambiguous
+                  labels
+                </small>
+              )}
+              {!transaction &&
+                (coverage ? (
+                  <div className="profile-coverage">
+                    <b>{number(coverage.coverage * 100, "%")} published</b>
+                    <meter
+                      aria-label={"Published samples in v" + s.release}
+                      min={0}
+                      max={coverage.attempts}
+                      value={coverage.published}
+                    />
+                    <small>
+                      {coverage.published} of {coverage.attempts} attempts ·{" "}
+                      {coverage.omitted} omitted · {coverage.rejected} rejected
+                      · {coverage.discarded} discarded
+                    </small>
+                    <small>
+                      {number(coverage.sampleTimeMs, "ms")} helper time ·
+                      Simulated
+                    </small>
+                  </div>
+                ) : (
+                  <small>Sampling coverage unavailable</small>
+                ))}
+            </article>
+          );
+        })}
       </div>
       <p role="status">
         {result.reason === "missing_release"

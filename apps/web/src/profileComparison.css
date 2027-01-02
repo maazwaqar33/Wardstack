@@ -29,6 +29,14 @@
 .profile-comparison small {
   display: block;
 }
+.profile-coverage {
+  margin-top: 8px;
+}
+.profile-coverage meter {
+  display: block;
+  width: 100%;
+  margin-block: 4px;
+}
 .profile-comparison table {
   width: 100%;
   table-layout: fixed;
