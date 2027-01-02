@@ -723,6 +723,14 @@ Choose the person icon beside a sample issue to assign it to yourself without op
 
 Use **Undo** above the issue rows to restore the previous assignment. Both actions remain in the [review history](#issue-review-across-releases). Undo covers the latest assignment until another decision or a change of deployment scope or time period. A regression marker survives assignment. These changes exist only in the sample view.
 
+## Saved issue queues
+
+In App health, use **Find issues** to match a fault, runtime or operation. Combine terms with **Filters and saved queues** to show unassigned issues, your assignments or regressions. Order by the latest occurrence or most events. Open and Resolved counts reflect the matching groups. Assignment updates the results immediately.
+
+**Save queue** stores up to eight views per environment in this page’s memory. Restoring a queue reapplies its status, release, search and filters to the current period. Remove the selected queue from the same menu. **Clear filters** keeps status and release. Leaving the page clears these saved views.
+
+A [linked occurrence](#linked-issue-occurrences) outside the active filters still opens. **Back to matches** dismisses that exception without changing the filters. Assignment remains reversible through [Undo](#inline-issue-assignment).
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

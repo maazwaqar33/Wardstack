@@ -1,3 +1,39 @@
+.issue-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  font-size: 13px;
+}
+.issue-filters summary,
+.issue-filters button,
+.issue-filters label {
+  min-height: 44px;
+  padding-block: 10px;
+  cursor: pointer;
+  color: var(--link);
+  font-weight: 600;
+}
+.issue-filters label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--body);
+}
+.issue-filters input[type="search"],
+.issue-filters select {
+  min-width: 0;
+  width: 100%;
+  min-height: 42px;
+  background: var(--surface);
+  color: var(--body);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  text-overflow: ellipsis;
+}
+.issue-filters small:empty {
+  display: none;
+}
 .ah-queue-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 44px;

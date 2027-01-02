@@ -60,6 +60,12 @@ import { NetworkSummary } from "./NetworkSummary";
 import { MailReview } from "./MailReview";
 import "./health.css";
 import "./issueQueue.css";
+import {
+  IssueFilters,
+  allIssues,
+  filteredIssues,
+  type QueueView,
+} from "./IssueFilters";
 
 const operations: Record<number, string> = {
   1: "Checkout",
@@ -1566,6 +1572,7 @@ export default function Health({ period }: { period: number }) {
     origin: HTMLButtonElement;
   } | null>(null);
   const queue = useRef<HTMLDivElement>(null);
+  const undoButton = useRef<HTMLButtonElement>(null);
   useEffect(() => setUndo(null), [environment, release, period]);
   const history = useMemo(
     () =>
@@ -1596,10 +1603,22 @@ export default function Health({ period }: { period: number }) {
   const checks = events
     .filter((e) => e.kind === details)
     .sort((a, b) => b.at - a.at);
-  const visible = data.issues.filter(
+  const [criteria, filterIssues] = useState(allIssues);
+  const [queues, saveQueues] = useState<QueueView[]>([]);
+  const matching = filteredIssues(data.issues, criteria, operations, decisions);
+  const visible = matching.filter(
     (i) => !!decisions[i.id]?.resolved === resolved,
   );
-  const issue = visible.find((i) => i.id === selected) ?? visible[0];
+  const linked =
+    issueVisit?.period === period &&
+    issueVisit.release === release &&
+    issueVisit.id === selected
+      ? data.issues.find(
+          (i) => i.id === selected && !!decisions[i.id]?.resolved === resolved,
+        )
+      : undefined;
+  const outside = linked && !visible.includes(linked);
+  const issue = linked ?? visible.find((i) => i.id === selected) ?? visible[0];
   const related = {
     faults: new Map(data.issues.map((i) => [i.id, i.fault])),
     open(id: string, occurrence: number) {
@@ -1673,6 +1692,9 @@ export default function Health({ period }: { period: number }) {
         (value ? "Assigned to you" : "Unassigned") +
         " across all releases",
     });
+    requestAnimationFrame(() => {
+      if (!origin.isConnected || origin.disabled) undoButton.current?.focus();
+    });
     announce("");
   }
   function undoAssignment() {
@@ -1720,6 +1742,8 @@ export default function Health({ period }: { period: number }) {
           value={environment}
           onChange={(e) => {
             setEnvironment(e.target.value);
+            filterIssues(allIssues);
+            visit(null);
             announce("");
           }}
         >
@@ -1956,7 +1980,13 @@ export default function Health({ period }: { period: number }) {
             scope={scopeWindow}
           />
           <div className="panel ah-work">
-            <div className="ah-list" ref={queue} tabIndex={-1}>
+            <div
+              className="ah-list"
+              ref={queue}
+              tabIndex={-1}
+              aria-label="Issue queue"
+              role="region"
+            >
               <div className="ah-tabs">
                 {["Open", "Resolved"].map((v, i) => (
                   <button
@@ -1964,22 +1994,62 @@ export default function Health({ period }: { period: number }) {
                     aria-pressed={resolved === !!i}
                     onClick={() => {
                       showResolved(!!i);
+                      visit(null);
                       announce("");
                     }}
                   >
                     {v} ·{" "}
                     {
-                      data.issues.filter(
+                      matching.filter(
                         (row) => !!decisions[row.id]?.resolved === !!i,
                       ).length
                     }
                   </button>
                 ))}
               </div>
+              <IssueFilters
+                key={environment}
+                view={{ ...criteria, resolved, environment, release }}
+                total={visible.length}
+                change={({
+                  query,
+                  owner,
+                  regression,
+                  order,
+                  release,
+                  resolved,
+                }) => {
+                  filterIssues({ query, owner, regression, order });
+                  showResolved(resolved);
+                  setRelease(release);
+                  visit(null);
+                  announce("");
+                }}
+                saved={queues}
+                save={saveQueues}
+              />
+              {outside && (
+                <div className="ah-assignment">
+                  <span>Linked issue outside filters</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      visit(null);
+                      queue.current?.focus();
+                    }}
+                  >
+                    Back to matches
+                  </button>
+                </div>
+              )}
               {undo && (
                 <div className="ah-assignment">
                   <span role="status">{undo.message}</span>
-                  <button type="button" onClick={undoAssignment}>
+                  <button
+                    type="button"
+                    ref={undoButton}
+                    onClick={undoAssignment}
+                  >
                     <RotateCcw size={15} /> Undo
                   </button>
                 </div>
@@ -2125,7 +2195,7 @@ export default function Health({ period }: { period: number }) {
             ) : (
               <div className="empty">
                 <h2>No {resolved ? "resolved" : "open"} issues</h2>
-                <p>Try a different release or status.</p>
+                <p>Try a different release, status or issue filter.</p>
               </div>
             )}
           </div>
