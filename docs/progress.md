@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current handoff · [2.29a, Application issue permissions](#application-issue-permissions--2-january-2027).** Next development item is 2.29b, managing local membership changes with revision checks and bounded audit history. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.29b, Local project membership](#local-project-membership--2-january-2027).** Next development item is 2.29c, reviewing and changing sample membership directly from deployment setup. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -124,6 +124,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.28b · [Service delivery rehearsal](application-health.md#service-delivery-rehearsal) | Implemented, acceptance pending | Simulate delivery attempts, retry outcomes and duplicate suppression in each path’s alert history. |
 | 2.28c · [Offline service alert report](application-health.md#offline-service-alert-report) | Implemented, acceptance pending | Apply the same service thresholds and delivery rehearsal to one approved path of offline half-hour aggregates. |
 | 2.29a · [Application issue permissions](application-health.md#application-issue-permissions) | Implemented, acceptance pending | Offer a local inbox callback for deployment-specific issue access, role expiry and eligible assignees. |
+| 2.29b · [Local project membership](application-health.md#local-project-membership) | Implemented, acceptance pending | Manage deployment members in memory with revision checks, directory eligibility and a bounded history of accepted changes. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -299,6 +300,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 2 January 2027 | `ui/accessible-incident-review` | [`f0d8521`](https://github.com/maazwaqar33/Wardstack/commit/f0d852176c1dc4f44a08587e8c18d3d4368b6251) → [`a739e0d`](https://github.com/maazwaqar33/Wardstack/commit/a739e0dbd8991b972d853a924fbf67577b7855e0) | [2.28b](#service-delivery-rehearsal--2-january-2027) Simulate delivery attempts, retry outcomes and duplicate suppression in each path’s alert history. | Fictional routes in the web bundle only. Acceptance deferred. Next development item is 2.28c, producing an offline service alert report from approved aggregate windows. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`9382248`](https://github.com/maazwaqar33/Wardstack/commit/9382248f9a31128816ed17ffe09c618974008f88) → [`d25131a`](https://github.com/maazwaqar33/Wardstack/commit/d25131aeb793851027ea9907495e4f95abe7025a) | [2.28c](#offline-service-alert-report--2-january-2027) Apply the same service thresholds and delivery rehearsal to one approved path of offline half-hour aggregates. | Local Node report only. Acceptance deferred. Next development item is 2.29a, binding local issue permissions to current application project membership and deployment scope. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`60a7c38`](https://github.com/maazwaqar33/Wardstack/commit/60a7c382bd7fac6f7d241b23503f1d165e6c58a4) → [`319b653`](https://github.com/maazwaqar33/Wardstack/commit/319b6536a984a4ee62f84a336d761a447068d667) | [2.29a](#application-issue-permissions--2-january-2027) Offer a local inbox callback for deployment-specific issue access, role expiry and eligible assignees. | Optional local Node host callback only. Acceptance deferred. Next development item is 2.29b, managing local membership changes with revision checks and bounded audit history. |
+| 2 January 2027 | `ui/accessible-incident-review` | [`1888030`](https://github.com/maazwaqar33/Wardstack/commit/18880308d1c16097189f9783bad52239183f20c9) → [`aa213f1`](https://github.com/maazwaqar33/Wardstack/commit/aa213f1b63cd6fa90e0d68e5355d3811c008e0c8) | [2.29b](#local-project-membership--2-january-2027) Manage deployment members in memory with revision checks, directory eligibility and a bounded history of accepted changes. | In-memory host helper only. Acceptance deferred. Next development item is 2.29c, reviewing and changing sample membership directly from deployment setup. |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -608,6 +610,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Local project membership · 2 January 2027
+
+Milestone 2.29b · Manage deployment members in memory with revision checks, directory eligibility and a bounded history of accepted changes. The current steward cannot edit their own entry. The inbox can use the same live roster. Changes are lost on restart. During acceptance, exercise stale revisions, denied grants, role expiry, removal, history rollover and subsequent inbox reads.
+
+Next development item is 2.29c, reviewing and changing sample membership directly from deployment setup.
 
 ## Application issue permissions · 2 January 2027
 
