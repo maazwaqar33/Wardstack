@@ -13,7 +13,7 @@ export type ProjectRoster = {
   members: readonly ProjectMember[];
 };
 
-function exact(value: unknown, keys: string[]) {
+export function exactFields(value: unknown, keys: string[]) {
   return (
     value !== null &&
     typeof value === "object" &&
@@ -34,7 +34,7 @@ export function validActor(actor: unknown): actor is number {
 export function projectRoster(value: ProjectRoster): ProjectRoster {
   const invalid = new Error("Invalid application membership");
   if (
-    !exact(value, ["policy", "revision", "members"]) ||
+    !exactFields(value, ["policy", "revision", "members"]) ||
     !Number.isSafeInteger(value.revision) ||
     value.revision < 1 ||
     !Array.isArray(value.members) ||
@@ -48,7 +48,7 @@ export function projectRoster(value: ProjectRoster): ProjectRoster {
   const seen = new Set<number>();
   for (const member of value.members) {
     if (
-      !exact(member, ["actor", "role", "expiresAt"]) ||
+      !exactFields(member, ["actor", "role", "expiresAt"]) ||
       !validActor(member.actor) ||
       seen.has(member.actor) ||
       !projectRoles.includes(member.role) ||

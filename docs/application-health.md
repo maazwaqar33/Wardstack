@@ -646,6 +646,17 @@ The callback reads `{ actor, roster }` for every admission. The roster contains 
 
 Assign only to a current responder or lead. The inbox passes the target alias or null as a third callback argument only for assignment. Existing two-argument callbacks can ignore this argument. Other host grants remain separate. A role grants no raw data, expiry or receipt permissions. Revocation affects subsequent admissions. Drain pending work for a hard cutover. The host owns identity, roster freshness and storage.
 
+## Local project membership
+
+Use [localMembership](../packages/observability/membership.ts) for an isolated deployment with an approved initial [roster](#application-issue-permissions). Supply two synchronous host callbacks. `currentActor()` resolves the authenticated alias or null for each operation. `eligible(actor, policy)` confirms that an alias belongs to the approved directory for this deployment. Only explicit true permits a grant. Removal remains available after a directory departure.
+
+- Pass `membership.authorizeIssue` to the inbox. Later admissions use the current roster.
+- A current steward can call `membership.read()` for a copy of the roster and recent history.
+- Call `membership.change(edit)` with the exact policy, current revision, action and coded reason. Add and update take a complete member. Remove takes the target alias. Reasons are onboarding, review, rotation and departure. Departure requires removal.
+- A successful edit increments the revision once. Refresh before retrying a stale edit. An operator cannot edit their own membership. Keep at least one steward without an expiry. New expiry times must be in the future.
+
+History keeps the latest 100 successful changes with the operator, time, revision, reason and before and after membership. The omitted count tracks older changes. Each handle holds one in-memory roster. A restart loses changes. Do not use this as a durable directory or audit store. A shared deployment needs authoritative storage, coordinated revisions, revocation on restart and retained audit records.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
