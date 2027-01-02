@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RuntimeBudget } from "./RuntimeBudget";
 import {
   deliveryHealth,
   measurementSummary,
@@ -69,8 +70,12 @@ function AdapterHealth({ now }: { now: number }) {
         {!measurements.overhead &&
           !measurements.redaction &&
           !measurements.navigation && (
-            <p>Overhead, redaction and navigation measurements pending.</p>
+            <p>
+              Host measurements for overhead, redaction and navigation are
+              pending.
+            </p>
           )}
+        <RuntimeBudget />
       </section>
     </details>
   );

@@ -693,6 +693,12 @@ Measure the same number of operations with capture off and enabled. Supply total
 
 For loss, count expected unique deliveries after policy and sampling, independent receipts and still-pending records. Use null when no reconciliation is available. Up to ten billion expected deliveries are supported. Pending deliveries or an expected count below the minimum leave loss unknown. A basis point is 0.01 percentage points. The overall result requires sufficient evidence for local, unavailable and connected modes. A known excess takes priority over gaps. The report collects no measurements itself and provides no release approval.
 
+## Runtime budget rehearsal
+
+Open **Operations → Node adapter → Preview runtime budgets** for the sample Store API deployment. Set elapsed and CPU limits per operation, peak memory growth and loss in basis points. Each mode shows its own figures. **Over** marks a specific limit that was exceeded. A pending queue leaves loss unknown even if other measurements exceed their limits.
+
+Select **Simulate queue drain after outage** to compare 1,996 receipts with 2,000 expected deliveries. Four missing receipts produce 20 basis points of loss. **Reset example** restores the original limits and pending queue. These fictional run pairs are independent of the lifetime counters and chart period. Use the [offline report](#runtime-overhead-budgets) for approved measurements.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
