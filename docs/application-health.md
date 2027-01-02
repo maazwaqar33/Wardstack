@@ -674,6 +674,12 @@ Implement `access.capacity(policy)` separately. Return the current permitted ope
 
 A matching retry is acknowledged even at capacity. A new record exceeding either limit gets no acknowledgement and increments both rejected and limited in `inbox.counts()`. A lower limit leaves existing records intact. Review retention and holds before authorized expiry. No automatic deletion occurs. Explicit limits sum retained payload lengths inside the admission transaction. Measure that cost with a full journal before enabling it at volume.
 
+## Receiver capacity preview
+
+In **App health → Reporting**, expand **Capacity** on a sample deployment with measurements. The summary uses whichever current limit has the higher percentage in use. The sample includes a journal near its record limit and another at its payload limit. Unavailable evidence has no usage estimate.
+
+Adjust either limit in the preview to compare the same retained records against a proposed quota. Read remaining capacity and any excess separately. A zero balance blocks new records. Payload bytes refer to the stored payload only. **Reset preview** or close the capacity section to discard the proposal. The preview uses the [receiver calculation](#receiver-capacity-limits) locally and cannot apply a limit or delete records.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

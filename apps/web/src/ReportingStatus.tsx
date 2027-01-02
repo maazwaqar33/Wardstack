@@ -7,6 +7,7 @@ import {
 } from "../../../packages/observability/reportingStatus";
 import type { Scope } from "../../../packages/observability";
 import { ProjectSetup } from "./ProjectSetup";
+import { ReceiverCapacity } from "./ReceiverCapacity";
 import "./reportingStatus.css";
 
 const guidance: Record<ReportingState, [string, string]> = {
@@ -184,6 +185,13 @@ export function ReportingStatus({
               service: row.service,
             }}
           />
+          {row.state === "current" || row.state === "delayed" ? (
+            <ReceiverCapacity
+              deployment={[row.runtime, row.service, row.release].join("/")}
+            />
+          ) : (
+            <small className="receiver-unavailable">Capacity unavailable</small>
+          )}
         </div>
       ))}
     </details>

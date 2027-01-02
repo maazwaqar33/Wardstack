@@ -3,7 +3,7 @@
   margin-block: 12px;
   font-size: 13px;
 }
-.reporting-status summary {
+.reporting-status > summary {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -14,11 +14,11 @@
   font-weight: 600;
   padding-block: 10px;
 }
-.reporting-status summary::after {
+.reporting-status > summary::after {
   content: "⌄";
   margin-left: auto;
 }
-.reporting-status[open] summary::after {
+.reporting-status[open] > summary::after {
   transform: rotate(180deg);
 }
 .reporting-status [data-state] {
@@ -44,6 +44,39 @@
 }
 .reporting-row small {
   display: block;
+}
+.receiver-capacity,
+.receiver-unavailable {
+  grid-column: 1/-1;
+}
+.receiver-unavailable {
+  color: var(--muted);
+}
+.receiver-capacity summary,
+.receiver-capacity button {
+  cursor: pointer;
+  color: var(--link);
+  min-height: 44px;
+  font-weight: 600;
+  padding-block: 12px;
+}
+.receiver-capacity > .ah-project {
+  padding: 14px;
+  background: var(--soft);
+  border-radius: 10px;
+}
+.receiver-capacity meter {
+  display: block;
+  width: 100%;
+  height: 16px;
+}
+.receiver-capacity [role="status"] {
+  display: grid;
+  gap: 10px;
+}
+.receiver-capacity [data-usage="near"],
+.receiver-capacity [data-usage="full"] {
+  color: var(--block, #8b4e00);
 }
 .reporting-row p {
   grid-column: 1/-1;
