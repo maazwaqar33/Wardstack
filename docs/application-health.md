@@ -813,6 +813,12 @@ Each trace with timing counts once. Affected traces have a missing parent, a chi
 
 Spans with no trace are counted separately. Errors are split into no trace, no matching timing and matching timing anywhere in the scoped trace. Correlation alone cannot establish a cause.
 
+## Trace quality review
+
+In **App health → Service timing**, expand **Trace quality**. Choose a quality flag or show all traces. Five traces appear per page. Choose **Inspect** to open an affected observation, then use the observation selector to follow other timings on that trace. The detail view follows the selected observation’s release.
+
+The summary uses the [offline trace quality](#offline-trace-quality) definitions. It follows the environment, period and release selection. Service and operation filters apply to the route list separately so that missing service mappings stay visible here. No raw trace IDs appear in the list.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

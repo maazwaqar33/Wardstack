@@ -33,3 +33,37 @@
 .signal-trace .ah-tools {
   flex-wrap: wrap;
 }
+
+.trace-review {
+  border-block: 1px solid var(--border);
+  padding-block: 6px;
+  font-size: 13px;
+}
+.trace-review select {
+  max-width: 100%;
+  min-height: 44px;
+}
+.trace-review article,
+.trace-review > div[role="group"] {
+  display: flex;
+  gap: 6px 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-block: 6px;
+  border-top: 1px solid var(--border);
+}
+.trace-review small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-block: 4px;
+}
+.ah-checks .trace-review button {
+  margin: 0;
+  min-height: 44px;
+  padding: 6px;
+}
+.trace-review button:disabled {
+  color: var(--muted);
+}

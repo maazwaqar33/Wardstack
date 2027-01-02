@@ -1,3 +1,4 @@
+import { TraceReview } from "./TraceReview";
 import { useMemo, useState } from "react";
 import { SignalTrace, type RelatedIssues } from "./SignalTrace";
 import { servicePath } from "../../../packages/observability/diagnostics";
@@ -158,6 +159,11 @@ export function ServiceSummary({
         only.
         {data.unmapped > 0 && " Unmapped spans excluded · " + data.unmapped}
       </p>
+      <TraceReview
+        key={[report.from, report.to, release].join("/")}
+        report={report}
+        related={related}
+      />
       <section className="ah-service-options" aria-label="Service filters">
         <div className="ah-project-fields">
           {option(
