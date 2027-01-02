@@ -170,6 +170,8 @@ function handle({
   filters,
   actor,
   expected,
+  selection,
+  assignee,
 }) {
   if (op === "close") {
     db.close();
@@ -219,6 +221,8 @@ function handle({
       return issues.workloadPage(after, actor, expected);
     if (op === "issues") return issues.list(after);
     if (op === "queryIssues") return issues.query(filters, actor);
+    if (op === "assignIssues")
+      return transaction(() => issues.assign(selection, actor, assignee));
     if (op === "decide") return transaction(() => issues.decide(decision));
     if (op === "read" && Number.isSafeInteger(after) && after >= 0)
       return db

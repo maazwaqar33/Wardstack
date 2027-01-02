@@ -1,4 +1,4 @@
-import { issueQuery } from "./issueQuery.mjs";
+import { issueQuery, issueSelection } from "./issueQuery.mjs";
 // Optional Node adapter. A host-supplied transport decides where records go.
 // The app thread never opens a database or waits for a disk operation.
 import { Worker } from "node:worker_threads";
@@ -164,6 +164,18 @@ export async function openInbox(options, authorize, access = {}) {
     async issues(after = 0) {
       reviewer("read");
       return db.send("issues", { after });
+    },
+    async assignIssues(input, assignee) {
+      const selection = issueSelection(input);
+      if (
+        assignee !== null &&
+        (!Number.isSafeInteger(assignee) || assignee < 1 || assignee > 65535)
+      )
+        throw unavailable();
+      const actor = reviewer("read");
+      if (grant(() => authorize?.("assign", policy, assignee)) !== actor)
+        throw unavailable();
+      return db.send("assignIssues", { selection, actor, assignee });
     },
     async decide({ id, version, action, value, targetVersion }) {
       if (

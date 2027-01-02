@@ -841,6 +841,12 @@ Call `await inbox.issueWorkload()` under the [issue read grant](#authorize-the-l
 
 One summary may run per inbox handle. The worker reads up to 200 records per turn and returns no issue IDs, individual aliases or notes. A change to issue summaries during a multi-page review, a detected external write or a change to the authorized reviewer invalidates the result. Retry after the journal settles. Treat a rejected request as unavailable.
 
+## Batch inbox assignment
+
+From a [filtered page](#filtered-inbox-pages), select 1–25 distinct open groups. Pass only each ID and current version to `await inbox.assignIssues(selection, assignee)`. Use an approved operator alias or null to release the selection. The host checks read access and the assignment grant for the requested target under the same actor and deployment.
+
+The journal checks every group in a single transaction. A missing, resolved, merged or stale group rejects the batch. A successful result includes **changed** and **items** in selection order with ID, resulting version and a change flag. Unchanged groups keep their version. Every changed group records the acting reviewer and the new owner. If the result is uncertain, refresh the list and inspect history before making another decision.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

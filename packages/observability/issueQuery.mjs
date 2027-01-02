@@ -57,3 +57,36 @@ export function matchesIssue(issue, query, actor) {
     (query.fault === undefined || key.fault === query.fault)
   );
 }
+
+// Materialize a small immutable-by-copy selection before authorizing a write.
+export function issueSelection(input) {
+  const invalid = new Error("Invalid issue selection");
+  if (!Array.isArray(input) || !input.length || input.length > 25)
+    throw invalid;
+  const seen = new Set();
+  const rows = [];
+  const length = input.length;
+  for (let i = 0; i < length; i++) {
+    const row = input[i];
+    if (
+      !row ||
+      typeof row !== "object" ||
+      Array.isArray(row) ||
+      Object.keys(row).length !== 2 ||
+      !Object.hasOwn(row, "id") ||
+      !Object.hasOwn(row, "version")
+    )
+      throw invalid;
+    const { id, version } = row;
+    if (
+      !parseIssueID(id) ||
+      seen.has(id) ||
+      !Number.isSafeInteger(version) ||
+      version < 1
+    )
+      throw invalid;
+    seen.add(id);
+    rows.push({ id, version });
+  }
+  return rows;
+}

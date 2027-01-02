@@ -1,4 +1,4 @@
-import { issueQuery, matchesIssue } from "./issueQuery.mjs";
+import { issueQuery, matchesIssue, issueSelection } from "./issueQuery.mjs";
 // Called inside the receiver's write transaction. Keep aggregates separate
 // from expiring raw observations. No error messages or free text in history.
 import { parseIssueID, issueID } from "./index.ts";
@@ -34,6 +34,9 @@ export function issueLedger(db, key, scope, seal, unseal) {
       .get(lookup(id));
     return row && unpack(row);
   }
+  const write = db.prepare(
+    "INSERT INTO issues(token, summary) VALUES (?,?) ON CONFLICT(token) DO UPDATE SET summary=excluded.summary",
+  );
   let revision = 0;
   function save(issue) {
     revision++;
@@ -41,10 +44,7 @@ export function issueLedger(db, key, scope, seal, unseal) {
     const token = lookup(issue.id);
     const summary = seal("issue/" + token, JSON.stringify(issue));
     if (summary.length > 8192) throw invalid;
-    db.prepare(
-      `INSERT INTO issues(token, summary) VALUES (?,?)
-      ON CONFLICT(token) DO UPDATE SET summary=excluded.summary`,
-    ).run(token, summary);
+    write.run(token, summary);
     return issue;
   }
   function log(issue, action, actor = 0, value = null) {
@@ -154,6 +154,45 @@ export function issueLedger(db, key, scope, seal, unseal) {
     log(issue, action, actor, value);
     return save(issue);
   }
+  // Fetch and check the entire selection inside the journal transaction.
+  function selectedGroups(selection) {
+    const rows = issueSelection(selection);
+    const tokens = rows.map((row) => lookup(row.id));
+    const result = db
+      .prepare(
+        "SELECT token,summary FROM issues WHERE token IN (" +
+          tokens.map(() => "?").join(",") +
+          ")",
+      )
+      .all(...tokens);
+    const groups = new Map(
+      result.map((row) => {
+        const issue = unpack(row);
+        return [issue.id, issue];
+      }),
+    );
+    return rows.map(({ id, version }) => {
+      const issue = groups.get(id);
+      if (!issue || issue.state !== "open" || issue.version !== version)
+        throw invalid;
+      return issue;
+    });
+  }
+  function assign(selection, actor, assignee) {
+    if (!alias(actor) || (assignee !== null && !alias(assignee))) throw invalid;
+    const groups = selectedGroups(selection);
+    const items = groups.map((issue) => {
+      const changed = issue.assignee !== assignee;
+      if (changed) {
+        issue.assignee = assignee;
+        log(issue, "assign", actor, assignee);
+        save(issue);
+      }
+      return { id: issue.id, version: issue.version, changed };
+    });
+    return { changed: items.filter((row) => row.changed).length, items };
+  }
+
   function list(after) {
     if (!Number.isSafeInteger(after) || after < 0) throw invalid;
     return db
@@ -236,5 +275,5 @@ export function issueLedger(db, key, scope, seal, unseal) {
     return { version, next, counts };
   }
 
-  return { observe, decide, list, query, workloadPage };
+  return { observe, decide, list, query, workloadPage, assign };
 }
