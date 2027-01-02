@@ -1,0 +1,47 @@
+.check-history {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.check-history-tools,
+.check-history article {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 14px;
+}
+.check-history article {
+  min-height: 58px;
+  padding-block: 8px;
+  border-top: 1px solid var(--border);
+}
+.check-history small {
+  display: block;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.check-history [data-failed="true"] {
+  color: var(--dismiss, #b52d46);
+}
+[data-theme="dark"] .check-history [data-failed="true"] {
+  color: #ffa0ad;
+}
+.check-history select {
+  margin-left: 8px;
+  min-height: 44px;
+  padding: 6px 10px;
+  background: var(--surface);
+  color: var(--body);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.check-history button {
+  min-height: 44px;
+  padding-inline: 8px;
+  color: var(--link);
+  font-weight: 600;
+}
+.check-history button:disabled {
+  color: var(--muted);
+  cursor: default;
+}

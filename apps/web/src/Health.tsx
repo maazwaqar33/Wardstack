@@ -59,6 +59,7 @@ import { MailReview } from "./MailReview";
 import "./health.css";
 import "./issueQueue.css";
 import { IssueRows } from "./IssueRows";
+import { CheckHistory } from "./CheckHistory";
 import { IssueDecision, reasonLabels, type IssueReason } from "./IssueDecision";
 import {
   IssueFilters,
@@ -1683,7 +1684,12 @@ export default function Health({ period }: { period: number }) {
   );
   const data = useMemo(() => report(events), [events]);
   const checks = events
-    .filter((e) => e.kind === details)
+    .filter(
+      (e): e is Extract<Event, { kind: "uptime" | "job" }> =>
+        (e.kind === "uptime" || e.kind === "job") &&
+        e.kind === details &&
+        e.operation === schedules[e.kind].operation,
+    )
     .sort((a, b) => b.at - a.at);
   const [criteria, filterIssues] = useState(allIssues);
   const [queues, saveQueues] = useState<QueueView[]>([]);
@@ -1998,14 +2004,20 @@ export default function Health({ period }: { period: number }) {
                 </h2>
                 <button onClick={() => showDetails(null)}>Close history</button>
               </div>
-              <p>
-                {
-                  checks.filter(
-                    (e) => (e.kind === "uptime" || e.kind === "job") && !e.ok,
-                  ).length
-                }{" "}
-                failed of {checks.length} checks · Latest five shown
-              </p>
+              <CheckHistory
+                key={[
+                  details,
+                  environment,
+                  release,
+                  period,
+                  schedules[details].timeoutMs,
+                ].join("/")}
+                rows={checks}
+                policy={schedules[details]}
+                report={detail}
+                related={related}
+                stamp={stamp}
+              />
               {release ? (
                 <p>Choose All releases to review schedule gaps.</p>
               ) : (
@@ -2025,17 +2037,6 @@ export default function Health({ period }: { period: number }) {
                     );
                   }}
                 />
-              )}
-              <h3>Recent observations</h3>
-              {checks.slice(0, 5).map(
-                (e) =>
-                  (e.kind === "uptime" || e.kind === "job") && (
-                    <div key={e.at}>
-                      <span>{stamp(e.at)}</span>
-                      <span>{e.ms} ms</span>
-                      <strong>{e.ok ? "Passed" : "Failed"}</strong>
-                    </div>
-                  ),
               )}
             </section>
           )}

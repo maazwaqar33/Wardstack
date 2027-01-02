@@ -9,7 +9,7 @@ See the [monitoring coverage checklist](#application-monitoring-coverage) for ru
 1. Open **App health**. Select a release or time window. The first open issue shows its latest stack trace and the activity carrying the same trace ID. Frame names and warning labels come from the sample's local codebook.
 2. Select an occurrence to see the corresponding release, stack and timeline. **CPU profile** opens the sample flame graph and call tree. Select a frame to compare inclusive and self time. **Session replay** starts at the checkout error. Play the example from the beginning or move between actions. The preview never records visitors.
 3. Choose a different issue. **Assign** toggles ownership. **Resolve** moves it to **Resolved**, where **Reopen** returns it to the open list. Decisions stay in memory until the preview reloads.
-4. Select **Uptime checks** or **Receipt worker** for the most recent five observations. The percentage is the share of successful checks in the selected window. Unobserved time is unknown.
+4. Select **Uptime checks** or **Receipt worker** to [filter or page through observations](#check-history-and-failure-filters). The percentage is the share of successful checks in the selected window. Unobserved time is unknown.
 5. Choose **Staging** for the no-telemetry state. Use **Show production sample** to return. Both environments are examples.
 
 ## Configure the project
@@ -754,6 +754,12 @@ Use **Back to issues** or Escape in the evidence area to return to the selected 
 Use the links under **Occurrence** in App health. **Stack** focuses the reported frames. The top frame uses a mapped location when available and labels the reported line otherwise. **Sample replay** and **CPU profile** expand the matching evidence and focus its summary. A shortcut appears only when there is a target.
 
 **Related activity** opens the position of the request timeline or additional coded logs. Each timeline starts at the earliest span in the matching release and trace. Switching occurrences refreshes the available links. Use **Back to issues** to return to the filtered queue.
+
+## Check history and failure filters
+
+Open **Uptime checks** or **Receipt worker** in App health. **Result** narrows the observations to failed, timed out or passed. A reported failure counts once as failed. A reported success longer than the current schedule limit counts as timed out. Equality is within the limit. The uptime percentage on the summary card uses the original reported successes.
+
+Browse five rows at a time or select a page directly. Each observation shows its release and runtime. **Open trace** requires linked timing in the same release and period. The result filter changes only the list. Use **All releases** for schedule gaps. A missed check-in has no recorded observation.
 
 ## Application monitoring coverage
 
