@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current handoff · [2.32c, Multi issue assignment](#multi-issue-assignment--2-january-2027).** Next development item is 2.32d, confirming issue resolution and reopening with coded reasons and focus restoration. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.32d, Issue decision confirmation](#issue-decision-confirmation--2-january-2027).** Next development item is 2.32e, adding keyboard navigation and a return path from issue evidence to the filtered queue. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -136,6 +136,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.32a · [Inline issue assignment](application-health.md#inline-issue-assignment) | Implemented, acceptance pending | Assign or release a sample issue from its row without switching evidence and restore the last assignment with Undo. |
 | 2.32b · [Saved issue queues](application-health.md#saved-issue-queues) | Implemented, acceptance pending | Search and sort issues, narrow by ownership or regression and restore up to eight in-memory queues per environment. |
 | 2.32c · [Multi issue assignment](application-health.md#multi-issue-assignment) | Implemented, acceptance pending | Select visible issue groups, review eligible counts and reverse exactly the assignments changed in the last batch. |
+| 2.32d · [Issue decision confirmation](application-health.md#issue-decision-confirmation) | Implemented, acceptance pending | Review the full issue scope and record a required reason in a resolution or reopening dialog. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -323,6 +324,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 2 January 2027 | `ui/accessible-incident-review` | [`0a3c46a`](https://github.com/maazwaqar33/Wardstack/commit/0a3c46a409d39ff80fbc7f4554d92ad4ea267eae) → [`a802ec1`](https://github.com/maazwaqar33/Wardstack/commit/a802ec17e141209972ec648fed05316d4e622771) | [2.32a](#inline-issue-assignment--2-january-2027) Assign or release a sample issue from its row without switching evidence and restore the last assignment with Undo. | Sample web bundle only. Acceptance deferred. Next development item is 2.32b, filtering and saving issue queues by ownership, regression and search terms. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`19b1a81`](https://github.com/maazwaqar33/Wardstack/commit/19b1a812a84a50cf62525cc56f2edace8ebd3b27) → [`cf96799`](https://github.com/maazwaqar33/Wardstack/commit/cf96799647057af2f1e46752a543fcbae4247ddc) | [2.32b](#saved-issue-queues--2-january-2027) Search and sort issues, narrow by ownership or regression and restore up to eight in-memory queues per environment. | Sample web bundle only. Acceptance deferred. Next development item is 2.32c, supporting scoped multi-issue assignment and a single undo for the changed rows. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`ed8b137`](https://github.com/maazwaqar33/Wardstack/commit/ed8b137706cad87e5f370350408fea4e08dcfd3e) → [`a8a82c3`](https://github.com/maazwaqar33/Wardstack/commit/a8a82c3a4449e3cb72d495258f30f93ada5897df) | [2.32c](#multi-issue-assignment--2-january-2027) Select visible issue groups, review eligible counts and reverse exactly the assignments changed in the last batch. | Sample web bundle only. Acceptance deferred. Next development item is 2.32d, confirming issue resolution and reopening with coded reasons and focus restoration. |
+| 2 January 2027 | `ui/accessible-incident-review` | [`233a3d3`](https://github.com/maazwaqar33/Wardstack/commit/233a3d37e91b26e7adde481cc646b389df1334ba) → [`d2f90e1`](https://github.com/maazwaqar33/Wardstack/commit/d2f90e1b9ebcfda8247980cd1c19bd320abdb879) | [2.32d](#issue-decision-confirmation--2-january-2027) Review the full issue scope and record a required reason in a resolution or reopening dialog. | Sample web bundle only. Acceptance deferred. Next development item is 2.32e, adding keyboard navigation and a return path from issue evidence to the filtered queue. |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -632,6 +634,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Issue decision confirmation · 2 January 2027
+
+Milestone 2.32d · Review the full issue scope and record a required reason in a resolution or reopening dialog. Cancelling preserves the current issue. Confirmation keeps ownership and directs focus to the next matching evidence or queue. During acceptance, exercise cancellation, reason reset, regression filters, review history and focus when the final matching issue moves.
+
+Next development item is 2.32e, adding keyboard navigation and a return path from issue evidence to the filtered queue.
 
 ## Multi issue assignment · 2 January 2027
 
