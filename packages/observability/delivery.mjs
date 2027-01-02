@@ -107,7 +107,7 @@ export async function openInbox(options, authorize, access = {}) {
     duplicates = 0,
     rejected = 0,
     limited = 0;
-  return {
+  const inbox = {
     async receive(record) {
       try {
         const { id, line } = record;
@@ -326,9 +326,74 @@ export async function openInbox(options, authorize, access = {}) {
       available: db.available(),
     }),
     close() {
+      comparisons.delete(inbox);
       forgetAssignment();
       return db.close();
     },
+  };
+  comparisons.set(inbox, { policy, reviewer, db });
+  return inbox;
+}
+
+// Only handles opened here can participate. Never accept a caller-supplied
+// deployment description, an actor number or an arbitrary reader function.
+const comparisons = new WeakMap();
+
+export async function compareInboxIssue(inboxes, id) {
+  const group = parseIssueID(id);
+  if (
+    !group ||
+    !Array.isArray(inboxes) ||
+    inboxes.length < 2 ||
+    inboxes.length > 8
+  )
+    throw unavailable();
+  const readers = [];
+  const versions = new Set();
+  const length = inboxes.length;
+  for (let index = 0; index < length; index++) {
+    const source = comparisons.get(inboxes[index]);
+    if (!source) throw unavailable();
+    const policy = source.policy;
+    const scope = readers[0]?.policy ?? policy;
+    if (
+      !policy.kinds.includes("error") ||
+      policy.runtime !== group.runtime ||
+      policy.project !== scope.project ||
+      policy.service !== scope.service ||
+      policy.environment !== scope.environment ||
+      versions.has(policy.release)
+    )
+      throw unavailable();
+    versions.add(policy.release);
+    readers.push(source);
+  }
+  const actor = readers[0].reviewer("read");
+  function check() {
+    for (const reader of readers) {
+      if (!reader.db.available() || reader.reviewer("read") !== actor)
+        throw unavailable();
+    }
+  }
+  check();
+  const rows = await Promise.all(
+    readers.map(async ({ db, policy }) => ({
+      release: policy.release,
+      issue: await db.send("issueSnapshot", { id }),
+    })),
+  );
+  check();
+  const found = rows.filter((row) => row.issue !== null);
+  const different = (field) =>
+    new Set(found.map((row) => row.issue[field])).size > 1;
+  const divergent = found.length > 1 && different("primary");
+  const comparable = found.length > 1 && !divergent;
+  return {
+    rows,
+    missing: rows.length - found.length,
+    divergent,
+    stateDiffers: comparable ? different("state") : null,
+    ownerDiffers: comparable ? different("assignee") : null,
   };
 }
 

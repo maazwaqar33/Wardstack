@@ -867,6 +867,14 @@ Call `await inbox.issueGroup(id)` with an issue ID from the current deployment. 
 
 Pass **next** unchanged as the second argument with the original ID. As with [filtered inbox pages](#filtered-inbox-pages), continue past empty pages until next is null. Each page examines up to 200 groups and returns up to 25 sources. The reader checks the current issue grant before and after each request. Restart from the original ID if the primary version changes. Keep cursors private to that reviewer and inbox.
 
+## Issue comparison across releases
+
+Import `compareInboxIssue` from [delivery.mjs](../packages/observability/delivery.mjs). Pass two to eight open receiver handles and a stable [issue ID](#shared-issue-identifiers). For example, use `await compareInboxIssue([priorInbox, currentInbox], issueID)` inside the authorized Node host.
+
+Choose different releases of one project, service, environment and runtime. Each approved policy must include errors. The same reviewer needs read access to every inbox before and after the lookup. Use a common reviewer and assignee alias register across those deployments. A denied or closed inbox rejects the whole request.
+
+Rows follow input order. A missing group returns null and contributes to **missing**. A merged source resolves to its current primary. Conflicting primary IDs set **divergent**. Ownership and state differences compare observed groups only and remain null with fewer than two observations or divergent destinations. The independent snapshots do not form a shared transaction. Recheck each version before acting. No histories, raw events or changes are exchanged between deployments.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
@@ -888,7 +896,7 @@ Reviewed 1 January 2027 against this guide and the current observability package
 | ID and workflow | Minimum input and boundary | Current evidence and remaining work | Acceptance check |
 | --- | --- | --- | --- |
 | B01 · Error grouping | Fault category, operation, runtime and numeric frames. Exclude messages, source and locals. | Local [grouping](../packages/observability/index.ts) and [explicit local causes](#occurrence-causes-and-breadcrumbs). [Local frame mapping](#private-release-frame-mapping) accepts approved aliases. Managed artifact storage remains open. | Repeat a fault across builds. Verify group identity, unknown symbols and frame order. |
-| B02 · Issue ownership | Group, version, approved actor alias, state and coded note. Check permission per action. | Local [issue history](../packages/observability/issues.mjs) and [sample cross-release review](#issue-review-across-releases). Local merges are supported. Shared review and cross-deployment reconciliation remain open. | Resolve then receive a later occurrence. Verify reopening, history and stale edit rejection. |
+| B02 · Issue ownership | Group, version, approved actor alias, state and coded note. Check permission per action. | Local [issue history](../packages/observability/issues.mjs) and [sample cross-release review](#issue-review-across-releases). Local merges are supported. [Read-only comparisons](#issue-comparison-across-releases) span authorized releases. Shared decisions remain open. | Resolve then receive a later occurrence. Verify reopening, history and stale edit rejection. |
 | B03 · Impact and releases | Deployment markers, release, time and outcome counts. User and session counts need separate permission. | Local diagnostics and [release health comparison](#release-health-comparison) with synthetic denominators. [Session share](#browser-release-adoption) uses local counts. Approved live aggregates remain open. | Compare two releases with different traffic and missing intervals. Do not imply a rate without a denominator. |
 | B04 · Traces and slow calls | Random trace reference, numeric operation, category and elapsed time. Exclude query values and arguments. | Local [diagnostics](../packages/observability/diagnostics.ts) and [service timing](#service-relationships-and-latency) from explicit parents. See [slow database calls](#operational-signals). | Correlate a render, request, database call and fault. Keep unrelated traces separate. |
 | B05 · Logs and metrics | Log level and code. Limit metric dimensions to an approved set. | Local [log counters, job gauges and database distributions](#operational-signals). Shared search and storage remain open. | Reject unknown dimensions and raw messages. Compare aggregate counts to supplied samples. |

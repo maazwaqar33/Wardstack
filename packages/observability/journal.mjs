@@ -222,6 +222,8 @@ function handle({
     if (op === "issueWorkload")
       return issues.workloadPage(after, actor, expected);
     if (op === "issues") return issues.list(after);
+    if (op === "issueSnapshot")
+      return transaction(() => issues.issueSnapshot(id), true);
     if (op === "issueGroup")
       return transaction(() => issues.group(id, cursor), true);
     if (op === "queryIssues") return issues.query(filters, actor);

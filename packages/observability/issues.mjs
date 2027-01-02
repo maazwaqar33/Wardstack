@@ -288,9 +288,9 @@ export function issueLedger(db, key, scope, seal, unseal) {
   }
   // Follow at most one hop. A group with merged children can never become
   // a source, even after the history entry describing the merge expires.
-  function group(id, cursor) {
+  function resolveGroup(id) {
     const requested = get(id);
-    if (!requested) throw invalid;
+    if (!requested) return null;
     const primary = requested.mergedInto
       ? get(requested.mergedInto)
       : requested;
@@ -301,6 +301,26 @@ export function issueLedger(db, key, scope, seal, unseal) {
       (requested.state === "merged") !== Boolean(requested.mergedInto)
     )
       throw invalid;
+    return { requested, primary };
+  }
+  function issueSnapshot(id) {
+    const group = resolveGroup(id);
+    if (!group) return null;
+    const { primary, requested } = group;
+    return {
+      primary: primary.id,
+      merged: primary !== requested,
+      version: primary.version,
+      state: primary.state,
+      assignee: primary.assignee,
+      hits: primary.hits,
+      regressions: primary.regressions,
+    };
+  }
+  function group(id, cursor) {
+    const resolved = resolveGroup(id);
+    if (!resolved) throw invalid;
+    const { requested, primary } = resolved;
     if (
       cursor &&
       (cursor.primary !== primary.id || cursor.version !== primary.version)
@@ -432,5 +452,6 @@ export function issueLedger(db, key, scope, seal, unseal) {
     restoreAssignment,
     previewMerge,
     group,
+    issueSnapshot,
   };
 }
