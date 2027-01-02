@@ -1,3 +1,4 @@
+import { TraceCoverage, traceNote } from "./TraceCoverage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
@@ -870,6 +871,7 @@ function Occurrences({
       {spans.length > 0 && (
         <>
           <small>Request timeline · {elapsed} ms</small>
+          <TraceCoverage rows={spans} />
           {spans.map((row, i) => {
             const scale = 100 / Math.max(1, elapsed);
             const offset = row.at - row.ms - start;
@@ -892,7 +894,7 @@ function Occurrences({
                   {row.service && serviceName(row.service) + " · "}
                   {row.runtime} · +{offset} ms
                   {row.ok !== null && (row.ok ? " · Passed" : " · Failed")}
-                  {row.missingParent && " · Parent unavailable"}
+                  {traceNote(row) && " · " + traceNote(row)}
                 </small>
               </div>
             );
@@ -1114,11 +1116,11 @@ function samples(now: number) {
     rows.push(
       {
         ...base(minutes, 1),
-        at: error.at - 120,
+        at: error.at - (i === 2 ? 30 : 120),
         kind: "span",
         category: "db",
         span: "0000000000000002",
-        parent: "0000000000000001",
+        parent: i === 1 ? "0000000000000003" : "0000000000000001",
         ms: 120 + i * 7,
         trace,
       },

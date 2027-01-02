@@ -1,3 +1,4 @@
+import { TraceCoverage, traceNote } from "./TraceCoverage";
 import { useRef, useState } from "react";
 import type { diagnostics } from "../../../packages/observability/diagnostics";
 import type { Event } from "../../../packages/observability";
@@ -154,6 +155,7 @@ function Timing({
           ? spans.length + " spans · " + (end - start) + " ms observed"
           : "No linked timing in this release and period."}
       </p>
+      <TraceCoverage rows={spans} />
       {selectedIssue && (
         <div className="ah-tools">
           {issues.length > 1 && (
@@ -201,6 +203,7 @@ function Timing({
             {s.runtime} · {s.category} · Op {s.operation}
           </b>
           <span>{s.ms} ms</span>
+          {traceNote(s) && <small>{traceNote(s)}</small>}
           <div aria-hidden="true">
             <i
               style={{

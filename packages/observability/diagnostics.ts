@@ -289,6 +289,54 @@ function profile(
 
 export type ServiceObservation = { service: number; ok: boolean | null };
 
+type Interval = {
+  at: number;
+  ms: number;
+  parent?: string;
+  span?: string;
+  outsideParent: boolean;
+};
+
+// Merge intervals before counting time. Overlapping work contributes once,
+// even when a parent and several children run concurrently.
+export function traceCoverage(rows: readonly Interval[]) {
+  const ids = new Set(rows.map((row) => row.span).filter(Boolean));
+  const intervals = Array.from(rows).sort(
+    (a, b) => a.at - a.ms - (b.at - b.ms),
+  );
+  let end = intervals.length ? intervals[0].at - intervals[0].ms : 0;
+  const start = end;
+  let gaps = 0,
+    unobservedMs = 0,
+    longestGapMs = 0,
+    missingLinks = 0,
+    outside = 0,
+    unlinked = 0;
+  for (const row of intervals) {
+    const gap = row.at - row.ms - end;
+    if (gap > 0) {
+      gaps++;
+      unobservedMs += gap;
+      longestGapMs = Math.max(longestGapMs, gap);
+    }
+    end = Math.max(end, row.at);
+    if (row.parent && !ids.has(row.parent)) missingLinks++;
+    if (!row.span) unlinked++;
+    if (row.outsideParent && row.parent && ids.has(row.parent)) outside++;
+  }
+  return {
+    spans: rows.length,
+    elapsedMs: end - start,
+    coveredMs: end - start - unobservedMs,
+    unobservedMs,
+    gaps,
+    longestGapMs,
+    missingLinks,
+    outside,
+    unlinked,
+  };
+}
+
 function timeline(
   trace: string,
   spans: Span[],
@@ -321,7 +369,7 @@ function timeline(
         (observation.ok !== null && typeof observation.ok !== "boolean"))
     )
       throw Error("Invalid service observation");
-    const parent = s.parent && byID.get(s.parent);
+    const parent = s.parent ? byID.get(s.parent) : undefined;
     return {
       ...s,
       service: observation?.service ?? null,
@@ -331,11 +379,14 @@ function timeline(
         : null,
       depth,
       missingParent: Boolean(node.parent),
+      parentRelease: parent?.release ?? null,
+      outsideParent:
+        !!parent && (s.at > parent.at || s.at - s.ms < parent.at - parent.ms),
       offsetMs: s.at - s.ms - start,
     };
   });
   entries.sort((a, b) => a.offsetMs - b.offsetMs || a.depth - b.depth);
-  return { trace, start, end, entries };
+  return { trace, start, end, entries, coverage: traceCoverage(entries) };
 }
 
 export function servicePath(

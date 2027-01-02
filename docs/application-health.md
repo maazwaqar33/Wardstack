@@ -793,6 +793,12 @@ The caller provides the approved channel and both applications apply their own a
 
 A null link means continue the application operation without forwarding context. Link creation stops on completion, revocation or a sampling exclusion. Completion is one-shot. No headers are read or set. Do not put the link into logs, URLs or the dashboard. Existing local diagnostics reconstruct the timeline from emitted events.
 
+## Trace coverage and parent timing
+
+Open **Related activity** on an issue or open timing from an observation. Expand **Observed** to inspect gaps and parent links. The sample Checkout error’s second occurrence has a missing parent. Its third has a child ending outside its parent interval. The dashboard limits each timeline to the chosen release.
+
+The [local diagnostic report](#inspect-traces-and-profiles) includes `coverage` for each trace. Elapsed time runs from the earliest reported start to the last completion. Covered time is the union of the supplied intervals. The summary counts gaps, the longest gap and total unobserved milliseconds. A missing immediate parent counts once per child. An unresolved ancestor, another release and absent identifiers are distinguished on individual rows. Clocks, asynchronous work, sampling and incomplete evidence can all affect interpretation.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
