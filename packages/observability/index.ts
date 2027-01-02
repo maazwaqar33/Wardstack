@@ -1,11 +1,12 @@
 import { spanFactory } from "./traceLink.ts";
 export type { TraceLink } from "./traceLink.ts";
 /** Privacy-limited event contract shared by the adapters and offline reader. */
+const runtimes = Object.freeze(["browser", "node", "php", "go"] as const);
 export type Scope = {
   project: number;
   environment: "production" | "staging" | "development";
   release: string;
-  runtime: "browser" | "node" | "php" | "go";
+  runtime: (typeof runtimes)[number];
 };
 export const faultNames = Object.freeze([
   "TypeError",
@@ -138,7 +139,7 @@ export function decode(input: unknown): Event {
     !integer(row.operation, 65535) ||
     !integer(row.at, 4102444799999, 946684800000) ||
     !["production", "staging", "development"].includes(row.environment) ||
-    !["node", "browser", "php", "go"].includes(row.runtime) ||
+    !runtimes.includes(row.runtime) ||
     (row.runtime === "go" &&
       (row.kind === "profile" ||
         "span" in row ||
@@ -263,6 +264,34 @@ export function issueID(row: Extract<Event, { kind: "error" }>) {
   return [row.runtime, row.operation, row.fault, row.frames[0]?.[0] ?? 0].join(
     "-",
   );
+}
+
+// Parse the stable grouping key with the same bounds used by decode.
+// A zero top symbol means the observation supplied no frames.
+export function parseIssueID(value: unknown) {
+  if (typeof value !== "string" || value.length > 64) return null;
+  const parts = value.split("-");
+  if (parts.length !== 4) return null;
+  const [runtime, operation, fault, symbol] = parts;
+  const knownRuntime = runtimes.find((item) => item === runtime);
+  const knownFault = faultNames.find((item) => item === fault);
+  const op = Number(operation),
+    frame = Number(symbol);
+  if (
+    !knownRuntime ||
+    !knownFault ||
+    !integer(op, 65535) ||
+    String(op) !== operation ||
+    !integer(frame, 65535, 0) ||
+    String(frame) !== symbol
+  )
+    return null;
+  return {
+    runtime: knownRuntime,
+    operation: op,
+    fault: knownFault,
+    symbol: frame,
+  };
 }
 
 export function report(events: readonly Event[]) {

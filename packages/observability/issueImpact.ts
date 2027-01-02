@@ -1,4 +1,4 @@
-import { faultNames, type Scope } from "./index.ts";
+import { parseIssueID, type Scope } from "./index.ts";
 
 const hour = 3600000;
 export type ImpactWindow = Pick<Scope, "project" | "environment"> & {
@@ -28,19 +28,6 @@ function fields(value: unknown, keys: string[]) {
     keys.every((k) => Object.hasOwn(value, k))
   );
 }
-function validIssue(id: string) {
-  if (typeof id !== "string") return false;
-  const [runtime, operation, fault, symbol, ...rest] = id.split("-");
-  return (
-    !rest.length &&
-    runtime === "browser" &&
-    faultNames.some((item) => item === fault) &&
-    /^[1-9]\d{0,4}$/.test(operation) &&
-    Number(operation) <= 65535 &&
-    /^(0|[1-9]\d{0,4})$/.test(symbol) &&
-    Number(symbol) <= 65535
-  );
-}
 // Hosts count each completed session once in exactly one release and hour.
 // No visitor, trace or session identifier is accepted by this contract.
 export function issueImpact(
@@ -65,7 +52,7 @@ export function issueImpact(
   const hours = (to - from) / hour;
   if (
     policy.approved !== true ||
-    !validIssue(issue) ||
+    parseIssueID(issue)?.runtime !== "browser" ||
     !Number.isInteger(project) ||
     project < 1 ||
     project > 65535 ||

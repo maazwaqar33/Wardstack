@@ -819,6 +819,12 @@ In **App health → Service timing**, expand **Trace quality**. Choose a quality
 
 The summary uses the [offline trace quality](#offline-trace-quality) definitions. It follows the environment, period and release selection. Service and operation filters apply to the route list separately so that missing service mappings stay visible here. No raw trace IDs appear in the list.
 
+## Shared issue identifiers
+
+An approved [Go adapter](#go-application-adapter) fault can now reach the [local issue ledger](#triage-a-local-inbox) through the same explicit host handoff as other approved events. The caller supplies the current deployment policy and receipt grant, a stable delivery ID and the original compact line including its final newline. No transport starts automatically.
+
+Group IDs contain the runtime, numeric operation, fault category and top symbol. For example, `go-12-Timeout-0` has no reported frame. The shared parser accepts browser, Node, PHP and Go runtime codes, operation IDs from 1 to 65535 and symbols from 0 to 65535. Numeric fields use canonical decimal notation. Grouping and stored IDs remain unchanged. Session impact accepts only browser groups. If a prior Go delivery was rejected, reconcile its original receipt before retrying.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
