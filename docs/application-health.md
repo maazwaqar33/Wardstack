@@ -799,6 +799,12 @@ Open **Related activity** on an issue or open timing from an observation. Expand
 
 The [local diagnostic report](#inspect-traces-and-profiles) includes `coverage` for each trace. Elapsed time runs from the earliest reported start to the last completion. Covered time is the union of the supplied intervals. The summary counts gaps, the longest gap and total unobserved milliseconds. A missing immediate parent counts once per child. An unresolved ancestor, another release and absent identifiers are distinguished on individual rows. Clocks, asynchronous work, sampling and incomplete evidence can all affect interpretation.
 
+## Direct child timing
+
+Expand **Observed** on a request or an observation. **Direct child timing** lists up to five parent spans with the longest uninterrupted intervals outside their direct children. Each entry shows operation, parent duration, child count, time covered, time remaining and the start of the longest remaining interval relative to its parent. Parents with no visible children are omitted.
+
+The diagnostic report’s `childTiming` array points to zero-based positions in the trace’s ordered entries. Child intervals are clipped to the parent, merged across overlaps and counted once. A clipped count indicates work extending beyond that parent. The remaining time can include waiting, sampling gaps or other work. Use a CPU profile to investigate execution time.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

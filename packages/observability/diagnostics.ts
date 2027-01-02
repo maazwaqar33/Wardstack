@@ -337,6 +337,63 @@ export function traceCoverage(rows: readonly Interval[]) {
   };
 }
 
+// Index direct children once. Clip to the parent's recorded lifetime,
+// then merge the children's ranges before subtracting their time.
+export function childTiming(rows: readonly Interval[]) {
+  const children = new Map<string, Interval[]>();
+  for (const row of rows) {
+    if (!row.parent) continue;
+    const group = children.get(row.parent) ?? [];
+    group.push(row);
+    children.set(row.parent, group);
+  }
+  return rows
+    .flatMap((row, index) => {
+      const group = row.span ? children.get(row.span) : undefined;
+      if (!group?.length) return [];
+      const start = row.at - row.ms;
+      let cursor = start,
+        childMs = 0,
+        longestMs = 0,
+        offsetMs = 0,
+        clipped = 0;
+      function gap(end: number) {
+        if (end - cursor > longestMs) {
+          longestMs = end - cursor;
+          offsetMs = cursor - start;
+        }
+      }
+      for (const child of group.sort((a, b) => a.at - a.ms - (b.at - b.ms))) {
+        const from = child.at - child.ms;
+        if (from < start || child.at > row.at) clipped++;
+        const left = Math.max(cursor, from),
+          right = Math.min(row.at, child.at);
+        if (right <= left) continue;
+        gap(left);
+        childMs += right - left;
+        cursor = right;
+      }
+      gap(row.at);
+      return [
+        {
+          index,
+          children: group.length,
+          childMs,
+          remainingMs: row.ms - childMs,
+          longestMs,
+          offsetMs,
+          clipped,
+        },
+      ];
+    })
+    .sort(
+      (a, b) =>
+        b.longestMs - a.longestMs ||
+        b.remainingMs - a.remainingMs ||
+        a.index - b.index,
+    );
+}
+
 function timeline(
   trace: string,
   spans: Span[],
@@ -386,7 +443,14 @@ function timeline(
     };
   });
   entries.sort((a, b) => a.offsetMs - b.offsetMs || a.depth - b.depth);
-  return { trace, start, end, entries, coverage: traceCoverage(entries) };
+  return {
+    trace,
+    start,
+    end,
+    entries,
+    coverage: traceCoverage(entries),
+    childTiming: childTiming(entries),
+  };
 }
 
 export function servicePath(
