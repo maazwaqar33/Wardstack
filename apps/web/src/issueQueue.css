@@ -1,3 +1,42 @@
+.issue-multi,
+.issue-multi > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 13px;
+}
+.issue-multi > div {
+  width: 100%;
+  padding: 10px;
+  background: var(--soft);
+  border-radius: 10px;
+}
+.issue-multi small {
+  width: 100%;
+}
+.issue-multi button {
+  color: var(--link);
+  min-height: 44px;
+  font-weight: 600;
+}
+.issue-multi button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.ah-queue-item[data-checked="true"] {
+  border-radius: 12px;
+  background: var(--soft);
+}
+.ah-queue-item label.ah-assign {
+  cursor: pointer;
+}
+.ah-assign input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--link);
+}
 .issue-filters {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

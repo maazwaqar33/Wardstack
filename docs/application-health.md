@@ -731,6 +731,12 @@ In App health, use **Find issues** to match a fault, runtime or operation. Combi
 
 A [linked occurrence](#linked-issue-occurrences) outside the active filters still opens. **Back to matches** dismisses that exception without changing the filters. Assignment remains reversible through [Undo](#inline-issue-assignment).
 
+## Multi issue assignment
+
+In a [filtered issue queue](#saved-issue-queues) with at least two results, choose **Select multiple**. Check individual issues or select every visible match. The issue title still opens evidence without changing the checkboxes. Hidden results and linked exceptions are excluded. Changing the filters, status, period, deployment or visible set clears the selection.
+
+**Assign to me** counts only unassigned matches. **Unassign** counts only your assignments. Both actions apply across releases for the selected groups. A single **Undo** restores the changed rows together. Review history records each change and its reversal. Bulk actions leave resolution and regression state alone.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

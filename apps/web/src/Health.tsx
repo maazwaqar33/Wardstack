@@ -6,8 +6,6 @@ import {
   Clock3,
   GitBranch,
   UserRound,
-  UserRoundPlus,
-  UserRoundCheck,
   RotateCcw,
 } from "lucide-react";
 import {
@@ -60,6 +58,7 @@ import { NetworkSummary } from "./NetworkSummary";
 import { MailReview } from "./MailReview";
 import "./health.css";
 import "./issueQueue.css";
+import { IssueRows } from "./IssueRows";
 import {
   IssueFilters,
   allIssues,
@@ -1701,7 +1700,11 @@ export default function Health({ period }: { period: number }) {
     if (!undo) return;
     applyAssignments(undo.restore, true);
     setUndo(null);
-    announce("Previous assignment restored.");
+    announce(
+      undo.restore.length === 1
+        ? "Previous assignment restored."
+        : undo.restore.length + " assignments restored.",
+    );
     requestAnimationFrame(() => {
       if (undo.origin.isConnected && !undo.origin.disabled) undo.origin.focus();
       else queue.current?.focus();
@@ -2054,68 +2057,36 @@ export default function Health({ period }: { period: number }) {
                   </button>
                 </div>
               )}
-              {visible.map((row) => {
-                const mine = !!decisions[row.id]?.assigned;
-                const action = mine ? "Remove my assignment" : "Assign to me";
-                return (
-                  <div key={row.id} className="ah-queue-item">
-                    <button
-                      className="ah-row"
-                      aria-pressed={row.id === issue?.id}
-                      onClick={() => {
-                        pick(row.id);
-                        if (matchMedia("(max-width: 760px)").matches)
-                          requestAnimationFrame(() => {
-                            evidence.current?.focus({ preventScroll: true });
-                            evidence.current?.scrollIntoView({
-                              block: "nearest",
-                            });
-                          });
-                        announce("");
-                      }}
-                    >
-                      <strong>{row.fault}</strong>
-                      <b>{row.count}</b>
-                      <small>
-                        {operations[row.operation]} · {row.runtime}
-                        {row.id === checkoutIssue &&
-                          impact &&
-                          impact.overall.affected !== null &&
-                          " · " +
-                            impact.overall.affected +
-                            " sessions affected"}
-                        {decisions[row.id]?.assigned && " · Yours"}
-                        {decisions[row.id]?.regression && " · Regressed"}
-                      </small>
-                      <small>{age(row.last)}</small>
-                    </button>
-                    <Tip label={action + " · All releases"}>
-                      <button
-                        type="button"
-                        className="ah-assign"
-                        aria-pressed={mine}
-                        aria-label={
-                          action +
-                          " · " +
-                          row.fault +
-                          " · " +
-                          operations[row.operation] +
-                          " · " +
-                          row.runtime +
-                          " · All releases"
-                        }
-                        onClick={(e) => assign([row], !mine, e.currentTarget)}
-                      >
-                        {mine ? (
-                          <UserRoundCheck size={18} />
-                        ) : (
-                          <UserRoundPlus size={18} />
-                        )}
-                      </button>
-                    </Tip>
-                  </div>
-                );
-              })}
+              <IssueRows
+                key={JSON.stringify([
+                  environment,
+                  release,
+                  period,
+                  resolved,
+                  criteria,
+                  visible.map((row) => row.id),
+                ])}
+                rows={visible}
+                selected={issue?.id}
+                reviews={decisions}
+                operations={operations}
+                age={age}
+                impact={(id) =>
+                  id === checkoutIssue
+                    ? (impact?.overall.affected ?? null)
+                    : null
+                }
+                assign={assign}
+                open={(id) => {
+                  pick(id);
+                  if (matchMedia("(max-width: 760px)").matches)
+                    requestAnimationFrame(() => {
+                      evidence.current?.focus({ preventScroll: true });
+                      evidence.current?.scrollIntoView({ block: "nearest" });
+                    });
+                  announce("");
+                }}
+              />
             </div>
             {issue ? (
               <div className="ah-evidence" tabIndex={-1} ref={evidence}>
