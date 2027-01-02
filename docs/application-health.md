@@ -914,6 +914,12 @@ With a [restricted action history](#restricted-action-replay), call `history.see
 
 The helper releases only one step per authorized lookup. Invalid anchors, missing matches, denied access and expired histories all return null. Stop playback and clear the displayed step on null. Temporal proximity does not establish causation.
 
+## Replay playback controls
+
+In **Sample replay**, the position slider supports arrows, Home and End. Space toggles playback while the slider has focus. The previous and next buttons move one action at a time and pause. Choose 0.5× to 2× speed. Short intervals are stretched for readability. Displayed offsets always use the original event timing.
+
+Markers show the time before the fault. Closing the player or hiding the tab pauses playback. This player shows only fictional actions for the selected Checkout occurrence.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

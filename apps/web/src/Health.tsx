@@ -1,3 +1,4 @@
+import { SampleReplay } from "./SampleReplay";
 import { CrashReview } from "./CrashReview";
 import { TraceCoverage, traceNote } from "./TraceCoverage";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -34,8 +35,6 @@ import {
   type VitalReading,
   type DiagnosticWindow,
   type ServiceObservation,
-  type ReplayStep,
-  replayIndex,
 } from "../../../packages/observability/diagnostics";
 import { VitalBudget } from "./VitalBudget";
 import { ProfileComparison } from "./ProfileComparison";
@@ -488,126 +487,6 @@ function SessionHealth({
         {v.seen}/{v.total} intervals · {v.status}
       </small>
     </section>
-  );
-}
-
-// Sample-only action history. The preview never records its own visitors.
-function SampleReplay({
-  duration,
-  delayMs,
-  target,
-}: {
-  duration: number;
-  delayMs: number;
-  target: React.Ref<HTMLDetailsElement>;
-}) {
-  const actions: ReplayStep[] = [
-    { action: "view", code: 1, offsetMs: 0 },
-    { action: "select", code: 2, offsetMs: 1120 },
-    { action: "submit", code: 3, offsetMs: 2400 },
-    {
-      action: "request",
-      code: 1,
-      offsetMs: 2400 + delayMs + duration,
-      durationMs: duration,
-    },
-    { action: "warning", code: 17, offsetMs: 2432 + delayMs + duration },
-    { action: "fault", code: 11, offsetMs: 2444 + delayMs + duration },
-  ];
-  const labels = {
-    view: "Checkout opened",
-    select: "Shipping selected",
-    submit: "Order submitted",
-    request: "Checkout request",
-    warning: "Warning",
-    fault: "TypeError",
-  };
-  const end = actions.length - 1;
-  const [index, seek] = useState(end);
-  const [playing, play] = useState(false);
-  const current = actions[index];
-  const next = actions[index + 1];
-  const delay = next ? Math.max(500, next.offsetMs - current.offsetMs) : 0;
-  useEffect(() => {
-    function pause() {
-      if (document.hidden) play(false);
-    }
-    document.addEventListener("visibilitychange", pause);
-    return () => document.removeEventListener("visibilitychange", pause);
-  }, []);
-  useEffect(() => {
-    if (!playing || !delay) return;
-    const timer = window.setTimeout(() => {
-      if (index + 1 === end) play(false);
-      seek(index + 1);
-    }, delay);
-    return () => window.clearTimeout(timer);
-  }, [index, delay, playing, end]);
-  return (
-    <details
-      ref={target}
-      className="ah-profiler"
-      onToggle={(e) => {
-        if (!e.currentTarget.open) play(false);
-      }}
-    >
-      <summary>Session replay · {actions.length} sample actions</summary>
-      <div className="ah-replay">
-        <div aria-live="polite">
-          <b>{labels[current.action]}</b> · +{current.offsetMs} ms
-          {current.action === "request" && " · " + current.durationMs + " ms"}
-          {current.action === "warning" && " · Code " + current.code}
-        </div>
-        <input
-          aria-label="Replay position"
-          type="range"
-          min={0}
-          max={end}
-          value={index}
-          aria-valuetext={labels[current.action]}
-          onChange={(e) => {
-            play(false);
-            seek(Number(e.target.value));
-          }}
-        />
-        <div>
-          <button
-            type="button"
-            onClick={() => {
-              if (index === end) seek(0);
-              play(!playing);
-            }}
-          >
-            {playing ? "Pause" : index === end ? "Play from start" : "Play"}
-          </button>
-          {(["request", "warning", "fault"] as const).map((action) => {
-            const position = replayIndex(actions, action);
-            if (position < 0) return null;
-            return (
-              <button
-                type="button"
-                key={action}
-                aria-pressed={index === position}
-                onClick={() => {
-                  play(false);
-                  seek(position);
-                }}
-              >
-                {action === "fault"
-                  ? "Error"
-                  : action === "warning"
-                    ? "Warning"
-                    : "Request"}
-              </button>
-            );
-          })}
-        </div>
-        <small>
-          Sample {index + 1} of {actions.length} · No visitor recording. Short
-          gaps slowed for readability.
-        </small>
-      </div>
-    </details>
   );
 }
 

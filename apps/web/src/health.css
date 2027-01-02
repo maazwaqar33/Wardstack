@@ -698,7 +698,9 @@
   min-height: 44px;
   line-height: 1.5;
 }
-.impact-hours p { margin-block: 4px; }
+.impact-hours p {
+  margin-block: 4px;
+}
 .ah-session-health small {
   color: var(--muted);
 }
@@ -956,4 +958,39 @@
   margin: 0 6px 6px 0;
   border-radius: 8px;
   min-height: 40px;
+}
+
+.replay-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 8px;
+}
+.replay-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  margin: 0;
+  font-size: 13px;
+}
+.replay-actions button[aria-pressed="true"] {
+  border-color: var(--link);
+  font-weight: 600;
+}
+.replay-actions button:disabled {
+  color: var(--muted);
+}
+.replay-actions label {
+  margin-inline-start: auto;
+  font-size: 13px;
+}
+.replay-actions select {
+  min-height: 44px;
+}
+.ah-replay input[type="range"] {
+  min-height: 32px;
+  cursor: pointer;
 }
