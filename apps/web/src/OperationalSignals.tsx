@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { LogExplorer } from "./LogExplorer";
 import { RuntimeBudget } from "./RuntimeBudget";
 import {
   deliveryHealth,
@@ -127,24 +127,6 @@ export function OperationalSignals({
     );
     return runs.length === 1 ? runs : [];
   };
-  const [level, filter] = useState("all");
-  const [search, find] = useState("");
-  const terms = search.trim().toLowerCase().split(/\s+/);
-  const logs = data.logs.filter((row) => {
-    if (level !== "all" && row.level !== level) return false;
-    const text = [
-      row.code,
-      row.label,
-      row.level,
-      row.runtime,
-      "v" + row.release,
-      names[row.operation],
-      row.operation,
-    ]
-      .join(" ")
-      .toLowerCase();
-    return terms.every((term) => text.includes(term));
-  });
   const count = data.logs.reduce((total, row) => total + row.count, 0);
   const slow = data.database.reduce((total, row) => total + row.slow, 0);
   const title = (row: {
@@ -171,78 +153,7 @@ export function OperationalSignals({
         </p>
       )}
       <div>
-        <article>
-          <div className="ah-tools">
-            <strong>Coded logs</strong>
-            <select
-              aria-label="Log level"
-              value={level}
-              onChange={(e) => filter(e.target.value)}
-            >
-              <option value="all">All levels</option>
-              <option value="info">Info</option>
-              <option value="warn">Warnings</option>
-              <option value="error">Errors</option>
-            </select>
-          </div>
-          <div className="ah-project-fields">
-            <label>
-              Find coded logs
-              <input
-                type="search"
-                autoComplete="off"
-                maxLength={80}
-                value={search}
-                onChange={(e) => find(e.target.value)}
-                placeholder="Code, label or operation"
-              />
-            </label>
-          </div>
-          <p role="status">
-            {logs.length
-              ? logs.length + " matching series"
-              : "No matching logs."}
-          </p>
-          {(search || level !== "all") && (
-            <button
-              type="button"
-              className="ah-gap"
-              onClick={() => {
-                find("");
-                filter("all");
-              }}
-            >
-              Clear log filters
-            </button>
-          )}
-          {logs.map((row) => (
-            <div
-              className="ah-signal"
-              key={[title(row), row.level, row.code].join("/")}
-            >
-              <b>
-                {row.count} × {row.label ?? "Code " + row.code}
-              </b>
-              <p>
-                {row.level} · {row.code} · {title(row)}
-              </p>
-              <SignalTrace
-                related={related}
-                title={"Code " + row.code + " · " + title(row)}
-                label="Review occurrences"
-                report={report}
-                targets={report.logs
-                  .filter(
-                    (item) =>
-                      matches(item, row) &&
-                      item.code === row.code &&
-                      item.level === row.level,
-                  )
-                  .reverse()}
-              />
-            </div>
-          ))}
-        </article>
+        <LogExplorer report={report} names={names} related={related} />
         <article>
           <strong>Database timing</strong>
           <p>Slow at {data.thresholdMs} ms or more</p>

@@ -938,6 +938,10 @@ For an approved local history, `const stop = history.play(0, render, 1)` starts 
 
 Starting another playback, hiding the tab, calling `stop()` or losing permission on a frame ends the current review. Call `stop()` immediately on a viewer access change. On consent withdrawal or logout, call `history.clear()` and discard all host copies. The SDK cannot observe a change to external permissions between frames.
 
+## Log event explorer
+
+In **App health → Operations → Coded logs**, switch from **Series** to **Events** to review the latest matching observations, five at a time. Search and level filters carry across views. For a unique issue match on the same release and trace, **Open** goes straight to that occurrence. Use **Trace details** to review other candidates. The event view includes individual report rows even when the aggregate series limit is reached.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
