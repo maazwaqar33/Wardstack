@@ -942,6 +942,10 @@ Starting another playback, hiding the tab, calling `stop()` or losing permission
 
 In **App health → Operations → Coded logs**, switch from **Series** to **Events** to review the latest matching observations, five at a time. Search and level filters carry across views. For a unique issue match on the same release and trace, **Open** goes straight to that occurrence. Use **Trace details** to review other candidates. The event view includes individual report rows even when the aggregate series limit is reached.
 
+## Log filters by deployment and issue
+
+Use **Log runtime**, **Log release** and **Log issue link** in Operations. Filters narrow the current App health scope. **With issue** includes traces matching one or more occurrences in the same release. **No issue match** includes only traces without a matching occurrence. **No trace** isolates observations without a trace ID. Series counts and trace choices reflect these filters. **Clear log filters** restores all rows in scope.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

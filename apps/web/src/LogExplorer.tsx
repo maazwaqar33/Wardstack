@@ -8,7 +8,7 @@ type Series = Report["signals"]["logs"][number];
 const seriesKey = (row: Series | Log) =>
   [row.release, row.runtime, row.operation, row.level, row.code].join("/");
 const pageSize = 5;
-function indexLogs(report: Report) {
+function indexLogs(report: Report, linkage: string) {
   const links = new Map<string, { id: string; index: number } | null>();
   for (const group of report.groups)
     group.occurrences.forEach((event, index) => {
@@ -16,7 +16,18 @@ function indexLogs(report: Report) {
       const id = event.release + "/" + event.trace;
       links.set(id, links.has(id) ? null : { id: group.id, index });
     });
-  const events = [...report.logs].sort((a, b) => b.at - a.at);
+  const runtimes = [...new Set(report.logs.map((e) => e.runtime))].sort();
+  const releases = [...new Set(report.logs.map((e) => e.release))].sort(
+    (a, b) => b.localeCompare(a, "en", { numeric: true }),
+  );
+  const events = report.logs
+    .filter((e) => {
+      if (!linkage) return true;
+      if (!e.trace) return linkage === "missing";
+      const matched = links.has(e.release + "/" + e.trace);
+      return matched ? linkage === "linked" : linkage === "unlinked";
+    })
+    .sort((a, b) => b.at - a.at);
   const rows = new Map<string, Log[]>();
   for (const event of events) {
     const key = seriesKey(event);
@@ -24,7 +35,7 @@ function indexLogs(report: Report) {
     batch.push(event);
     rows.set(key, batch);
   }
-  return { events, rows, links };
+  return { events, rows, links, runtimes, releases };
 }
 
 export function LogExplorer({
@@ -36,7 +47,13 @@ export function LogExplorer({
   names: Record<number, string>;
   related: RelatedIssues;
 }) {
-  const { events, rows, links } = useMemo(() => indexLogs(report), [report]);
+  const [runtime, setRuntime] = useState(""),
+    [release, setRelease] = useState(""),
+    [linkage, setLinkage] = useState("");
+  const { events, rows, links, runtimes, releases } = useMemo(
+    () => indexLogs(report, linkage),
+    [report, linkage],
+  );
   const [individual, view] = useState(false);
   const [level, filter] = useState("all");
   const [search, find] = useState("");
@@ -49,6 +66,11 @@ export function LogExplorer({
     " · v" +
     row.release;
   const matches = (row: Series | Log) => {
+    if (
+      (runtime && runtime !== row.runtime) ||
+      (release && release !== row.release)
+    )
+      return false;
     if (level !== "all" && row.level !== level) return false;
     const text = [row.code, row.label, row.level, title(row), row.operation]
       .join(" ")
@@ -57,7 +79,15 @@ export function LogExplorer({
   };
   const results: (Series | Log)[] = individual
     ? events.filter(matches)
-    : report.signals.logs.filter(matches);
+    : report.signals.logs
+        .filter(matches)
+        .flatMap((row) => {
+          const batch = rows.get(seriesKey(row));
+          return batch
+            ? [{ ...row, count: batch.length, last: batch[0].at }]
+            : [];
+        })
+        .sort((a, b) => b.count - a.count || b.last - a.last);
   const pages = Math.ceil(results.length / pageSize);
   const current = Math.max(0, Math.min(page, pages - 1));
   return (
@@ -105,6 +135,49 @@ export function LogExplorer({
           />
         </label>
       </div>
+      <div className="ah-tools" role="group" aria-label="Log filters">
+        <select
+          aria-label="Log runtime"
+          value={runtime}
+          onChange={(e) => {
+            setRuntime(e.target.value);
+            go(0);
+          }}
+        >
+          <option value="">All runtimes</option>
+          {runtimes.map((n) => (
+            <option key={n}>{n}</option>
+          ))}
+        </select>
+        <select
+          aria-label="Log release"
+          value={release}
+          onChange={(e) => {
+            setRelease(e.target.value);
+            go(0);
+          }}
+        >
+          <option value="">All releases</option>
+          {releases.map((n) => (
+            <option key={n} value={n}>
+              v{n}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Log issue link"
+          value={linkage}
+          onChange={(e) => {
+            setLinkage(e.target.value);
+            go(0);
+          }}
+        >
+          <option value="">Any issue link</option>
+          <option value="linked">With issue</option>
+          <option value="unlinked">No issue match</option>
+          <option value="missing">No trace</option>
+        </select>
+      </div>
       <p role="status">
         {results.length
           ? results.length +
@@ -112,13 +185,16 @@ export function LogExplorer({
           : "No matching logs."}
         {pages > 1 && " · Page " + (current + 1) + " of " + pages}
       </p>
-      {(search || level !== "all") && (
+      {(search || level !== "all" || runtime || release || linkage) && (
         <button
           type="button"
           className="ah-gap"
           onClick={() => {
             find("");
             filter("all");
+            setRuntime("");
+            setRelease("");
+            setLinkage("");
             go(0);
           }}
         >

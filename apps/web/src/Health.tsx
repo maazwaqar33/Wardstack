@@ -122,7 +122,10 @@ const books: DiagnosticWindow["books"] = ["2.7.3", "2.8.0"].flatMap(
         [26, "formatResponse"],
       ],
       locations: [[25, 64, "Totals", 122]],
-      logs: [],
+      logs: [
+        [31, "cacheRefill"],
+        [32, "catalogUnavailable"],
+      ],
     },
     {
       release,
@@ -1038,9 +1041,23 @@ function samples(now: number) {
   }
   for (const minutes of [90, 1700])
     rows.push({ ...base(minutes, 1), kind: "deploy" });
+  for (const minutes of [7, 18, 56, 115, 132])
+    rows.push({
+      ...base(minutes, 2),
+      kind: "log",
+      level: minutes === 18 ? "error" : "info",
+      code: minutes === 18 ? 32 : 31,
+    });
   // Baseline traces include successful checkouts without an error occurrence.
   for (const minutes of [105, 120, 135, 150]) {
     const trace = (30000 + minutes).toString(16).padStart(32, "0");
+    rows.push({
+      ...base(minutes, 1),
+      kind: "log",
+      level: "info",
+      code: 31,
+      trace,
+    });
     for (const [symbol, samples] of [
       [24, 30],
       [25, 42],
