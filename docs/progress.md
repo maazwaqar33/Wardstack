@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current handoff · [2.31c, Linked issue occurrences](#linked-issue-occurrences--2-january-2027).** Next development item is 2.32a, adding inline issue assignment with reversible changes and a clear activity record. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.32a, Inline issue assignment](#inline-issue-assignment--2-january-2027).** Next development item is 2.32b, filtering and saving issue queues by ownership, regression and search terms. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -133,6 +133,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.31a · [Trace timing from operations](application-health.md#trace-timing-from-operations) | Implemented, acceptance pending | Inspect slow calls and uniquely linked job timing in place, with a matching CPU profile when available. |
 | 2.31b · [Coded log and service traces](application-health.md#coded-log-and-service-traces) | Implemented, acceptance pending | Find coded log series, open their observations and inspect path timing with same-release log context. |
 | 2.31c · [Linked issue occurrences](application-health.md#linked-issue-occurrences) | Implemented, acceptance pending | Open an exact fault occurrence from the selected trace, preserving the dashboard scope and selecting the correct issue status. |
+| 2.32a · [Inline issue assignment](application-health.md#inline-issue-assignment) | Implemented, acceptance pending | Assign or release a sample issue from its row without switching evidence and restore the last assignment with Undo. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -317,6 +318,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 2 January 2027 | `ui/accessible-incident-review` | [`838bb98`](https://github.com/maazwaqar33/Wardstack/commit/838bb98080a54d6bf5a92fa1d4930bb661bfff8b) → [`707c471`](https://github.com/maazwaqar33/Wardstack/commit/707c471c5ca652f86ff18e79683a4685ee761d65) | [2.31a](#trace-timing-from-operations--2-january-2027) Inspect slow calls and uniquely linked job timing in place, with a matching CPU profile when available. | Sample web bundle only. Acceptance deferred. Next development item is 2.31b, connecting coded log search and service paths to the same trace inspector. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`2b7b5df`](https://github.com/maazwaqar33/Wardstack/commit/2b7b5df84cc63cc35599de2b798ae8dc748c2dc7) → [`fe82484`](https://github.com/maazwaqar33/Wardstack/commit/fe82484139ee64b84918a8b5766b3f9ab20f6653) | [2.31b](#coded-log-and-service-traces--2-january-2027) Find coded log series, open their observations and inspect path timing with same-release log context. | Local diagnostics and sample web bundle only. Acceptance deferred. Next development item is 2.31c, jumping from trace evidence to the exact related issue occurrence in the active period. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`0bc2c3a`](https://github.com/maazwaqar33/Wardstack/commit/0bc2c3a7fbb55f8805d55030e0af3c4b80163032) → [`b20cc70`](https://github.com/maazwaqar33/Wardstack/commit/b20cc70cbb3eea71b99293492d0920afc3843368) | [2.31c](#linked-issue-occurrences--2-january-2027) Open an exact fault occurrence from the selected trace, preserving the dashboard scope and selecting the correct issue status. | Sample web bundle only. Acceptance deferred. Next development item is 2.32a, adding inline issue assignment with reversible changes and a clear activity record. |
+| 2 January 2027 | `ui/accessible-incident-review` | [`0a3c46a`](https://github.com/maazwaqar33/Wardstack/commit/0a3c46a409d39ff80fbc7f4554d92ad4ea267eae) → [`a802ec1`](https://github.com/maazwaqar33/Wardstack/commit/a802ec17e141209972ec648fed05316d4e622771) | [2.32a](#inline-issue-assignment--2-january-2027) Assign or release a sample issue from its row without switching evidence and restore the last assignment with Undo. | Sample web bundle only. Acceptance deferred. Next development item is 2.32b, filtering and saving issue queues by ownership, regression and search terms. |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -626,6 +628,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Inline issue assignment · 2 January 2027
+
+Milestone 2.32a · Assign or release a sample issue from its row without switching evidence and restore the last assignment with Undo. Assignment and reversal both appear in history. Neither clears a regression marker. During acceptance, verify focus return, cross-release scope, undo invalidation, narrow rows and regression history.
+
+Next development item is 2.32b, filtering and saving issue queues by ownership, regression and search terms.
 
 ## Linked issue occurrences · 2 January 2027
 
