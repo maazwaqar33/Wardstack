@@ -1,13 +1,15 @@
 import { useState } from "react";
+import {
+  serviceVerdict,
+  serviceAlerts,
+  type ServiceRule,
+} from "../../../packages/observability/serviceAlerts";
 import type { diagnostics } from "../../../packages/observability/diagnostics";
 
 type Services = ReturnType<typeof diagnostics>["services"];
-type Filters = {
+type Filters = ServiceRule & {
   service: number;
   operation: number;
-  latency: number;
-  failure: number;
-  minimum: number;
 };
 export type SavedServiceView = Filters & {
   release: string;
@@ -23,17 +25,13 @@ const defaults: Filters = {
 };
 
 function evaluation(row: Services["routes"][number], settings: Filters) {
-  if (row.count < settings.minimum)
+  const verdict = serviceVerdict(row, settings);
+  if (verdict.latency === null)
     return { alert: false, label: "Insufficient samples" };
   const alerts = [];
-  if (row.p95 >= settings.latency) alerts.push("Latency");
-  if (
-    row.known >= settings.minimum &&
-    row.failureRatio !== null &&
-    row.failureRatio * 100 >= settings.failure
-  )
-    alerts.push("Failures");
-  const partial = row.known < settings.minimum;
+  if (verdict.latency) alerts.push("Latency");
+  if (verdict.failure) alerts.push("Failures");
+  const partial = verdict.failure === null;
   return {
     alert: alerts.length > 0,
     label:
@@ -244,6 +242,10 @@ export function ServiceSummary({
       )}
       {routes.map((r) => {
         const result = evaluation(r, filters);
+        const { changes, metrics } = serviceAlerts(r.windows, data.to, filters);
+        const active = Object.values(metrics).filter(
+          (m) => m.openedAt !== null,
+        ).length;
         return (
           <article key={r.key} className="ah-route">
             <div>
@@ -274,9 +276,56 @@ export function ServiceSummary({
                   " · " + (r.count - r.known) + " unknown"}
               </small>
             </div>
-            <small className="ah-rule" data-alert={result.alert}>
-              {result.label}
-            </small>
+            <div>
+              <small className="ah-rule" data-alert={result.alert}>
+                Full period · {result.label}
+              </small>
+              <details className="service-history">
+                <summary>
+                  Alert history · {active} open · {changes.length} changes
+                </summary>
+                <p>
+                  Two consecutive 30-minute windows open or recover an alert.
+                  Missing evidence interrupts the count. Preview only.
+                </p>
+                {(["latency", "failure"] as const).map((metric) => {
+                  const item = metrics[metric];
+                  return (
+                    <small
+                      key={metric}
+                      className="ah-rule"
+                      data-alert={item.openedAt !== null}
+                    >
+                      {metric === "latency" ? "Latency" : "Failures"} ·{" "}
+                      {item.openedAt !== null ? "Open" : "Closed"} · Latest
+                      window{" "}
+                      {item.latest === null
+                        ? "has too few samples"
+                        : item.latest
+                          ? "at or above threshold"
+                          : "below threshold"}
+                    </small>
+                  );
+                })}
+                {changes.length > 0 && (
+                  <ol>
+                    {changes
+                      .slice(-8)
+                      .reverse()
+                      .map((c) => (
+                        <li key={c.metric + c.at}>
+                          {c.metric === "latency" ? "Latency" : "Failures"}{" "}
+                          {c.action === "open" ? "opened" : "recovered"} ·{" "}
+                          {new Date(c.at).toLocaleString()}
+                        </li>
+                      ))}
+                  </ol>
+                )}
+                {changes.length > 8 && (
+                  <small>Showing the last eight changes.</small>
+                )}
+              </details>
+            </div>
           </article>
         );
       })}

@@ -603,6 +603,12 @@ Use `node packages/observability/report.mjs --reporting < "$PRIVATE_BATCH"` in t
 
 List 1–256 deployments. Reject duplicate entries, unexpected sources, conflicting cadences and scope mismatches. Limits are 32,768 characters for the policy, 2,048 for each observation and 4 MiB overall. Output follows roster order. The missing count is part of unknown. A missing snapshot has no check, receipt or deadline. A stale snapshot keeps its timing evidence. The sample Reporting panel uses the same calculation.
 
+## Service alert history
+
+In [Service timing](#saved-service-views-and-alert-previews), expand **Alert history** on a path to compare the full-period threshold result with sustained changes. The preview replays the selected time range, release filter and rule from an initially closed state. The history shows the latest eight changes in local time and the total change count. An open alert can outlast a brief improvement.
+
+[Service diagnostics](../packages/observability/diagnostics.ts) groups spans by completion time into complete 30-minute intervals ending at the exclusive report boundary. A partial first interval is omitted from alert history. [Rule evaluation](../packages/observability/serviceAlerts.ts) checks nearest-rank p95 and failures independently. Each needs two consecutive qualifying windows at or above the threshold to open, then two below it to recover. Missing intervals or too few samples break that metric’s streak and leave its state unchanged. Only known outcomes count toward failures. No state persists or triggers delivery.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

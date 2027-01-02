@@ -328,6 +328,19 @@
 .ah-service-options .ah-tools button {
   margin: 0;
 }
+.service-history {
+  max-width: 24rem;
+}
+.service-history summary {
+  color: var(--link);
+  cursor: pointer;
+  padding-block: 14px;
+  font-weight: 600;
+}
+.service-history ol {
+  padding-inline-start: 20px;
+  line-height: 1.7;
+}
 .ah-route .ah-rule {
   font-weight: 600;
 }

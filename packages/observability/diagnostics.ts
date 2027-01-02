@@ -7,6 +7,7 @@ import {
 export type { VitalReading } from "./browserVitals.ts";
 import { decode, issueID, type Event, type Scope } from "./index.ts";
 import { operationalSignals } from "./operations.ts";
+import { serviceInterval } from "./serviceAlerts.ts";
 
 type Alias = [id: number, label: string];
 type Original = { artifact: string; line: number };
@@ -337,7 +338,11 @@ function timeline(
   return { trace, start, end, entries };
 }
 
-function serviceMetrics(timelines: ReturnType<typeof timeline>[]) {
+function serviceMetrics(
+  timelines: ReturnType<typeof timeline>[],
+  from: number,
+  to: number,
+) {
   const groups = new Map<
     string,
     {
@@ -347,6 +352,7 @@ function serviceMetrics(timelines: ReturnType<typeof timeline>[]) {
       root: boolean;
       operation: number;
       category: Span["category"];
+      buckets: Map<number, { times: number[]; known: number; failed: number }>;
       times: number[];
       known: number;
       failed: number;
@@ -375,6 +381,7 @@ function serviceMetrics(timelines: ReturnType<typeof timeline>[]) {
           root,
           operation: row.operation,
           category: row.category,
+          buckets: new Map(),
           times: [],
           known: 0,
           failed: 0,
@@ -382,22 +389,44 @@ function serviceMetrics(timelines: ReturnType<typeof timeline>[]) {
         groups.set(key, group);
       }
       group.times.push(row.ms);
+      const end =
+        to - Math.floor((to - 1 - row.at) / serviceInterval) * serviceInterval;
+      if (end - serviceInterval >= from) {
+        const bucket = group.buckets.get(end) ?? {
+          times: [] as number[],
+          known: 0,
+          failed: 0,
+        };
+        bucket.times.push(row.ms);
+        if (row.ok !== null) bucket.known++;
+        if (row.ok === false) bucket.failed++;
+        group.buckets.set(end, bucket);
+      }
       if (row.ok !== null) group.known++;
       if (row.ok === false) group.failed++;
     }
   }
-  const routes = Array.from(groups.values(), ({ times, ...group }) => {
+  const routes = Array.from(groups.values(), ({ times, buckets, ...group }) => {
     times.sort((a, b) => a - b);
     const count = times.length;
     return {
       ...group,
+      windows: Array.from(buckets, ([end, b]) => ({
+        end,
+        count: b.times.length,
+        known: b.known,
+        failed: b.failed,
+        p95: b.times.sort((a, b) => a - b)[
+          Math.ceil(b.times.length * 0.95) - 1
+        ],
+      })).sort((a, b) => a.end - b.end),
       count,
       p50: times[Math.ceil(count * 0.5) - 1],
       p95: times[Math.ceil(count * 0.95) - 1],
       failureRatio: group.known ? group.failed / group.known : null,
     };
   });
-  return { unmapped, routes: routes.sort((a, b) => b.p95 - a.p95) };
+  return { from, to, unmapped, routes: routes.sort((a, b) => b.p95 - a.p95) };
 }
 
 // The explicit window fixes the same 24 bins for every group. Empty bins
@@ -599,7 +628,7 @@ export function diagnostics(
     from,
     to,
     timelines,
-    services: serviceMetrics(timelines),
+    services: serviceMetrics(timelines, from, to),
     signals: operationalSignals(rows, logs),
     profiles: Array.from(stacks.values(), (list) =>
       profile(
