@@ -932,6 +932,12 @@ Under **Project setup → Replay**, enter allowed codes for each browser action.
 
 The policy carries no deployment or permissions. Bind it to a single approved trace in `interactionHistory` with separate consent and reviewer callbacks. The setup page never creates a history or grants access.
 
+## Permission checked playback
+
+For an approved local history, `const stop = history.play(0, render, 1)` starts at the first action, with speeds of 0.5, 1, 1.5 or 2. Supply a synchronous renderer that erases its view on `null`. Start with a blank view. Closed or hidden histories cannot start playback. Only steps present at start are played, with at least 100 ms per step and a one-second hold on the last one.
+
+Starting another playback, hiding the tab, calling `stop()` or losing permission on a frame ends the current review. Call `stop()` immediately on a viewer access change. On consent withdrawal or logout, call `history.clear()` and discard all host copies. The SDK cannot observe a change to external permissions between frames.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

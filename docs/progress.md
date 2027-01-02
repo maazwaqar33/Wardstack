@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `main`.
 
-**Current handoff · [2.38d, Replay policy preview](#replay-policy-preview--2-january-2027).** Next development item is 2.38e, timed SDK playback with permission checks and immediate cancellation. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.38e, Permission checked playback](#permission-checked-playback--2-january-2027).** Next development item is 2.39a, a filterable sample log explorer with direct issue navigation. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -170,6 +170,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.38b · [Replay playback controls](application-health.md#replay-playback-controls) | Implemented, acceptance pending | Step through a sample replay, vary playback speed and see event timing relative to the error. |
 | 2.38c · [Replay evidence links](application-health.md#replay-evidence-links) | Implemented, acceptance pending | Jump from a paused replay marker to its HTTP span, warning or error stack and return at the same position. |
 | 2.38d · [Replay policy preview](application-health.md#replay-policy-preview) | Implemented, acceptance pending | Generate local browser action rules in Project setup using the same code and lifetime limits as the SDK. |
+| 2.38e · [Permission checked playback](application-health.md#permission-checked-playback) | Implemented, acceptance pending | Play a bounded action history one authorized frame at a time and clear the viewer on cancellation. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -701,6 +702,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Permission checked playback · 2 January 2027
+
+Milestone 2.38e · Play a bounded action history one authorized frame at a time and clear the viewer on cancellation. Keep the sample player isolated. Verify denials, expiry, replacement, callback failures, background tabs and withdrawal with synthetic inputs before integrating.
+
+Next development item is 2.39a, a filterable sample log explorer with direct issue navigation.
 
 ## Replay policy preview · 2 January 2027
 

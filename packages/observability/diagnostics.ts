@@ -1392,6 +1392,7 @@ export function interactionHistory(
   const opened = Date.now();
   const started = performance.now();
   let closed = false;
+  let stopPlayback: (() => void) | undefined;
   const expiry = setTimeout(clear, lifetimeMs);
   if (typeof window !== "undefined")
     window.addEventListener("pagehide", clear, { once: true });
@@ -1399,6 +1400,7 @@ export function interactionHistory(
     closed = true;
     steps.length = 0;
     clearTimeout(expiry);
+    stopPlayback?.();
     if (typeof window !== "undefined")
       window.removeEventListener("pagehide", clear);
   }
@@ -1446,8 +1448,72 @@ export function interactionHistory(
       step: { ...steps[index] },
     };
   }
+  // One reader per trace. Only the next index and timing cross a timer boundary.
+  function play(
+    first: number,
+    render: (frame: ReturnType<typeof review>) => void,
+    speed: 0.5 | 1 | 1.5 | 2 = 1,
+  ) {
+    if (typeof render !== "function" || ![0.5, 1, 1.5, 2].includes(speed))
+      throw Error("Invalid replay controls");
+    stopPlayback?.();
+    if (
+      stopPlayback ||
+      closed ||
+      (typeof document !== "undefined" && document.hidden)
+    )
+      return () => {};
+    const limit = steps.length;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function stop() {
+      if (stopPlayback !== stop) return;
+      stopPlayback = undefined;
+      if (timer !== undefined) clearTimeout(timer);
+      if (typeof document !== "undefined")
+        document.removeEventListener("visibilitychange", visibility);
+      try {
+        render(null);
+      } catch {
+        /* Cleanup must complete even if the viewer fails. */
+      }
+    }
+    function visibility() {
+      if (document.hidden) stop();
+    }
+    function display(index: number) {
+      if (stopPlayback !== stop) return;
+      if (
+        index >= limit ||
+        (typeof document !== "undefined" && document.hidden)
+      )
+        return stop();
+      const frame = review(() => index);
+      if (!frame || stopPlayback !== stop) return stop();
+      const delay =
+        index + 1 < limit
+          ? Math.max(
+              100,
+              (steps[index + 1].offsetMs - frame.step.offsetMs) / speed,
+            )
+          : 1000;
+      try {
+        render({ ...frame, total: limit });
+      } catch {
+        return stop();
+      }
+      if (stopPlayback !== stop) return;
+      if (!current()) return clear();
+      timer = setTimeout(() => display(index + 1), delay);
+    }
+    stopPlayback = stop;
+    if (typeof document !== "undefined")
+      document.addEventListener("visibilitychange", visibility);
+    display(first);
+    return stop;
+  }
   if (!allowed()) throw Error("Consent required");
   return {
+    play,
     clear,
     mark(action: ReplayStep["action"], code: number, durationMs?: number) {
       if (
