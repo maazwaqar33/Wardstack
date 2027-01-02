@@ -1164,3 +1164,14 @@
   background: var(--surface);
   font-size: 13px;
 }
+
+@media (min-width: 1051px) {
+  .ah-stats > div:nth-child(4n + 1) {
+    border-left: 0;
+  }
+}
+@media (max-width: 1050px) {
+  .ah-stats > div:nth-child(odd) {
+    border-left: 0;
+  }
+}

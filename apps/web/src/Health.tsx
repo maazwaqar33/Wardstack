@@ -8,6 +8,9 @@ import {
   Activity,
   ArrowLeft,
   CircleAlert,
+  Database,
+  Layers,
+  ListFilter,
   Clock3,
   GitBranch,
   UserRound,
@@ -1872,17 +1875,87 @@ export default function Health({
       target?.scrollIntoView({ block: "nearest" });
     });
   }
+  function showPanel(target: HealthDestination["target"]) {
+    onDestination(healthDestinations.find((d) => d.target === target) ?? null);
+  }
+  const stats = useMemo(() => {
+    const logErrors = detail.logs.reduce(
+      (n, row) => n + Number(row.level === "error"),
+      0,
+    );
+    let calls = 0,
+      slow = 0;
+    for (const row of detail.signals.database) {
+      calls += row.count;
+      slow += row.slow;
+    }
+    let mapped = 0,
+      frames = 0,
+      missing = 0;
+    for (const release of detail.releases)
+      for (const c of release.frameCoverage) {
+        mapped += c.mapped;
+        frames += c.mapped + c.unknown + c.labelOnly;
+        missing += c.missingStacks;
+      }
+    return { logErrors, calls, slow, mapped, frames, missing };
+  }, [detail]);
   const summaryCards = {
+    logs: (
+      <>
+        <button type="button" onClick={() => showPanel("operations")}>
+          <ListFilter />
+          Log errors
+        </button>
+        <b>{detail.logs.length ? stats.logErrors : "Unknown"}</b>
+        <small>
+          {detail.logs.length
+            ? detail.logs.length + " coded logs"
+            : "No logs supplied"}
+        </small>
+      </>
+    ),
+    database: (
+      <>
+        <button type="button" onClick={() => showPanel("operations")}>
+          <Database />
+          Slow calls
+        </button>
+        <b>{stats.calls ? stats.slow : "Unknown"}</b>
+        <small>
+          {stats.calls
+            ? "Of " +
+              stats.calls +
+              " calls · ≥ " +
+              detail.signals.thresholdMs +
+              " ms"
+            : "No database spans"}
+          {detail.signals.omitted > 0 && " · Series limited"}
+        </small>
+      </>
+    ),
+    frames: (
+      <>
+        <button type="button" onClick={() => showPanel("releases")}>
+          <Layers />
+          Mapped frames
+        </button>
+        <b>
+          {stats.frames
+            ? Math.floor((100 * stats.mapped) / stats.frames) + "%"
+            : "Unknown"}
+        </b>
+        <small>
+          {stats.frames
+            ? stats.mapped + " of " + stats.frames + " frames"
+            : "No frames supplied"}
+          {stats.missing > 0 && " · " + stats.missing + " missing stacks"}
+        </small>
+      </>
+    ),
     issues: (
       <>
-        <button
-          type="button"
-          onClick={() =>
-            onDestination(
-              healthDestinations.find((d) => d.target === "issues") ?? null,
-            )
-          }
-        >
+        <button type="button" onClick={() => showPanel("issues")}>
           <CircleAlert />
           Error events
         </button>

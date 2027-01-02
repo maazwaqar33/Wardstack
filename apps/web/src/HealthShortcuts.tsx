@@ -11,6 +11,9 @@ const cardNames = {
   services: "Checkout p95",
   uptime: "Uptime checks",
   job: "Receipt worker",
+  logs: "Log errors",
+  database: "Slow calls",
+  frames: "Mapped frames",
 };
 export type SummaryCard = keyof typeof cardNames;
 export const initialCards: SummaryCard[] = [
@@ -138,7 +141,7 @@ export function HealthShortcuts({
         </button>
         <fieldset>
           <legend>Summary cards</legend>
-          {initialCards.map((id) => {
+          {(Object.keys(cardNames) as SummaryCard[]).map((id) => {
             const index = cards.indexOf(id);
             const name = cardNames[id];
             return (

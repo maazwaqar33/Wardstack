@@ -974,6 +974,12 @@ In **Customize**, give the current shortcuts and summary cards a name and choose
 
 Up to eight layouts are kept in memory. Switching layouts leaves the deployment, time range and issue selection alone. Reloading clears the saved list.
 
+## Operational summary cards
+
+Under **Customize → Summary cards** add **Log errors**, **Slow calls** or **Mapped frames**. Log errors count error-level coded logs. Slow calls count database observations meeting the displayed duration threshold. When series limits apply, review the omissions under Operations.
+
+Mapped coverage divides mapped frames by all supplied frames across the filtered releases, rounded down to a whole percent. Missing stacks are listed separately. **Unknown** means the card has no supplied observations for its denominator.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
