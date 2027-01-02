@@ -960,6 +960,10 @@ Expand **Count preview** to enter a minimum number of events per interval and a 
 
 The preview uses all six intervals even when results are focused on one. Missing observations can break a run. This sample cannot establish recovery or send notifications.
 
+## Custom dashboard shortcuts
+
+Use the shortcuts below the deployment filters to go directly to the issue queue, operations or release comparison. Choose **Customize** to pin other destinations or hide a shortcut. New choices are added at the end. **Reset shortcuts** restores the default three. Shortcuts stay in memory for the current dashboard session. Removing one leaves the panel and workspace search available.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

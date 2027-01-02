@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `main`.
 
-**Current handoff · [2.39e, Log count preview](#log-count-preview--2-january-2027).** Next development item is 2.40a, a customizable App health shortcut bar for frequently reviewed panels. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.40a, Custom dashboard shortcuts](#custom-dashboard-shortcuts--2-january-2027).** Next development item is 2.40b, selecting and arranging App health summary cards. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -176,6 +176,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.39c · [Saved log views](application-health.md#saved-log-views) | Implemented, acceptance pending | Save and reapply up to eight log queries per deployment and time range in the current App health session. |
 | 2.39d · [Log volume timeline](application-health.md#log-volume-timeline) | Implemented, acceptance pending | Inspect log volume across six intervals and focus the results and trace links on one interval. |
 | 2.39e · [Log count preview](application-health.md#log-count-preview) | Implemented, acceptance pending | Preview a log count threshold across consecutive intervals and jump to each qualifying interval. |
+| 2.40a · [Custom dashboard shortcuts](application-health.md#custom-dashboard-shortcuts) | Implemented, acceptance pending | Pin frequently used App health panels and open them directly with the current deployment filters. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -713,6 +714,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Custom dashboard shortcuts · 2 January 2027
+
+Milestone 2.40a · Pin frequently used App health panels and open them directly with the current deployment filters. Use the existing workspace navigation and unavailable states. Check empty pins, reset, keyboard navigation and deployment changes during acceptance.
+
+Next development item is 2.40b, selecting and arranging App health summary cards.
 
 ## Log count preview · 2 January 2027
 

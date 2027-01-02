@@ -1010,7 +1010,7 @@ function App() {
                 <Health
                   period={period}
                   destinationRequest={destination}
-                  completeRequest={openTool}
+                  onDestination={openTool}
                 />
               </Suspense>
             </KeepPage>

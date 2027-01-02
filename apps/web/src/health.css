@@ -1049,3 +1049,63 @@
 .log-limit .ah-gap {
   margin-inline-end: 10px;
 }
+
+.health-shortcuts nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.health-shortcuts button,
+.health-shortcuts label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--link);
+  cursor: pointer;
+}
+.health-shortcuts button:hover,
+.health-shortcuts button[aria-expanded="true"] {
+  background: var(--soft);
+}
+.health-shortcuts button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.health-shortcuts nav button:last-child {
+  margin-inline-start: auto;
+  color: var(--body);
+}
+#health-edit {
+  border: 1px solid var(--border);
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+#health-edit fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 198px), 1fr));
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+#health-edit legend {
+  font-weight: 600;
+  font-size: 14px;
+  padding: 0;
+}
+#health-edit label {
+  color: var(--body);
+  font-weight: 400;
+}
+#health-edit input[type="checkbox"] {
+  accent-color: var(--link);
+  width: 17px;
+  height: 17px;
+}

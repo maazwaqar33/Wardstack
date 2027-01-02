@@ -1,3 +1,4 @@
+import { HealthShortcuts } from "./HealthShortcuts";
 import type { LogView } from "./LogExplorer";
 import { SampleReplay } from "./SampleReplay";
 import { CrashReview } from "./CrashReview";
@@ -1519,11 +1520,11 @@ function ReviewContext({
 export default function Health({
   period,
   destinationRequest,
-  completeRequest,
+  onDestination,
 }: {
   period: number;
   destinationRequest: HealthDestination | null;
-  completeRequest: (value: null) => void;
+  onDestination: (value: HealthDestination | null) => void;
 }) {
   const root = useRef<HTMLElement>(null);
   const [unavailable, warn] = useState("");
@@ -1765,12 +1766,12 @@ export default function Health({
         root.current;
       focus?.focus({ preventScroll: true });
       focus?.scrollIntoView({ block: "center" });
-      completeRequest(null);
+      onDestination(null);
     });
     return () => cancelAnimationFrame(frame);
   }, [
     destinationRequest,
-    completeRequest,
+    onDestination,
     details,
     job,
     check,
@@ -1921,6 +1922,7 @@ export default function Health({
           </span>
         )}
       </div>
+      <HealthShortcuts open={onDestination} />
       {unavailable && <p role="status">{unavailable}</p>}
       <ReportingStatus
         key={environment + release}
