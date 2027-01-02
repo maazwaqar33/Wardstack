@@ -630,26 +630,39 @@ function Occurrences({
   }, [startIndex]);
   const event = group.occurrences[index];
   const logs = event.trace
-    ? data.logs.filter((row) => row.trace === event.trace)
+    ? data.logs.filter(
+        (row) => row.trace === event.trace && row.release === event.release,
+      )
     : [];
-  const breadcrumbs = logs
-    .filter((row) => row.release === event.release && row.at < event.at)
-    .slice(-8);
+  const breadcrumbs = logs.filter((row) => row.at < event.at).slice(-8);
   const otherLogs = logs.filter((row) => !breadcrumbs.includes(row));
-  const timeline = data.timelines.find((t) => t.trace === event.trace);
+  const spans =
+    data.timelines
+      .find((t) => t.trace === event.trace)
+      ?.entries.filter((s) => s.release === event.release) ?? [];
+  const start = spans.length ? Math.min(...spans.map((s) => s.at - s.ms)) : 0;
+  const elapsed = spans.length
+    ? Math.max(...spans.map((s) => s.at)) - start
+    : 0;
   const timing = interactionTiming(data, event, timings);
+  const stackRef = useRef<HTMLHeadingElement>(null),
+    activityRef = useRef<HTMLHeadingElement>(null);
   const replayRef = useRef<HTMLDetailsElement>(null),
     profileRef = useRef<HTMLDetailsElement>(null);
-  function jump(target: HTMLDetailsElement | null) {
+  function jump(target: HTMLElement | null) {
     if (!target) return;
-    target.open = true;
-    target.querySelector("summary")?.focus({ preventScroll: true });
-    target.scrollIntoView({ block: "nearest" });
+    if (target instanceof HTMLDetailsElement) target.open = true;
+    const heading = target.querySelector("summary") ?? target;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: "start" });
   }
   const replay = timing?.request && timing.operation === 1;
   const profiles = data.profiles.filter(
     (p) => p.trace && p.trace === event.trace && p.release === event.release,
   );
+  const profile =
+    timing?.profile ?? (profiles.length === 1 ? profiles[0] : undefined);
+  const first = event.frames[0];
   const peak = Math.max(...group.trend);
   const bin = (data.to - data.from) / group.trend.length;
   return (
@@ -692,6 +705,48 @@ function Occurrences({
           ))}
         </select>
       </div>
+      {first && (
+        <p className="issue-location">
+          <b>Top frame</b>{" "}
+          {first.original
+            ? first.original.artifact + " · Line " + first.original.line
+            : (first.label ?? "Symbol " + first.symbol) +
+              " · Reported line " +
+              first.line}
+        </p>
+      )}
+      {(first ||
+        replay ||
+        profile ||
+        spans.length > 0 ||
+        otherLogs.length > 0) && (
+        <div
+          className="issue-links"
+          role="group"
+          aria-label="Evidence for this occurrence"
+        >
+          {first && (
+            <button type="button" onClick={() => jump(stackRef.current)}>
+              Stack ({event.frames.length})
+            </button>
+          )}
+          {replay && (
+            <button type="button" onClick={() => jump(replayRef.current)}>
+              Sample replay
+            </button>
+          )}
+          {profile && (
+            <button type="button" onClick={() => jump(profileRef.current)}>
+              CPU profile
+            </button>
+          )}
+          {(spans.length > 0 || otherLogs.length > 0) && (
+            <button type="button" onClick={() => jump(activityRef.current)}>
+              Related activity
+            </button>
+          )}
+        </div>
+      )}
       {timing ? (
         <section
           className="ah-interaction"
@@ -711,20 +766,8 @@ function Occurrences({
             {timing.paint} ms
           </small>
           <small>Error at +{timing.fault} ms · Sample timing</small>
-          {timing.profile ? (
-            <button type="button" onClick={() => jump(profileRef.current)}>
-              Open CPU profile
-            </button>
-          ) : (
-            <small>No matching profile</small>
-          )}
-          {replay ? (
-            <button type="button" onClick={() => jump(replayRef.current)}>
-              Open sample replay
-            </button>
-          ) : (
-            <small>No linked replay</small>
-          )}
+          {!profile && <small>No unique profile</small>}
+          {!replay && <small>No linked replay</small>}
         </section>
       ) : (
         <small>No unique interaction timing for this occurrence.</small>
@@ -762,7 +805,9 @@ function Occurrences({
           </ol>
         </>
       )}
-      <h3>Stack trace</h3>
+      <h3 ref={stackRef} tabIndex={-1}>
+        Stack trace
+      </h3>
       {event.frames.length ? (
         <ol className="ah-stack">
           {event.frames.map(({ symbol, line, label, original }, i) => (
@@ -812,15 +857,18 @@ function Occurrences({
         <ProfileView
           key={[p.trace, p.runtime, p.operation, p.release].join("/")}
           profile={p}
-          target={p === timing?.profile ? profileRef : undefined}
+          target={p === profile ? profileRef : undefined}
         />
       ))}
-      <h3>Related activity</h3>
-      {timeline && (
+      <h3 ref={activityRef} tabIndex={-1}>
+        Related activity
+      </h3>
+      {spans.length > 0 && (
         <>
-          <small>Request timeline · {timeline.end - timeline.start} ms</small>
-          {timeline.entries.map((row, i) => {
-            const scale = 100 / Math.max(1, timeline.end - timeline.start);
+          <small>Request timeline · {elapsed} ms</small>
+          {spans.map((row, i) => {
+            const scale = 100 / Math.max(1, elapsed);
+            const offset = row.at - row.ms - start;
             return (
               <div className="ah-span" key={i}>
                 <span>
@@ -830,7 +878,7 @@ function Occurrences({
                 <div>
                   <i
                     style={{
-                      marginLeft: row.offsetMs * scale + "%",
+                      marginLeft: offset * scale + "%",
                       width: row.ms * scale + "%",
                     }}
                   />
@@ -838,7 +886,7 @@ function Occurrences({
                 <b>{row.ms} ms</b>
                 <small>
                   {row.service && serviceName(row.service) + " · "}
-                  {row.runtime} · +{row.offsetMs} ms
+                  {row.runtime} · +{offset} ms
                   {row.ok !== null && (row.ok ? " · Passed" : " · Failed")}
                   {row.missingParent && " · Parent unavailable"}
                 </small>
@@ -858,7 +906,7 @@ function Occurrences({
           ))}
         </details>
       )}
-      {!timeline && (
+      {!spans.length && (
         <p>
           {event.trace
             ? "No spans supplied for this trace."

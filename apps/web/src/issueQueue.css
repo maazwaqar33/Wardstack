@@ -1,3 +1,29 @@
+.issue-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+.issue-links button {
+  min-height: 44px;
+  color: var(--link);
+  font-weight: 600;
+  font-size: 13px;
+}
+.issue-links button:hover {
+  text-decoration: underline;
+}
+.ah-evidence :is(h3, summary) {
+  scroll-margin-top: 84px;
+}
+.issue-location {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.issue-location b {
+  color: var(--muted);
+  margin-right: 6px;
+}
 .issue-back {
   display: inline-flex;
   align-items: center;

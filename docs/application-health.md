@@ -167,7 +167,7 @@ This is an in-memory example with a fixed set of observations. Reloading resets 
 
 ## Occurrence causes and breadcrumbs
 
-In **App health**, select **Checkout** and the newest browser TypeError. **Reported causes** shows the explicitly linked server error with its numeric frame or approved label. **Before the error** lists up to eight earlier coded logs from the same release and trace in timestamp order. Other logs remain under related activity. Switch occurrences to see how the evidence changes.
+In **App health**, select **Checkout** and the newest browser TypeError. **Reported causes** shows the explicitly linked server error with its numeric frame or approved label. **Before the error** lists up to eight earlier coded logs from the same release and trace in timestamp order. Other same-release trace logs remain under related activity. Switch occurrences to see how the evidence changes.
 
 The optional third argument to [diagnostics](../packages/observability/diagnostics.ts) is a local map from each error object to its immediate cause in the input batch. Supply only reviewed links. Each cause must be an earlier error on the same trace and release. Up to four links are allowed, nearest first. A filtered endpoint ends the chain. The batch must match one project, environment and time window. Each error counts as its own observation. Timing and log order alone never establish cause. No extra fields are sent by adapters.
 
@@ -298,7 +298,7 @@ Capture is manual and excludes content by construction. Limit each buffer to 1â€
 
 ## Interaction timing and diagnostic links
 
-Select a checkout occurrence to compare desktop and mobile web examples. The timing bar runs from input to paint. Its three durations cover input to send, send to receive, and receive to paint. The error offset is relative to input. **Open CPU profile** and **Open sample replay** expand the relevant view and move keyboard focus to its summary. Other occurrences can lack a match.
+Select a checkout occurrence to compare desktop and mobile web examples. The timing bar runs from input to paint. Its three durations cover input to send, send to receive, and receive to paint. The error offset is relative to input. **CPU profile** and **Sample replay** beside the occurrence selector expand the relevant view and move keyboard focus to its summary. Other occurrences can lack a match.
 
 [interactionTiming](../packages/observability/interactionTiming.ts) accepts a diagnostic report, selected occurrence and up to 10,000 local readings. Each contains project, environment, release, trace, numeric operation, device (desktop or mobile) and five ordered millisecond timestamps within the report window. Use a shared clock for inputAt, sentAt, receivedAt, faultAt and paintedAt, at most five minutes apart overall. Duplicate matches are ambiguous. A linked profile requires a unique matching HTTP span contained in the request interval and a matching runtime profile. Multiple spans or clock skew can leave the link unavailable.
 
@@ -748,6 +748,12 @@ Confirmation records the reason in [Review history](#issue-review-across-release
 In **App health**, focus an issue title. Up and Down move through the current results. Home and End jump to the first and last titles. Enter or Space opens the focused issue. Moving focus alone leaves the selection and assignment unchanged.
 
 Use **Back to issues** or Escape in the evidence area to return to the selected issue. The page restores its previous screen position when the original row is still available. For an issue outside the filters, the return action restores the matching queue. Empty queues focus search. Inputs, menus and dialogs keep their own Escape behavior.
+
+## Issue evidence shortcuts
+
+Use the links under **Occurrence** in App health. **Stack** focuses the reported frames. The top frame uses a mapped location when available and labels the reported line otherwise. **Sample replay** and **CPU profile** expand the matching evidence and focus its summary. A shortcut appears only when there is a target.
+
+**Related activity** opens the position of the request timeline or additional coded logs. Each timeline starts at the earliest span in the matching release and trace. Switching occurrences refreshes the available links. Use **Back to issues** to return to the filtered queue.
 
 ## Application monitoring coverage
 
