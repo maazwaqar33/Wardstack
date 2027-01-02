@@ -554,7 +554,36 @@ function Occurrences({
     heading.focus({ preventScroll: true });
     heading.scrollIntoView({ block: "start" });
   }
-  const replay = timing?.request && timing.operation === 1;
+  const replay =
+    timing?.request &&
+    timing.operation === 1 &&
+    group.id === checkoutIssue &&
+    timing.fault - timing.input - timing.network === 44;
+  const warningRef = useRef<HTMLLIElement>(null),
+    requestRef = useRef<HTMLDivElement>(null);
+  const warnings = logs.filter(
+    (row) =>
+      row.runtime === "browser" &&
+      row.level === "warn" &&
+      row.code === 17 &&
+      event.at - row.at === 12,
+  );
+  const warning =
+    warnings.length === 1 && breadcrumbs.includes(warnings[0])
+      ? warnings[0]
+      : undefined;
+  function returnToPlayer(e: React.KeyboardEvent<HTMLElement>) {
+    if (
+      !replay ||
+      e.key !== "Escape" ||
+      e.target !== e.currentTarget ||
+      !replayRef.current?.open
+    )
+      return;
+    e.stopPropagation();
+    e.preventDefault();
+    jump(replayRef.current.querySelector<HTMLElement>("input[type=range]"));
+  }
   const profiles = data.profiles.filter(
     (p) => p.trace && p.trace === event.trace && p.release === event.release,
   );
@@ -703,7 +732,12 @@ function Occurrences({
           </ol>
         </>
       )}
-      <h3 ref={stackRef} tabIndex={-1}>
+      <h3
+        ref={stackRef}
+        className={replay ? "replay-evidence" : undefined}
+        onKeyDown={returnToPlayer}
+        tabIndex={-1}
+      >
         Stack trace
       </h3>
       {event.frames.length ? (
@@ -730,7 +764,17 @@ function Occurrences({
           <h3>Before the error</h3>
           <ol className="ah-stack ah-context">
             {breadcrumbs.map((row, i) => (
-              <li key={i}>
+              <li
+                key={i}
+                {...(replay && row === warning
+                  ? {
+                      ref: warningRef,
+                      tabIndex: -1,
+                      className: "replay-evidence",
+                      onKeyDown: returnToPlayer,
+                    }
+                  : {})}
+              >
                 <div>
                   <code>{row.label ?? "Code " + row.code}</code>
                   <small>
@@ -749,6 +793,24 @@ function Occurrences({
           duration={timing.network}
           delayMs={timing.input}
           target={replayRef}
+          links={{
+            request: {
+              label: "View HTTP span",
+              open: () => jump(requestRef.current),
+            },
+            warning: warning
+              ? {
+                  label: "View warning log",
+                  open: () => jump(warningRef.current),
+                }
+              : undefined,
+            fault: event.frames.length
+              ? {
+                  label: "View stack trace",
+                  open: () => jump(stackRef.current),
+                }
+              : undefined,
+          }}
         />
       )}
       {profiles.map((p) => (
@@ -769,7 +831,18 @@ function Occurrences({
             const scale = 100 / Math.max(1, elapsed);
             const offset = row.at - row.ms - start;
             return (
-              <div className="ah-span" key={i}>
+              <div
+                className="ah-span"
+                key={i}
+                {...(replay && timing?.request === row
+                  ? {
+                      ref: requestRef,
+                      tabIndex: -1,
+                      className: "ah-span replay-evidence",
+                      onKeyDown: returnToPlayer,
+                    }
+                  : {})}
+              >
                 <span>
                   {row.depth ? "↳ " : ""}
                   {row.category.toUpperCase()}

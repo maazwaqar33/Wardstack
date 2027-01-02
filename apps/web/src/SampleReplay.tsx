@@ -9,10 +9,14 @@ export function SampleReplay({
   duration,
   delayMs,
   target,
+  links,
 }: {
   duration: number;
   delayMs: number;
   target: React.Ref<HTMLDetailsElement>;
+  links: Partial<
+    Record<ReplayStep["action"], { label: string; open: () => void }>
+  >;
 }) {
   const actions: ReplayStep[] = [
     { action: "view", code: 1, offsetMs: 0 },
@@ -52,6 +56,7 @@ export function SampleReplay({
     return diff ? diff + " ms before" : "at error";
   }
   const current = actions[index];
+  const link = links[current.action];
   const next = actions[index + 1];
   const delay = next
     ? Math.max(500, next.offsetMs - current.offsetMs) / speed
@@ -173,6 +178,11 @@ export function SampleReplay({
             );
           })}
         </div>
+        {link && !playing && (
+          <button type="button" onClick={link.open}>
+            {link.label}
+          </button>
+        )}
         <small>
           Sample {index + 1} of {actions.length} · No visitor recording. Short
           gaps slowed for readability.

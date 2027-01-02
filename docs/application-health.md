@@ -920,6 +920,12 @@ In **Sample replay**, the position slider supports arrows, Home and End. Space t
 
 Markers show the time before the fault. Closing the player or hiding the tab pauses playback. This player shows only fictional actions for the selected Checkout occurrence.
 
+## Replay evidence links
+
+Choose **Request**, **Warning** or **Error** in a Checkout replay, then open the linked evidence. Press Escape on the focused evidence to return to the player. The position is preserved.
+
+Links require a unique matching request, a matching browser warning or supplied stack frames respectively. Missing or ambiguous warnings have no link. No recording is started.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

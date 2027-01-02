@@ -994,3 +994,9 @@
   min-height: 32px;
   cursor: pointer;
 }
+
+.replay-evidence:focus {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+  scroll-margin-top: 5rem;
+}
