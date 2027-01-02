@@ -1,6 +1,7 @@
 import { Radio } from "lucide-react";
 import {
-  reportingStatus,
+  reportingCoverage,
+  type ReportingPolicy,
   type ReportingState,
   type SourceStatus,
 } from "../../../packages/observability/reportingStatus";
@@ -69,13 +70,48 @@ export function sampleReporting(
           sample(1, "node", "2.7.3", 105, "disconnected"),
           sample(2, "browser", "2.7.3", 98, "unknown", 12),
         ];
-  return reportingStatus(
+  const roster: ReportingPolicy["expected"] = [
+    { service: 1, runtime: "node", release: "2.8.0", cadenceMs: 5 * minute },
+    { service: 1, runtime: "node", release: "2.7.3", cadenceMs: 5 * minute },
+    ...(environment === "staging"
+      ? []
+      : ([
+          {
+            service: 2,
+            runtime: "browser",
+            release: "2.8.0",
+            cadenceMs: 5 * minute,
+          },
+          {
+            service: 3,
+            runtime: "php",
+            release: "2.8.0",
+            cadenceMs: 5 * minute,
+          },
+          {
+            service: 2,
+            runtime: "browser",
+            release: "2.7.3",
+            cadenceMs: 5 * minute,
+          },
+          {
+            service: 4,
+            runtime: "go",
+            release: "2.8.0",
+            cadenceMs: 5 * minute,
+          },
+        ] as const)),
+  ];
+  return reportingCoverage(
     {
-      project: 1,
-      environment,
-      release: release || null,
-      asOf: now,
-      maxCheckAgeMs: 2 * minute,
+      scope: {
+        project: 1,
+        environment,
+        release: release || null,
+        asOf: now,
+        maxCheckAgeMs: 2 * minute,
+      },
+      expected: roster.filter((row) => !release || row.release === release),
     },
     sources.filter((row) => !release || row.release === release),
   );
@@ -124,15 +160,21 @@ export function ReportingStatus({
               {row.runtime} · Service {row.service} · v{row.release}
             </b>
             <small>
-              {row.lastReceiptAt === null
-                ? "No receipt"
-                : "Last receipt " +
-                  Math.floor((now - row.lastReceiptAt) / 60000) +
-                  " min ago"}
+              {row.missing
+                ? "No receiver snapshot"
+                : row.lastReceiptAt === null
+                  ? "No receipt"
+                  : "Last receipt " +
+                    Math.floor((now - row.lastReceiptAt) / 60000) +
+                    " min ago"}
             </small>
           </div>
           <span data-state={row.state}>{guidance[row.state][0]}</span>
-          <p>{guidance[row.state][1]}</p>
+          <p>
+            {row.missing
+              ? "Expected deployment. Request a receiver snapshot to verify status."
+              : guidance[row.state][1]}
+          </p>
           <ProjectSetup
             preset={{
               project: report.project,

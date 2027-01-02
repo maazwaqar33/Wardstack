@@ -42,6 +42,32 @@ function exact(v: unknown, keys: string[]) {
   );
 }
 
+type Deployment = Pick<
+  SourceStatus,
+  "service" | "release" | "runtime" | "cadenceMs"
+>;
+export type ReportingPolicy = {
+  scope: StatusScope;
+  expected: readonly Deployment[];
+};
+
+function deploymentKey({
+  service,
+  runtime,
+  release,
+}: Omit<Deployment, "cadenceMs">) {
+  return [service, runtime, release].join("/");
+}
+function validDeployment(row: Deployment, scope: StatusScope) {
+  return (
+    version(row.release) &&
+    (scope.release === null || row.release === scope.release) &&
+    id(row.service) &&
+    ["browser", "node", "php", "go"].includes(row.runtime) &&
+    cadence(row.cadenceMs)
+  );
+}
+
 // Silence alone cannot establish either a disconnection or absence of setup.
 // Freshness uses the receiver's observation time, independent of event filters.
 export function reportingStatus(
@@ -91,11 +117,7 @@ export function reportingStatus(
       ]) ||
       row.project !== scope.project ||
       row.environment !== scope.environment ||
-      !version(row.release) ||
-      (scope.release !== null && row.release !== scope.release) ||
-      !id(row.service) ||
-      !["browser", "node", "php", "go"].includes(row.runtime) ||
-      !cadence(row.cadenceMs) ||
+      !validDeployment(row, scope) ||
       !timestamp(row.checkedAt) ||
       row.checkedAt > scope.asOf ||
       !["connected", "disconnected", "unknown"].includes(row.connection)
@@ -110,7 +132,7 @@ export function reportingStatus(
       runtime,
       release,
     } = row;
-    const key = [service, runtime, release].join("/");
+    const key = deploymentKey(row);
     if (seen.has(key)) throw invalid;
     seen.add(key);
     if (
@@ -151,6 +173,66 @@ export function reportingStatus(
     project: scope.project,
     environment: scope.environment,
     counts,
+    rows,
+  };
+}
+
+// The roster comes from deployment configuration, independently of the receiver.
+// Report in roster order so a completely silent deployment remains visible.
+export function reportingCoverage(
+  policy: ReportingPolicy,
+  sources: readonly SourceStatus[],
+) {
+  const invalid = new Error("Invalid deployment roster");
+  if (
+    !exact(policy, ["scope", "expected"]) ||
+    !Array.isArray(policy.expected) ||
+    !policy.expected.length ||
+    policy.expected.length > 256
+  )
+    throw invalid;
+  const { scope, expected } = policy;
+  const report = reportingStatus(scope, sources);
+  const observed = new Map(
+    report.rows.map(
+      (row, i) =>
+        [
+          deploymentKey(row),
+          { ...row, cadenceMs: sources[i].cadenceMs },
+        ] as const,
+    ),
+  );
+  const seen = new Set<string>();
+  const rows = expected.map((deployment: Deployment) => {
+    if (
+      !exact(deployment, ["service", "release", "runtime", "cadenceMs"]) ||
+      !validDeployment(deployment, scope)
+    )
+      throw invalid;
+    const key = deploymentKey(deployment);
+    if (seen.has(key)) throw invalid;
+    seen.add(key);
+    const row = observed.get(key);
+    if (!row) {
+      report.counts.unknown++;
+      return {
+        ...deployment,
+        state: "unknown" as const,
+        missing: true,
+        checkedAt: null,
+        lastReceiptAt: null,
+        dueAt: null,
+      };
+    }
+    if (row.cadenceMs !== deployment.cadenceMs) throw invalid;
+    observed.delete(key);
+    return { ...row, missing: false };
+  });
+  if (observed.size) throw invalid;
+  return {
+    ...report,
+    asOf: scope.asOf,
+    missing: expected.length - report.rows.length,
     rows,
   };
 }

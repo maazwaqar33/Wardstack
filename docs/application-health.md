@@ -592,6 +592,17 @@ In Application health, expand **Reporting** and choose **Set up** beside a deplo
 
 Use **Project setup** in the toolbar to start from the current project and filters without selecting a service. All releases leaves the release field empty. Choose signals and review approval separately. Closing the dialog discards changes and returns focus to its trigger. Neither entry point changes reporting status, saves a policy or starts collection.
 
+## Deployment reporting coverage
+
+Use `node packages/observability/report.mjs --reporting < "$PRIVATE_BATCH"` in the [local reporting environment](#generate-a-report). Supply a compact JSON policy line with an independently approved deployment roster and zero or more [receiver records](#application-reporting-status), one per line. End every line with a newline. This example leaves service 4 unknown because only service 1 supplied evidence.
+
+```jsonl
+{"scope":{"project":1,"environment":"production","release":"2.8.0","asOf":1798880400000,"maxCheckAgeMs":120000},"expected":[{"service":1,"runtime":"node","release":"2.8.0","cadenceMs":300000},{"service":4,"runtime":"go","release":"2.8.0","cadenceMs":300000}]}
+{"project":1,"environment":"production","service":1,"runtime":"node","release":"2.8.0","cadenceMs":300000,"configuredAt":1798876800000,"checkedAt":1798880400000,"lastReceiptAt":1798880340000,"connection":"connected"}
+```
+
+List 1–256 deployments. Reject duplicate entries, unexpected sources, conflicting cadences and scope mismatches. Limits are 32,768 characters for the policy, 2,048 for each observation and 4 MiB overall. Output follows roster order. The missing count is part of unknown. A missing snapshot has no check, receipt or deadline. A stale snapshot keeps its timing evidence. The sample Reporting panel uses the same calculation.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
@@ -630,7 +641,7 @@ Reviewed 1 January 2027 against this guide and the current observability package
 | C02 · Search and dashboards | Scoped aggregates and validated filter definitions. Recheck access before each query. | Local [saved filters](#saved-service-views-and-alert-previews). Shared dashboards, query storage and export controls are open. | Switch deployments and confirm old data, cached counts and shortcuts disappear. |
 | C03 · Alerts and integrations | Bounded rule, approved destination alias and delivery result. No raw telemetry in notifications. | Local thresholds and routing decisions. Phase 1 incident delivery is separate. Application delivery and integrations are open. | Deduplicate repeated failures, simulate a failed route and verify one recovery alert. |
 | C04 · Administration | Membership, roles, scope, quotas and audit metadata. Restrict administrative changes to approved actors. | Open for application projects. Installation roles alone do not grant app data access. | Revoke one project, verify other scopes remain independent and review audit entries. |
-| C05 · Instrumentation health | Last accepted and attempted times, loss counters and explicit project status. | [Node delivery accounting](#adapter-health-and-measurement-readiness) and synthetic display. Connected health reporting remains open. | Stop an adapter during normal traffic. Show missing signals independently of reported errors. |
+| C05 · Instrumentation health | Last accepted and attempted times, loss counters and explicit project status. | [Node delivery accounting](#adapter-health-and-measurement-readiness) and [deployment coverage](#deployment-reporting-coverage). Connected health reporting remains open. | Stop an adapter during normal traffic. Show missing signals independently of reported errors. |
 
 ### Compatibility and review gates
 
