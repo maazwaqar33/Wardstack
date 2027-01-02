@@ -875,6 +875,19 @@ Choose different releases of one project, service, environment and runtime. Each
 
 Rows follow input order. A missing group returns null and contributes to **missing**. A merged source resolves to its current primary. Conflicting primary IDs set **divergent**. Ownership and state differences compare observed groups only and remain null with fewer than two observations or divergent destinations. The independent snapshots do not form a shared transaction. Recheck each version before acting. No histories, raw events or changes are exchanged between deployments.
 
+## Application termination reports
+
+Use `node packages/observability/report.mjs --crashes < "$PRIVATE_BATCH"` under the [local reporting limits](#generate-a-report). Supply the policy from the approved reviewer, followed by one compact JSON line per release and hour. For example, this one-hour batch contains one confirmed crash.
+
+```json
+{"project":1,"service":2,"environment":"staging","runtime":"node","from":1798416000000,"to":1798419600000,"releases":["2.8.0"],"minimum":20,"approved":true}
+{"project":1,"service":2,"environment":"staging","runtime":"node","release":"2.8.0","start":1798416000000,"total":25,"normal":24,"fatal":1,"memory":0,"watchdog":0,"unknown":0}
+```
+
+Use 1–8 distinct releases, a 1–744 hour period in epoch milliseconds and a minimum of 1–1,000,000,000 reported terminations per release. Intervals start at **from** and end before **to**. Explicitly report zeros. Each provider must count each termination once and reconcile mutually exclusive categories with its total. Use fatal for other confirmed fatal exits, memory for confirmed memory exhaustion, watchdog for confirmed watchdog termination, normal for expected exits and unknown for unclassified outcomes. Do not infer a crash from an exception or a missed check.
+
+The reported fraction is confirmed crashes divided by observed terminations. Missing hours, unknown outcomes, no terminations or insufficient volume leave it null. This population is independent of crash-free sessions. No dump, stack, message, process or session identifier is accepted.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

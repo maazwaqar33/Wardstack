@@ -1,5 +1,6 @@
 // One project/environment per invocation. No network, files or long-lived state.
 import { decode, report, reliability } from "./index.ts";
+import { crashReport } from "./crashReport.ts";
 import { traceQuality } from "./traceQuality.ts";
 import { diagnostics, vitalReport } from "./diagnostics.ts";
 import { profileReport } from "./profileComparison.ts";
@@ -18,7 +19,9 @@ async function readBatch() {
   const reporting = process.argv[2] === "--reporting";
   const services = process.argv[2] === "--service-alerts";
   const runtime = process.argv[2] === "--runtime-budget";
-  const aggregate = vitals || impact || reporting || services || runtime;
+  const crashes = process.argv[2] === "--crashes";
+  const aggregate =
+    crashes || vitals || impact || reporting || services || runtime;
   const configured = quality || scheduled || detailed || profiles || aggregate;
   if (process.argv.length !== (configured ? 3 : 2)) throw Error();
   let policy;
@@ -49,6 +52,7 @@ async function readBatch() {
     }
   }
   if (pending) throw Error();
+  if (crashes) return crashReport(policy, rows);
   if (quality) return traceQuality(policy, rows);
   if (runtime) return runtimeBudget(policy, rows);
   if (services) return serviceReport(policy, rows);
