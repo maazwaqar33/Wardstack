@@ -72,7 +72,7 @@ These examples are independent of the INC-1048 retry timer. They make no deliver
 
 Open **Search workspace** with Ctrl K or ⌘ K. Combine terms for an incident number, title, severity, source or asset. Assets also match their reporting state. Each result must match every term. Choose **Incidents** or **Assets** to narrow the list. The counts reflect all matches.
 
-Each page shows up to ten results. Enter in the search box opens the first result on that page. Down Arrow moves to the first title. Up and Down move between titles across pages. Home and End on a title jump to the first and last matches. Tab reaches the separate incident decisions. The panel’s back button returns from details to the same result. Closing the panel ends this search.
+Each page shows up to ten results. Enter in the search box opens the first result on that page. Down Arrow moves to the first title. Up and Down move between titles across pages. Home and End on a title jump to the first and last matches. Tab reaches the separate incident decisions. The panel’s back button returns from details to the same result. Closing the panel ends this search. App health shortcuts offer a [return to results](#return-to-workspace-results).
 
 ## App health search shortcuts
 
@@ -105,6 +105,12 @@ Up to eight searches fit in a tab. Repeated criteria ignore case and extra space
 After saving a workspace search, open the bookmark beside **Search workspace**. Each shortcut shows its current match count, including zero. Use the arrow keys and Enter or select a row to open its first page. The count includes every page. Changes to sample assignments and incident decisions affect the next count.
 
 The button appears only when a shortcut exists and the sample is available. Remove shortcuts inside Search workspace.
+
+## Return to workspace results
+
+After opening an App health tool from Search workspace, choose **Back to results** in the header or press Ctrl K or ⌘ K. The same query and page reopen, with focus on the shortcut you used. If that row moved, focus returns to the search field. Clear the query to start a new search.
+
+The return point lasts for this visit to App health. Opening a saved search replaces it. Leaving App health, switching to an unavailable data state or reloading clears it. The return point never enters browser history or saved searches.
 
 ## Interface conventions
 

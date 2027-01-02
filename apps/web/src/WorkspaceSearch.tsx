@@ -189,7 +189,7 @@ export function WorkspaceSearch({
   mine: ReadonlySet<string>;
   state: SearchState;
   change: (s: SearchState) => void;
-  open: (row: Item) => void;
+  open: (row: Item, source: SearchState) => void;
   renderCase: (incident: Incident, activate: () => void) => ReactNode;
 }) {
   const field = useRef<HTMLInputElement>(null),
@@ -232,8 +232,9 @@ export function WorkspaceSearch({
     requestAnimationFrame(() => focus(index % pageSize));
   }
   function activate(item: Item) {
-    change({ ...state, page, origin: id(item) });
-    open(item);
+    const source = { ...state, page, origin: id(item) };
+    change(source);
+    open(item, source);
   }
   return (
     <section className="workspace-results" aria-label="Workspace matches">
@@ -269,6 +270,18 @@ export function WorkspaceSearch({
           }}
         />
       </label>
+      {state.origin && (
+        <button
+          type="button"
+          className="workspace-reset"
+          onClick={() => {
+            change(initialSearch);
+            field.current?.focus();
+          }}
+        >
+          New search
+        </button>
+      )}
       <div role="group" aria-label="Result type" className="workspace-groups">
         {groups.map((g) => (
           <button

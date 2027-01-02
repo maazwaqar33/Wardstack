@@ -71,6 +71,7 @@ import { useWorkspaceSearches } from "./SavedSearches";
 import {
   WorkspaceSearch,
   WorkspaceShortcuts,
+  type SearchState,
   initialSearch,
 } from "./WorkspaceSearch";
 import { SampleOwners, SampleAssignment } from "./SampleAssignment";
@@ -219,6 +220,7 @@ function App() {
   );
   const library = useWorkspaceSearches();
   const [search, setSearch] = useState(initialSearch);
+  const [searchReturn, rememberSearch] = useState<SearchState | null>(null);
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
   const [reload, setReload] = useState(0);
@@ -432,12 +434,21 @@ function App() {
     });
   }
   useEffect(() => {
+    if (!appHealth || empty || disconnected) rememberSearch(null);
+  }, [appHealth, empty, disconnected]);
+  function openSearch(next: SearchState | null = searchReturn) {
+    show("search");
+    if (next) setSearch(next);
+    rememberSearch(null);
+    openTool(null);
+  }
+  useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (document.querySelector(".decision-popup,[role=menu],[role=dialog]"))
         return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (!panel && !empty && !disconnected) show("search");
+        if (!panel && !empty && !disconnected) openSearch();
       } else if (!panel && (e.ctrlKey || e.metaKey) && e.key === "/") {
         e.preventDefault();
         const root = document.getElementById(
@@ -456,7 +467,7 @@ function App() {
     }
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
-  }, [panel, empty, disconnected, page]);
+  }, [panel, empty, disconnected, page, searchReturn]);
   const sidebar = (
     <>
       <div className="brand">
@@ -633,8 +644,9 @@ function App() {
             mine={mine}
             state={search}
             change={setSearch}
-            open={(item) => {
+            open={(item, source) => {
               if ("target" in item) {
+                rememberSearch(source);
                 openTool(item);
                 go("App health");
               } else show(item);
@@ -892,10 +904,10 @@ function App() {
             className="search"
             aria-keyshortcuts="Control+k Meta+k"
             disabled={empty || disconnected}
-            onClick={() => show("search")}
+            onClick={() => openSearch()}
           >
             <Search size={16} />
-            <span>Search workspace</span>
+            <span>{searchReturn ? "Back to results" : "Search workspace"}</span>
             <kbd aria-hidden="true">
               {navigator.platform.includes("Mac") ? (
                 <Command size={12} />
@@ -911,8 +923,7 @@ function App() {
               log={log}
               mine={mine}
               open={(next, button) => {
-                show("search");
-                setSearch(next);
+                openSearch(next);
                 trigger.current = button;
               }}
             />

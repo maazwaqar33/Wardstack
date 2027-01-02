@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `main`.
 
-**Current handoff · [2.34f, Workspace search shortcuts](#workspace-search-shortcuts--2-january-2027).** Next development item is 2.34g, returning from an App health shortcut to the originating workspace search. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.34g, Return to workspace results](#return-to-workspace-results--2-january-2027).** Next development item is 2.35a, carrying an explicit trace and parent span between approved browser and Node operations. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -148,6 +148,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.34d · [Overview ownership filters and assignment undo](preview.md#overview-ownership-filters-and-assignment-undo) | Implemented, acceptance pending | The sample incident overview supports saved owner filters and shares one assignment undo with workspace search. |
 | 2.34e · [Saved workspace searches](preview.md#saved-workspace-searches) | Implemented, acceptance pending | Save and reopen search terms, result type and incident filters in the current sample tab. |
 | 2.34f · [Workspace search shortcuts](preview.md#workspace-search-shortcuts) | Implemented, acceptance pending | Open saved workspace searches directly from the header with current sample match counts. |
+| 2.34g · [Return to workspace results](preview.md#return-to-workspace-results) | Implemented, acceptance pending | Return from an App health tool to the search terms, page and selected shortcut in one step. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -657,6 +658,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Return to workspace results · 2 January 2027
+
+Milestone 2.34g · Return from an App health tool to the search terms, page and selected shortcut in one step. Keep the return point in memory only. Check keyboard focus, unavailable tools, page changes, new saved searches and disconnects during acceptance.
+
+Next development item is 2.35a, carrying an explicit trace and parent span between approved browser and Node operations.
 
 ## Workspace search shortcuts · 2 January 2027
 
