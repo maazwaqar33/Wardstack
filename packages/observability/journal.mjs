@@ -160,7 +160,7 @@ function unpack({ id, payload, seq }) {
   return { id, line: validate(unseal(id, payload)), seq };
 }
 
-function handle({ op, id, line, after, cutoff, decision }) {
+function handle({ op, id, line, after, cutoff, decision, filters, actor }) {
   if (op === "close") {
     db.close();
     key.fill(0);
@@ -206,6 +206,7 @@ function handle({ op, id, line, after, cutoff, decision }) {
   } else {
     if (op === "capacity") return retained();
     if (op === "issues") return issues.list(after);
+    if (op === "queryIssues") return issues.query(filters, actor);
     if (op === "decide") return transaction(() => issues.decide(decision));
     if (op === "read" && Number.isSafeInteger(after) && after >= 0)
       return db

@@ -825,6 +825,16 @@ An approved [Go adapter](#go-application-adapter) fault can now reach the [local
 
 Group IDs contain the runtime, numeric operation, fault category and top symbol. For example, `go-12-Timeout-0` has no reported frame. The shared parser accepts browser, Node, PHP and Go runtime codes, operation IDs from 1 to 65535 and symbols from 0 to 65535. Numeric fields use canonical decimal notation. Grouping and stored IDs remain unchanged. Session impact accepts only browser groups. If a prior Go delivery was rejected, reconcile its original receipt before retrying.
 
+## Filtered inbox pages
+
+With an authorized [local inbox](#triage-a-local-inbox), call `await inbox.queryIssues({state:"open",owner:"mine",regression:"ever"})`. The current reviewer comes from the host grant. The reader checks that the same actor can still read before returning results. This call needs no raw-event permission.
+
+- **state** defaults to `open`. Other values are `resolved`, `merged`, `primary` for all unmerged groups, and `all`.
+- **owner** supports `any`, `mine`, `assigned` and `unassigned`. **regression** supports `any`, `ever` and `never` for the recorded regression count on that group.
+- Optionally select an exact numeric **operation** and supported **fault** code. Unknown fields are rejected.
+
+Each call examines up to 200 groups in insertion order and returns up to 25 matching summaries in `items`. Pass the returned `next` as `after` with the same criteria, even on an empty page. Stop at null. Restart from zero after changing criteria. Each page reflects the current journal, so refresh before making decisions.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

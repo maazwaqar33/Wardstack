@@ -1,3 +1,4 @@
+import { issueQuery, matchesIssue } from "./issueQuery.mjs";
 // Called inside the receiver's write transaction. Keep aggregates separate
 // from expiring raw observations. No error messages or free text in history.
 import { parseIssueID, issueID } from "./index.ts";
@@ -158,5 +159,27 @@ export function issueLedger(db, key, scope, seal, unseal) {
       .all(after)
       .map((row) => ({ seq: row.seq, ...unpack(row) }));
   }
-  return { observe, decide, list };
+  function query(input, actor) {
+    if (!alias(actor)) throw invalid;
+    const filters = issueQuery(input);
+    const items = [];
+    let scanned = 0,
+      after = filters.after;
+    const rows = db
+      .prepare(
+        "SELECT seq,token,summary FROM issues WHERE seq>? ORDER BY seq LIMIT 201",
+      )
+      .iterate(after);
+    for (const row of rows) {
+      if (scanned === 200 || items.length === 25)
+        return { items, scanned, next: after };
+      const issue = unpack(row);
+      after = row.seq;
+      scanned++;
+      if (matchesIssue(issue, filters, actor))
+        items.push({ seq: row.seq, ...issue });
+    }
+    return { items, scanned, next: null };
+  }
+  return { observe, decide, list, query };
 }

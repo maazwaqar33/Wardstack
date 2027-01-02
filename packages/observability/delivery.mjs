@@ -1,3 +1,4 @@
+import { issueQuery } from "./issueQuery.mjs";
 // Optional Node adapter. A host-supplied transport decides where records go.
 // The app thread never opens a database or waits for a disk operation.
 import { Worker } from "node:worker_threads";
@@ -121,6 +122,15 @@ export async function openInbox(options, authorize, access = {}) {
         rejected++;
         return null;
       }
+    },
+    async queryIssues(input = {}) {
+      const actor = reviewer("read");
+      const result = await db.send("queryIssues", {
+        filters: issueQuery(input),
+        actor,
+      });
+      if (reviewer("read") !== actor) throw unavailable();
+      return result;
     },
     async issues(after = 0) {
       reviewer("read");
