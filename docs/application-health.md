@@ -419,7 +419,7 @@ Implement each needed callback separately. Resolve identity from the current aut
 | `access.receive(policy)` | Return the currently authorized sender's numeric service ID. It must equal the approved service. Check retries as well as first deliveries. |
 | `access.read(policy)` | Return the operator alias authorized to see raw events on this page. |
 | `access.expire(policy, cutoff)` | Return the operator alias authorized to delete receipts older than the given UTC millisecond cutoff after checking holds, retention and outstanding deliveries. |
-| `authorizeIssue(action, policy)` | Return the operator alias for this issue action. Use `read` for summaries and the decision names below for edits. |
+| `authorizeIssue(action, policy, assignee?)` | Return the operator alias for this issue action. Use `read` for summaries and the decision names below for edits. See [application roles](#application-issue-permissions). |
 
 Aliases range from 1 to 65,535. Missing, invalid, asynchronous or throwing grants deny the request. Denied receipts increment `rejected` and return null without an acknowledgement. Other denied calls reject with a generic error. Grants apply at admission. Revocation blocks later calls when the host withdraws the grant. Already admitted worker operations can finish. For a hard cutover, stop admitting calls, drain in-flight work and close the inbox. Changing policy requires a new journal.
 
@@ -631,6 +631,21 @@ Use UTC Unix milliseconds. Select up to 30 days in whole half hours. Parent is a
 
 The report counts missing windows and windows meeting the minimum separately for durations and known outcomes. It includes [alert history](#service-alert-history) and [simulated delivery](#service-delivery-rehearsal) for `available`, `retry` or `offline`. No delivery takes place. The input limit is 4 MiB with 16,384 characters for the policy and 2,048 per aggregate.
 
+## Application issue permissions
+
+A Node host can pass `projectIssueAccess(current)` from [projectAccess.ts](../packages/observability/projectAccess.ts) as the second argument to [openInbox](#authorize-the-local-inbox). Implement `current()` synchronously using the authenticated host operator and authoritative membership for the deployment. Return null if either cannot be established. Never use an actor or roster from the event, browser or decision request.
+
+The callback reads `{ actor, roster }` for every admission. The roster contains a positive integer revision, the full approved capture policy including errors, and 1–256 unique members. Each member contains an actor alias from 1 to 65,535, a role and an exclusive UTC Unix millisecond expiry or null. Project, environment, service, release, runtime, sampling percentage and signal set must match the inbox. A malformed roster denies access.
+
+| Role | Issue permissions |
+| --- | --- |
+| viewer | Read issue summaries and history |
+| responder | Viewer actions, assign or clear, note, resolve and reopen |
+| lead | Responder actions and merge |
+| steward | Membership administration only, with no issue access |
+
+Assign only to a current responder or lead. The inbox passes the target alias or null as a third callback argument only for assignment. Existing two-argument callbacks can ignore this argument. Other host grants remain separate. A role grants no raw data, expiry or receipt permissions. Revocation affects subsequent admissions. Drain pending work for a hard cutover. The host owns identity, roster freshness and storage.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
@@ -668,7 +683,7 @@ Reviewed 1 January 2027 against this guide and the current observability package
 | C01 · Uptime and jobs | Approved operation, schedule, grace, duration, outcome and maintenance intervals. | Local [schedule editor](#uptime-and-job-schedule-controls) and [passive monitor evaluation](#evaluate-passive-schedules). Managed schedules and notification handoff remain open. | Simulate a missed check, planned maintenance, escalation and recovery. Distinguish unknown coverage. |
 | C02 · Search and dashboards | Scoped aggregates and validated filter definitions. Recheck access before each query. | Local [saved filters](#saved-service-views-and-alert-previews). Shared dashboards, query storage and export controls are open. | Switch deployments and confirm old data, cached counts and shortcuts disappear. |
 | C03 · Alerts and integrations | Bounded rule, approved destination alias and delivery result. No raw telemetry in notifications. | [Sustained thresholds](#service-alert-history) and [delivery rehearsal](#service-delivery-rehearsal). Phase 1 incident delivery is separate. Application delivery and integrations are open. | Deduplicate repeated failures, simulate a failed route and verify one recovery alert. |
-| C04 · Administration | Membership, roles, scope, quotas and audit metadata. Restrict administrative changes to approved actors. | Open for application projects. Installation roles alone do not grant app data access. | Revoke one project, verify other scopes remain independent and review audit entries. |
+| C04 · Administration | Membership, roles, scope, quotas and audit metadata. Restrict administrative changes to approved actors. | Optional [local issue roles](#application-issue-permissions). Managed membership and quotas remain open. Installation roles alone do not grant app data access. | Revoke one project, verify other scopes remain independent and review audit entries. |
 | C05 · Instrumentation health | Last accepted and attempted times, loss counters and explicit project status. | [Node delivery accounting](#adapter-health-and-measurement-readiness) and [deployment coverage](#deployment-reporting-coverage). Connected health reporting remains open. | Stop an adapter during normal traffic. Show missing signals independently of reported errors. |
 
 ### Compatibility and review gates

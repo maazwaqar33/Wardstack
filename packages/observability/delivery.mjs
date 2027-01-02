@@ -119,13 +119,21 @@ export async function openInbox(options, authorize, access = {}) {
         typeof id !== "string" ||
         id.length > 64 ||
         !Number.isSafeInteger(version) ||
+        (action === "assign" &&
+          value !== null &&
+          (!Number.isSafeInteger(value) || value < 1 || value > 65535)) ||
         (targetVersion !== undefined && !Number.isSafeInteger(targetVersion)) ||
         (value != null &&
           !Number.isInteger(value) &&
           !(typeof value === "string" && value.length <= 64))
       )
         throw unavailable();
-      const actor = reviewer(action);
+      // Only assignment needs a target alias for membership checks. Other
+      // decisions keep the existing two-argument callback contract.
+      const actor =
+        action === "assign"
+          ? grant(() => authorize?.(action, policy, value))
+          : reviewer(action);
       return db.send("decide", {
         decision: { id, version, actor, action, value, targetVersion },
       });
