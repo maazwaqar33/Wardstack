@@ -990,6 +990,12 @@ In **Database timing**, choose **Review slow calls** on a series or switch to **
 
 The index includes only series admitted to the current report and uses its displayed duration threshold. No database connection or query text is required.
 
+## Database release comparison
+
+With **All releases** selected, choose **Database timing → Compare releases**. Select a baseline, comparison release and operation. Selecting the same release in the other control swaps the pair. The newest version number is selected for comparison by default.
+
+The changes show comparison minus baseline for p95 in milliseconds and slow share in percentage points (pp). Both sides use the same report threshold. Missing observations suppress the changes. Inspect each side's counts before drawing conclusions. Different workload mixes and observation counts can affect the result. **Slow calls** opens evidence for that specific series.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

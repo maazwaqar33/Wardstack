@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `main`.
 
-**Current handoff · [2.41a, Slow database call explorer](#slow-database-call-explorer--2-january-2027).** Next development item is 2.41b, comparing database duration and slow call rates across two releases. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.41b, Database release comparison](#database-release-comparison--2-january-2027).** Next development item is 2.41c, a local duration threshold preview for database calls with matching evidence. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -182,6 +182,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.40d · [Operational summary cards](application-health.md#operational-summary-cards) | Implemented, acceptance pending | Add optional counts for error logs and slow database calls and a mapped frame percentage for the selected scope. |
 | 2.40e · [Direct operational navigation](application-health.md#direct-operational-navigation) | Implemented, acceptance pending | Open error events or database timing directly from dashboard cards, shortcuts and workspace search. |
 | 2.41a · [Slow database call explorer](application-health.md#slow-database-call-explorer) | Implemented, acceptance pending | Index slow database spans once per report and page through series or individual calls, longest first. |
+| 2.41b · [Database release comparison](application-health.md#database-release-comparison) | Implemented, acceptance pending | Compare p95 duration and slow call share for a matching operation and runtime across two releases. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -725,6 +726,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Database release comparison · 2 January 2027
+
+Milestone 2.41b · Compare p95 duration and slow call share for a matching operation and runtime across two releases. Show counts and omit deltas if either side is missing. Check reversed comparisons, release filtering, unequal sample sizes and trace navigation during acceptance.
+
+Next development item is 2.41c, a local duration threshold preview for database calls with matching evidence.
 
 ## Slow database call explorer · 2 January 2027
 
