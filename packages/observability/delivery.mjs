@@ -8,11 +8,20 @@ import { deliveryHealth } from "./health.ts";
 const unavailable = () => new Error("Telemetry journal unavailable");
 
 async function journal(
-  { path, project, environment, source, key, policy },
+  { path, project, environment, source, key, policy, quota },
   role,
 ) {
   const worker = new Worker(new URL("./journal.mjs", import.meta.url), {
-    workerData: { path, project, environment, source, key, policy, role },
+    workerData: {
+      path,
+      project,
+      environment,
+      source,
+      key,
+      policy,
+      role,
+      quota: role === "receiver" ? quota : undefined,
+    },
   });
   const calls = new Map();
   let ticket = 0;
@@ -87,7 +96,8 @@ export async function openInbox(options, authorize, access = {}) {
   const db = await journal({ ...options, policy }, "receiver");
   let stored = 0,
     duplicates = 0,
-    rejected = 0;
+    rejected = 0,
+    limited = 0;
   return {
     async receive(record) {
       try {
@@ -102,7 +112,10 @@ export async function openInbox(options, authorize, access = {}) {
         const result = await db.send("put", { id, line });
         if (result === "stored") stored++;
         else if (result === "duplicate") duplicates++;
-        else throw unavailable();
+        else {
+          if (result === "full") limited++;
+          throw unavailable();
+        }
         return id;
       } catch {
         rejected++;
@@ -149,7 +162,17 @@ export async function openInbox(options, authorize, access = {}) {
       grant(() => access.expire?.(policy, cutoff));
       return db.send("expire", { cutoff });
     },
-    counts: () => ({ stored, duplicates, rejected, available: db.available() }),
+    async capacity() {
+      grant(() => access.capacity?.(policy));
+      return db.send("capacity");
+    },
+    counts: () => ({
+      stored,
+      duplicates,
+      rejected,
+      limited,
+      available: db.available(),
+    }),
     close: db.close,
   };
 }

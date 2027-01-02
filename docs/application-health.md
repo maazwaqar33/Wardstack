@@ -418,6 +418,7 @@ Implement each needed callback separately. Resolve identity from the current aut
 | --- | --- |
 | `access.receive(policy)` | Return the currently authorized sender's numeric service ID. It must equal the approved service. Check retries as well as first deliveries. |
 | `access.read(policy)` | Return the operator alias authorized to see raw events on this page. |
+| `access.capacity(policy)` | Return the operator alias allowed to inspect [receiver capacity](#receiver-capacity-limits). |
 | `access.expire(policy, cutoff)` | Return the operator alias authorized to delete receipts older than the given UTC millisecond cutoff after checking holds, retention and outstanding deliveries. |
 | `authorizeIssue(action, policy, assignee?)` | Return the operator alias for this issue action. Use `read` for summaries and the decision names below for edits. See [application roles](#application-issue-permissions). |
 
@@ -665,6 +666,14 @@ Select a numbered member to review current access. Choose a role, an expiry and 
 
 Switching setup sections keeps the rehearsal open. Closing the dialog clears it. This [local roster](#local-project-membership) does not grant access to the dashboard, change a host directory or enable event collection.
 
+## Receiver capacity limits
+
+A Linux Node host can supply `quota: { records: 4000, payloadBytes: 4194304 }` in the options to [openInbox](#authorize-the-local-inbox). Both limits are positive integers. The maximum and default limits per journal are 10,000 records and 20,770,000 stored payload bytes. Payload bytes include the sealed record overhead. Indexes, issue history, database pages and temporary files need additional disk space. A quota applies to one deployment journal. Use one writer configuration and reapply the limits on every open.
+
+Implement `access.capacity(policy)` separately. Return the current permitted operator alias or null to deny. Call `await inbox.capacity()` for retained record and payload totals, limits, remaining capacity and any overage. Each dimension reports available, near at 90%, or full at the limit. A positive byte balance may be smaller than the next record. No raw-read permission is implied.
+
+A matching retry is acknowledged even at capacity. A new record exceeding either limit gets no acknowledgement and increments both rejected and limited in `inbox.counts()`. A lower limit leaves existing records intact. Review retention and holds before authorized expiry. No automatic deletion occurs. Explicit limits sum retained payload lengths inside the admission transaction. Measure that cost with a full journal before enabling it at volume.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
@@ -702,7 +711,7 @@ Reviewed 1 January 2027 against this guide and the current observability package
 | C01 · Uptime and jobs | Approved operation, schedule, grace, duration, outcome and maintenance intervals. | Local [schedule editor](#uptime-and-job-schedule-controls) and [passive monitor evaluation](#evaluate-passive-schedules). Managed schedules and notification handoff remain open. | Simulate a missed check, planned maintenance, escalation and recovery. Distinguish unknown coverage. |
 | C02 · Search and dashboards | Scoped aggregates and validated filter definitions. Recheck access before each query. | Local [saved filters](#saved-service-views-and-alert-previews). Shared dashboards, query storage and export controls are open. | Switch deployments and confirm old data, cached counts and shortcuts disappear. |
 | C03 · Alerts and integrations | Bounded rule, approved destination alias and delivery result. No raw telemetry in notifications. | [Sustained thresholds](#service-alert-history) and [delivery rehearsal](#service-delivery-rehearsal). Phase 1 incident delivery is separate. Application delivery and integrations are open. | Deduplicate repeated failures, simulate a failed route and verify one recovery alert. |
-| C04 · Administration | Membership, roles, scope, quotas and audit metadata. Restrict administrative changes to approved actors. | Optional [local issue roles](#application-issue-permissions). Managed membership and quotas remain open. Installation roles alone do not grant app data access. | Revoke one project, verify other scopes remain independent and review audit entries. |
+| C04 · Administration | Membership, roles, scope, quotas and audit metadata. Restrict administrative changes to approved actors. | Optional [local issue roles](#application-issue-permissions). [Local membership](#local-project-membership) and [receiver limits](#receiver-capacity-limits). Shared administration remains open. Installation roles alone do not grant app data access. | Revoke one project, verify other scopes remain independent and review audit entries. |
 | C05 · Instrumentation health | Last accepted and attempted times, loss counters and explicit project status. | [Node delivery accounting](#adapter-health-and-measurement-readiness) and [deployment coverage](#deployment-reporting-coverage). Connected health reporting remains open. | Stop an adapter during normal traffic. Show missing signals independently of reported errors. |
 
 ### Compatibility and review gates

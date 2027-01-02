@@ -7,12 +7,14 @@ import { dirname, isAbsolute, normalize } from "node:path";
 import { capturePolicy, decode, permits } from "./index.ts";
 
 import { issueLedger } from "./issues.mjs";
+import { receiverQuota, receiverCapacity } from "./receiverQuota.ts";
 
 const { path, project, environment, source, key, role } = workerData;
 let scope;
 let policy;
 let issues;
-const capacity = role === "sender" ? 2048 : 10000;
+const capacity = role === "sender" ? 2048 : receiverQuota().records;
+let quota;
 const invalid = new Error("Unavailable journal");
 
 function checkFile(file, directory) {
@@ -99,6 +101,7 @@ function open() {
     operation: 1,
   });
   policy = capturePolicy(workerData.policy);
+  if (role === "receiver") quota = receiverQuota(workerData.quota);
   if (
     policy.project !== project ||
     policy.environment !== environment ||
@@ -144,6 +147,15 @@ function open() {
   });
 }
 
+function retained() {
+  const row = db
+    .prepare(
+      "SELECT COUNT(*) AS records, COALESCE(SUM(length(payload)),0) AS bytes FROM events",
+    )
+    .get();
+  return receiverCapacity(quota, row.records, row.bytes);
+}
+
 function unpack({ id, payload, seq }) {
   return { id, line: validate(unseal(id, payload)), seq };
 }
@@ -163,11 +175,21 @@ function handle({ op, id, line, after, cutoff, decision }) {
         if (unseal(id, known.payload) !== line) throw invalid;
         return "duplicate";
       }
-      if (db.prepare("SELECT COUNT(*) AS n FROM events").get().n >= capacity)
+      // A retry of a committed record still succeeds at capacity. Count the
+      // exact stored payload within the same write transaction as insertion.
+      let payload;
+      if (role === "receiver" && workerData.quota !== undefined) {
+        const { records, payloadBytes } = retained();
+        if (!records.remaining || !payloadBytes.remaining) return "full";
+        payload = seal(id, line);
+        if (payload.length > payloadBytes.remaining) return "full";
+      } else if (
+        db.prepare("SELECT COUNT(*) AS n FROM events").get().n >= capacity
+      )
         return "full";
       db.prepare("INSERT INTO events(id,payload,received) VALUES(?,?,?)").run(
         id,
-        seal(id, line),
+        payload ?? seal(id, line),
         Date.now(),
       );
       if (role === "receiver") issues.observe(JSON.parse(line));
@@ -182,6 +204,7 @@ function handle({ op, id, line, after, cutoff, decision }) {
     if (op === "ack")
       return db.prepare("DELETE FROM events WHERE id=?").run(id).changes;
   } else {
+    if (op === "capacity") return retained();
     if (op === "issues") return issues.list(after);
     if (op === "decide") return transaction(() => issues.decide(decision));
     if (op === "read" && Number.isSafeInteger(after) && after >= 0)
