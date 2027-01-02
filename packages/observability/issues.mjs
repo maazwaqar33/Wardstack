@@ -34,7 +34,9 @@ export function issueLedger(db, key, scope, seal, unseal) {
       .get(lookup(id));
     return row && unpack(row);
   }
+  let revision = 0;
   function save(issue) {
+    revision++;
     issue.version++;
     const token = lookup(issue.id);
     const summary = seal("issue/" + token, JSON.stringify(issue));
@@ -181,5 +183,58 @@ export function issueLedger(db, key, scope, seal, unseal) {
     }
     return { items, scanned, next: null };
   }
-  return { observe, decide, list, query };
+  // Read at most 200 summaries per worker turn so queued receipts can run
+  // between pages. Reject a mixed revision instead of publishing partial totals.
+  function workloadPage(after, actor, expected) {
+    if (!alias(actor) || !Number.isSafeInteger(after) || after < 0)
+      throw invalid;
+    const external = () => db.prepare("PRAGMA data_version").get().data_version;
+    const version = revision + "/" + external();
+    if (expected !== null && version !== expected) throw invalid;
+    const counts = {
+      open: 0,
+      resolved: 0,
+      merged: 0,
+      openAssigned: 0,
+      openMine: 0,
+      openUnassigned: 0,
+      openRegressed: 0,
+      openHits: 0,
+    };
+    const rows = db
+      .prepare(
+        "SELECT seq,token,summary FROM issues WHERE seq>? ORDER BY seq LIMIT 201",
+      )
+      .iterate(after);
+    let scanned = 0,
+      next = null;
+    for (const row of rows) {
+      if (scanned === 200) {
+        next = after;
+        break;
+      }
+      const issue = unpack(row);
+      after = row.seq;
+      scanned++;
+      if (issue.state === "merged") {
+        counts.merged++;
+        continue;
+      }
+      if (issue.state === "resolved") {
+        counts.resolved++;
+        continue;
+      }
+      if (issue.state !== "open") throw invalid;
+      counts.open++;
+      if (issue.assignee === null) counts.openUnassigned++;
+      else counts.openAssigned++;
+      if (issue.assignee === actor) counts.openMine++;
+      if (issue.regressions > 0) counts.openRegressed++;
+      counts.openHits += issue.hits;
+    }
+    if (version !== revision + "/" + external()) throw invalid;
+    return { version, next, counts };
+  }
+
+  return { observe, decide, list, query, workloadPage };
 }

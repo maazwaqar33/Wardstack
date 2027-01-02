@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `main`.
 
-**Current handoff · [2.36b, Filtered inbox pages](#filtered-inbox-pages--2-january-2027).** Next development item is 2.36c, summarizing active issue workloads and ownership without returning individual issue histories. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.36c, Local inbox workload](#local-inbox-workload--2-january-2027).** Next development item is 2.36d, assigning a reviewed selection of local issues atomically with per-group version checks. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -156,6 +156,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.35e · [Trace quality review](application-health.md#trace-quality-review) | Implemented, acceptance pending | Filter current traces by timing and link quality and inspect a contributing observation from Service timing. |
 | 2.36a · [Shared issue identifiers](application-health.md#shared-issue-identifiers) | Implemented, acceptance pending | Accept Go fault groups in the local receiver and reuse the event contract for all issue identifiers. |
 | 2.36b · [Filtered inbox pages](application-health.md#filtered-inbox-pages) | Implemented, acceptance pending | Filter local issue groups by decision, owner, regression history, operation and fault using bounded reads. |
+| 2.36c · [Local inbox workload](application-health.md#local-inbox-workload) | Implemented, acceptance pending | Count ownership, regressions and hits across active inbox groups without exposing histories or double-counting merged groups. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -673,6 +674,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Local inbox workload · 2 January 2027
+
+Milestone 2.36c · Count ownership, regressions and hits across active inbox groups without exposing histories or double-counting merged groups. Use bounded worker pages and discard partial totals after a journal change or permission loss. Verify empty inboxes, concurrent writes, expired roles and merged children during acceptance.
+
+Next development item is 2.36d, assigning a reviewed selection of local issues atomically with per-group version checks.
 
 ## Filtered inbox pages · 2 January 2027
 

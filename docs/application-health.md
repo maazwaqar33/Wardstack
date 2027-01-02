@@ -835,6 +835,12 @@ With an authorized [local inbox](#triage-a-local-inbox), call `await inbox.query
 
 Each call examines up to 200 groups in insertion order and returns up to 25 matching summaries in `items`. Pass the returned `next` as `after` with the same criteria, even on an empty page. Stop at null. Restart from zero after changing criteria. Each page reflects the current journal, so refresh before making decisions.
 
+## Local inbox workload
+
+Call `await inbox.issueWorkload()` under the [issue read grant](#authorize-the-local-inbox). It returns counts only. Open and resolved groups exclude merged rows. The separate merged count describes retained source groups. **openHits** uses only current open groups, including hits transferred to them. **openAssigned** and **openUnassigned** partition the open groups. **openMine** and **openRegressed** overlap other counts. A regression refers to that group's own recorded history.
+
+One summary may run per inbox handle. The worker reads up to 200 records per turn and returns no issue IDs, individual aliases or notes. A change to issue summaries during a multi-page review, a detected external write or a change to the authorized reviewer invalidates the result. Retry after the journal settles. Treat a rejected request as unavailable.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

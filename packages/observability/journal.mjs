@@ -160,7 +160,17 @@ function unpack({ id, payload, seq }) {
   return { id, line: validate(unseal(id, payload)), seq };
 }
 
-function handle({ op, id, line, after, cutoff, decision, filters, actor }) {
+function handle({
+  op,
+  id,
+  line,
+  after,
+  cutoff,
+  decision,
+  filters,
+  actor,
+  expected,
+}) {
   if (op === "close") {
     db.close();
     key.fill(0);
@@ -205,6 +215,8 @@ function handle({ op, id, line, after, cutoff, decision, filters, actor }) {
       return db.prepare("DELETE FROM events WHERE id=?").run(id).changes;
   } else {
     if (op === "capacity") return retained();
+    if (op === "issueWorkload")
+      return issues.workloadPage(after, actor, expected);
     if (op === "issues") return issues.list(after);
     if (op === "queryIssues") return issues.query(filters, actor);
     if (op === "decide") return transaction(() => issues.decide(decision));

@@ -95,6 +95,7 @@ export async function openInbox(options, authorize, access = {}) {
   const policy = snapshot(options.policy);
   const reviewer = (action) => grant(() => authorize?.(action, policy));
   const db = await journal({ ...options, policy }, "receiver");
+  let summarizing = false;
   let stored = 0,
     duplicates = 0,
     rejected = 0,
@@ -121,6 +122,34 @@ export async function openInbox(options, authorize, access = {}) {
       } catch {
         rejected++;
         return null;
+      }
+    },
+    async issueWorkload() {
+      if (summarizing) throw unavailable();
+      summarizing = true;
+      try {
+        const actor = reviewer("read");
+        let total = null,
+          after = 0,
+          version = null;
+        for (let page = 0; page < 50; page++) {
+          const part = await db.send("issueWorkload", {
+            after,
+            actor,
+            expected: version,
+          });
+          if (reviewer("read") !== actor) throw unavailable();
+          if (total === null) total = part.counts;
+          else
+            for (const key of Object.keys(total))
+              total[key] += part.counts[key];
+          if (part.next === null) return total;
+          version = part.version;
+          after = part.next;
+        }
+        throw unavailable();
+      } finally {
+        summarizing = false;
       }
     },
     async queryIssues(input = {}) {
