@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current handoff · [2.25d, Continuous profile windows](#continuous-profile-windows--2-january-2027).** Next development item is 2.25e, showing continuous profile coverage and sampling losses beside the comparison. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.25e, Sampling coverage by release](#sampling-coverage-by-release--2-january-2027).** Next development item is 2.26a, estimating issue impact from approved aggregate affected-session counts without visitor identifiers. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -114,6 +114,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.25b · [Contributing profile traces](application-health.md#contributing-profile-traces) | Implemented, acceptance pending | Open the contributing trace, flame graph and selected call path from a release value. |
 | 2.25c · [Offline profile comparison](application-health.md#offline-profile-comparison) | Implemented, acceptance pending | Compare two release codebooks in a local profile-only batch and emit aggregate self time, sample coverage and differences. |
 | 2.25d · [Continuous profile windows](application-health.md#continuous-profile-windows) | Implemented, acceptance pending | Limit continuous stack aggregation and distinguish skipped, discarded, published and rejected samples. |
+| 2.25e · [Sampling coverage by release](application-health.md#sampling-coverage-by-release) | Implemented, acceptance pending | Review the share of published samples, omitted observations and simulated helper time beside continuous self time. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -279,6 +280,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 2 January 2027 | `ui/accessible-incident-review` | [`78150a7`](https://github.com/maazwaqar33/Wardstack/commit/78150a7a6a07774d44f51ba57d229536eab14e7c) → [`1c0c63b`](https://github.com/maazwaqar33/Wardstack/commit/1c0c63b7893c7a4d55304afffd8ae51f7a2dddc9) | [2.25b](#contributing-profile-traces--2-january-2027) Open the contributing trace, flame graph and selected call path from a release value. | Web bundle only. Acceptance deferred. Next development item is 2.25c, providing a bounded offline comparison that omits raw stacks and trace identifiers. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`c2116b2`](https://github.com/maazwaqar33/Wardstack/commit/c2116b2379c7e48cb0e06fb899dc8663f70b8912) → [`b345c1c`](https://github.com/maazwaqar33/Wardstack/commit/b345c1ccc96136fea89190342259e48bf97071d0) | [2.25c](#offline-profile-comparison--2-january-2027) Compare two release codebooks in a local profile-only batch and emit aggregate self time, sample coverage and differences. | Optional Node report only. Acceptance deferred. Next development item is 2.25d, bounding opted-in continuous profile windows and reporting omitted samples. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`d35667d`](https://github.com/maazwaqar33/Wardstack/commit/d35667d599decca31c0066ce2fbc88da15485b38) → [`080248a`](https://github.com/maazwaqar33/Wardstack/commit/080248ae52a02c582ca2a237fe3014203f7fb805) | [2.25d](#continuous-profile-windows--2-january-2027) Limit continuous stack aggregation and distinguish skipped, discarded, published and rejected samples. | Optional TypeScript adapter only. Acceptance deferred. Next development item is 2.25e, showing continuous profile coverage and sampling losses beside the comparison. |
+| 2 January 2027 | `ui/accessible-incident-review` | [`13888ce`](https://github.com/maazwaqar33/Wardstack/commit/13888ce015f7f69f5e214375a8a70edeabcab2d0) → [`89c7373`](https://github.com/maazwaqar33/Wardstack/commit/89c7373c304dffbb2d33ce2b780a7deb068d6a5d) | [2.25e](#sampling-coverage-by-release--2-january-2027) Review the share of published samples, omitted observations and simulated helper time beside continuous self time. | Local diagnostics and sample web build only. Acceptance deferred. Next development item is 2.26a, estimating issue impact from approved aggregate affected-session counts without visitor identifiers. |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -588,6 +590,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Sampling coverage by release · 2 January 2027
+
+Milestone 2.25e · Review the share of published samples, omitted observations and simulated helper time beside continuous self time. The product search example uses final counter snapshots. Inconsistent counters leave coverage unavailable. During acceptance, cover duplicate windows, unknown counts, mismatch with published profiles, narrow layouts and switching operations.
+
+Next development item is 2.26a, estimating issue impact from approved aggregate affected-session counts without visitor identifiers.
 
 ## Continuous profile windows · 2 January 2027
 
