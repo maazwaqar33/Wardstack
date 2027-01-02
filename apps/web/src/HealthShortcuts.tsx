@@ -6,10 +6,27 @@ import {
 } from "./healthDestinations";
 
 export type Panel = HealthDestination["target"];
+const cardNames = {
+  issues: "Error events",
+  services: "Checkout p95",
+  uptime: "Uptime checks",
+  job: "Receipt worker",
+};
+export type SummaryCard = keyof typeof cardNames;
+export const initialCards: SummaryCard[] = [
+  "issues",
+  "services",
+  "uptime",
+  "job",
+];
 const initialPins: Panel[] = ["issues", "operations", "releases"];
 export function HealthShortcuts({
   open,
+  cards,
+  arrange,
 }: {
+  cards: SummaryCard[];
+  arrange: (next: SummaryCard[]) => void;
   open: (destination: HealthDestination) => void;
 }) {
   const [pins, setPins] = useState(initialPins);
@@ -72,6 +89,56 @@ export function HealthShortcuts({
         >
           Reset shortcuts
         </button>
+        <fieldset>
+          <legend>Summary cards</legend>
+          {initialCards.map((id) => {
+            const index = cards.indexOf(id);
+            const name = cardNames[id];
+            return (
+              <div key={id} className="card-choice">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={index >= 0}
+                    onChange={(e) =>
+                      arrange(
+                        e.target.checked
+                          ? [...cards, id]
+                          : cards.filter((c) => c !== id),
+                      )
+                    }
+                  />
+                  {name}
+                </label>
+                {index >= 0 && (
+                  <select
+                    aria-label={name + " position"}
+                    value={index}
+                    onChange={(e) => {
+                      const next = cards.filter((c) => c !== id);
+                      next.splice(Number(e.target.value), 0, id);
+                      arrange(next);
+                    }}
+                  >
+                    {cards.map((_, i) => (
+                      <option key={i} value={i}>
+                        {i + 1}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            );
+          })}
+        </fieldset>
+        <button
+          type="button"
+          disabled={cards.join("/") === initialCards.join("/")}
+          onClick={() => arrange(initialCards)}
+        >
+          Reset cards
+        </button>
+        {!cards.length && <small>All summary cards hidden</small>}
       </div>
     </div>
   );

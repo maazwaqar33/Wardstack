@@ -964,6 +964,10 @@ The preview uses all six intervals even when results are focused on one. Missing
 
 Use the shortcuts below the deployment filters to go directly to the issue queue, operations or release comparison. Choose **Customize** to pin other destinations or hide a shortcut. New choices are added at the end. **Reset shortcuts** restores the default three. Shortcuts stay in memory for the current dashboard session. Removing one leaves the panel and workspace search available.
 
+## Dashboard summary layout
+
+Under **Customize → Summary cards**, select the cards to show and change their position with the numbered selectors. Changes apply immediately. **Reset cards** restores all four. Hiding a card leaves workspace search and pinned shortcuts intact. Select **Error events** to open the issue queue.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

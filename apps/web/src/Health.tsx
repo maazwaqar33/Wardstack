@@ -1,4 +1,4 @@
-import { HealthShortcuts } from "./HealthShortcuts";
+import { HealthShortcuts, initialCards } from "./HealthShortcuts";
 import type { LogView } from "./LogExplorer";
 import { SampleReplay } from "./SampleReplay";
 import { CrashReview } from "./CrashReview";
@@ -67,7 +67,10 @@ import { CheckHistory } from "./CheckHistory";
 import { OutageHistory } from "./OutageHistory";
 import type { RelatedIssues } from "./SignalTrace";
 import { IssueDecision, reasonLabels, type IssueReason } from "./IssueDecision";
-import type { HealthDestination } from "./healthDestinations";
+import {
+  healthDestinations,
+  type HealthDestination,
+} from "./healthDestinations";
 import {
   IssueFilters,
   allIssues,
@@ -1527,6 +1530,7 @@ export default function Health({
   onDestination: (value: HealthDestination | null) => void;
 }) {
   const root = useRef<HTMLElement>(null);
+  const [cards, arrange] = useState(initialCards);
   const [unavailable, warn] = useState("");
   const evidence = useRef<HTMLDivElement>(null);
   const [details, showDetails] = useState<"uptime" | "job" | "services" | null>(
@@ -1868,6 +1872,82 @@ export default function Health({
       target?.scrollIntoView({ block: "nearest" });
     });
   }
+  const summaryCards = {
+    issues: (
+      <>
+        <button
+          type="button"
+          onClick={() =>
+            onDestination(
+              healthDestinations.find((d) => d.target === "issues") ?? null,
+            )
+          }
+        >
+          <CircleAlert />
+          Error events
+        </button>
+        <b>{data.issues.reduce((sum, i) => sum + i.count, 0)}</b>
+        <small>{data.issues.length} issue groups</small>
+      </>
+    ),
+    services: (
+      <>
+        <button
+          aria-expanded={details === "services"}
+          aria-label="Checkout p95 and service timing"
+          disabled={!detail.services.routes.length}
+          onClick={() =>
+            showDetails(details === "services" ? null : "services")
+          }
+        >
+          <Clock3 />
+          Checkout p95
+        </button>
+        <b>{http ? http.p95 + " ms" : "Unknown"}</b>
+        <small>{http?.count ?? 0} HTTP spans</small>
+      </>
+    ),
+    uptime: (
+      <>
+        <button
+          aria-expanded={details === "uptime"}
+          disabled={!check}
+          onClick={() => showDetails(details === "uptime" ? null : "uptime")}
+        >
+          <Activity />
+          Uptime checks
+        </button>
+        <b>
+          {check
+            ? ((1 - check.failed / check.total) * 100).toFixed(1) + "%"
+            : "Unknown"}
+        </b>
+        <small>
+          {check?.recovered
+            ? "Recovered " + age(check.recovered)
+            : check
+              ? check.failed + " failed of " + check.total
+              : "No checks"}
+        </small>
+      </>
+    ),
+    job: (
+      <>
+        <button
+          aria-expanded={details === "job"}
+          disabled={!job}
+          onClick={() => showDetails(details === "job" ? null : "job")}
+        >
+          <RotateCcw />
+          Receipt worker
+        </button>
+        <b data-failed={job && !job.ok}>
+          {job ? (job.ok ? "Passed" : "Failed") : "Unknown"}
+        </b>
+        <small>{job ? "Last run " + age(job.last) : "No check-ins"}</small>
+      </>
+    ),
+  };
   return (
     <section
       id="app-health"
@@ -1922,7 +2002,7 @@ export default function Health({
           </span>
         )}
       </div>
-      <HealthShortcuts open={onDestination} />
+      <HealthShortcuts cards={cards} arrange={arrange} open={onDestination} />
       {unavailable && <p role="status">{unavailable}</p>}
       <ReportingStatus
         key={environment + release}
@@ -1951,71 +2031,13 @@ export default function Health({
         </div>
       ) : (
         <>
-          <div className="ah-stats panel">
-            <div>
-              <span>
-                <CircleAlert />
-                Error events
-              </span>
-              <b>{data.issues.reduce((sum, i) => sum + i.count, 0)}</b>
-              <small>{data.issues.length} issue groups</small>
+          {cards.length > 0 && (
+            <div className="ah-stats panel" data-count={cards.length}>
+              {cards.map((id) => (
+                <div key={id}>{summaryCards[id]}</div>
+              ))}
             </div>
-            <div>
-              <button
-                aria-expanded={details === "services"}
-                aria-label="Checkout p95 and service timing"
-                disabled={!detail.services.routes.length}
-                onClick={() =>
-                  showDetails(details === "services" ? null : "services")
-                }
-              >
-                <Clock3 />
-                Checkout p95
-              </button>
-              <b>{http ? http.p95 + " ms" : "Unknown"}</b>
-              <small>{http?.count ?? 0} HTTP spans</small>
-            </div>
-            <div>
-              <button
-                aria-expanded={details === "uptime"}
-                disabled={!check}
-                onClick={() =>
-                  showDetails(details === "uptime" ? null : "uptime")
-                }
-              >
-                <Activity />
-                Uptime checks
-              </button>
-              <b>
-                {check
-                  ? ((1 - check.failed / check.total) * 100).toFixed(1) + "%"
-                  : "Unknown"}
-              </b>
-              <small>
-                {check?.recovered
-                  ? "Recovered " + age(check.recovered)
-                  : check
-                    ? check.failed + " failed of " + check.total
-                    : "No checks"}
-              </small>
-            </div>
-            <div>
-              <button
-                aria-expanded={details === "job"}
-                disabled={!job}
-                onClick={() => showDetails(details === "job" ? null : "job")}
-              >
-                <RotateCcw />
-                Receipt worker
-              </button>
-              <b data-failed={job && !job.ok}>
-                {job ? (job.ok ? "Passed" : "Failed") : "Unknown"}
-              </b>
-              <small>
-                {job ? "Last run " + age(job.last) : "No check-ins"}
-              </small>
-            </div>
-          </div>
+          )}
           {details === "services" && (
             <ServiceSummary
               related={related}
