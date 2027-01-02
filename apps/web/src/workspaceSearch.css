@@ -128,3 +128,22 @@
 .workspace-results button.result {
   scroll-margin-block: 20px;
 }
+.queue .toolbar {
+  flex-wrap: wrap;
+}
+.assignment-undo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 0 14px;
+  background: var(--soft);
+  color: var(--body);
+  font-size: 13px;
+}
+.assignment-undo button {
+  min-height: 44px;
+  padding-inline: 8px;
+  color: var(--link);
+  font-weight: 600;
+}

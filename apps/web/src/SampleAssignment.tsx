@@ -4,9 +4,30 @@ import { Tip } from "./Primitives";
 import type { Incident } from "./data";
 type Assignments = {
   mine: ReadonlySet<string>;
-  toggle: (item: Incident, origin: HTMLButtonElement) => void;
+  last: Incident | null;
+  toggle: (item: Incident, origin: HTMLButtonElement, undo?: boolean) => void;
 };
 export const SampleOwners = createContext<Assignments | null>(null);
+export function AssignmentUndo() {
+  const owners = useContext(SampleOwners);
+  const item = owners?.last;
+  if (!owners || !item) return null;
+  return (
+    <div className="assignment-undo">
+      <span>
+        {item.id} ·{" "}
+        {owners.mine.has(item.id) ? "Assigned to you" : "Unassigned"}
+      </span>
+      <button
+        type="button"
+        aria-label={"Undo assignment change for " + item.id}
+        onClick={(e) => owners.toggle(item, e.currentTarget, true)}
+      >
+        Undo
+      </button>
+    </div>
+  );
+}
 export function SampleAssignment({
   item,
   compact = false,
@@ -24,6 +45,7 @@ export function SampleAssignment({
       <button
         type="button"
         className="sample-owner"
+        data-incident={item.id}
         data-compact={compact}
         aria-label={label + " · " + item.id + " · " + item.title}
         aria-pressed={mine}

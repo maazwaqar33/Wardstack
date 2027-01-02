@@ -7,6 +7,7 @@ import {
 import { incidents, assets, severity, type Asset, type Incident } from "./data";
 import { statusOf, type CaseLog, type CaseState } from "./CaseActions";
 import "./workspaceSearch.css";
+import { AssignmentUndo } from "./SampleAssignment";
 
 type Item = Incident | Asset | HealthDestination;
 const groups = ["All", "Incidents", "Assets", "App health"] as const;
@@ -241,6 +242,7 @@ export function WorkspaceSearch({
           )}
         </div>
       )}
+      {(group === "All" || group === "Incidents") && <AssignmentUndo />}
       <p role="status">
         {items.length
           ? start +

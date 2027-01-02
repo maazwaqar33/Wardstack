@@ -22,11 +22,18 @@ import {
 import { Tip } from "./Primitives";
 import { changeLabel, lowCapacity } from "./Inventory";
 import { Badge, IncidentRows } from "./Rows";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { AssignmentUndo, SampleOwners } from "./SampleAssignment";
 import { EventTimeline } from "./EventTimeline";
 import { timelineExamples } from "./timelineExamples";
 import { activeCase, statusOf, type Update, type CaseLog } from "./CaseActions";
-export type View = { filter: string; status: string; q: string; index: number };
+export type View = {
+  filter: string;
+  status: string;
+  q: string;
+  index: number;
+  owner?: "Yours" | "Unassigned";
+};
 const primaryViews = ["Active", "In review", "Blocked", "Closed"];
 const assetViews = ["All", "Low capacity", ...coverage, "CPU changes"];
 const warnings = new Map(
@@ -66,7 +73,8 @@ export default function Explorer({
     hosts = page === "Assets";
   const [more, setMore] = useState(false);
   const [timeline, setTimeline] = useState(false);
-  const { filter, status, q, index } = view;
+  const owners = useContext(SampleOwners);
+  const { filter, status, q, index, owner } = view;
   const specific = cases && !primaryViews.includes(status);
   const query = q.trim().toLowerCase();
   function update(values: Partial<View>) {
@@ -75,6 +83,7 @@ export default function Explorer({
   const matches = incidents.filter(
     (i) =>
       (!filter || i.level === filter) &&
+      (!owner || owners?.mine.has(i.id) === (owner === "Yours")) &&
       [i.title, i.id, i.asset, i.source]
         .join(" ")
         .toLowerCase()
@@ -130,10 +139,12 @@ export default function Explorer({
     update(
       hosts ? { filter: value === "All" ? "" : value } : { status: value },
     );
-  const hasFilters = Boolean((cases && filter) || specific);
-  const filterLabel = [specific && status, filter].filter(Boolean).join(" · ");
+  const hasFilters = Boolean((cases && (filter || owner)) || specific);
+  const filterLabel = [specific && status, filter, owner]
+    .filter(Boolean)
+    .join(" · ");
   const emptyMessage =
-    !cases || query || filter
+    !cases || query || filter || owner
       ? "No matching results"
       : status === "In review"
         ? "No incidents in review"
@@ -146,10 +157,10 @@ export default function Explorer({
   const start = current * pageSize;
   const items = list.slice(start, start + pageSize);
   function reset() {
-    update({ status: "Active", q: "", filter: "" });
+    update({ status: "Active", q: "", filter: "", owner: undefined });
   }
   function label(v: View) {
-    return [v.status, v.filter, v.q.trim() && "“" + v.q.trim() + "”"]
+    return [v.status, v.filter, v.owner, v.q.trim() && "“" + v.q.trim() + "”"]
       .filter(Boolean)
       .join(" · ");
   }
@@ -262,7 +273,11 @@ export default function Explorer({
               <span className="exact-status">{status}</span>
             )}
             <span className={!more && specific ? "mobile-filter" : undefined}>
-              {!more && cases && filter ? filter : "Filters"}
+              {more
+                ? "Filters"
+                : filter && owner
+                  ? "2 filters"
+                  : filter || owner || "Filters"}
             </span>
           </button>
         )}
@@ -300,6 +315,21 @@ export default function Explorer({
               <option key={s}>{s}</option>
             ))}
           </select>
+          {owners && (
+            <select
+              aria-label="Filter by owner"
+              value={owner ?? ""}
+              onChange={(e) =>
+                update({
+                  owner: (e.target.value as View["owner"]) || undefined,
+                })
+              }
+            >
+              <option value="">All owners</option>
+              <option>Yours</option>
+              <option>Unassigned</option>
+            </select>
+          )}
           <button
             className="save-filter"
             disabled={currentSaved}
@@ -335,13 +365,16 @@ export default function Explorer({
           ))}
         </div>
       )}
+      {cases && <AssignmentUndo />}
       {!items.length ? (
         <div className="empty">
           <SearchX />
           <h2>{emptyMessage}</h2>
           <button
             className="primary"
-            onClick={() => update({ status: "All", q: "", filter: "" })}
+            onClick={() =>
+              update({ status: "All", q: "", filter: "", owner: undefined })
+            }
           >
             {cases ? "Show all cases" : "Clear filters"}
           </button>

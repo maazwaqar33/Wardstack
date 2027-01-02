@@ -155,6 +155,10 @@ function App() {
             )
             .map((v) => ({
               ...v,
+              owner:
+                v.owner === "Yours" || v.owner === "Unassigned"
+                  ? v.owner
+                  : undefined,
               status:
                 v.status === "Investigating"
                   ? "In review"
@@ -232,19 +236,30 @@ function App() {
   const [announcement, announce] = useState("");
   const [log, setLog] = useState<CaseLog>({});
   const [mine, setMine] = useState<ReadonlySet<string>>(new Set());
-  function toggleAssignment(item: Incident, origin: HTMLButtonElement) {
+  const [lastAssignment, setLastAssignment] = useState<Incident | null>(null);
+  function toggleAssignment(
+    item: Incident,
+    origin: HTMLButtonElement,
+    undo = false,
+  ) {
+    const region = origin.closest(".workspace-results, #cases");
     const next = new Set(mine);
     if (next.has(item.id)) next.delete(item.id);
     else next.add(item.id);
     setMine(next);
+    setLastAssignment(undo ? null : item);
     announce(
       item.id + (next.has(item.id) ? " assigned to you" : " unassigned"),
     );
     requestAnimationFrame(() => {
-      if (!origin.isConnected)
-        document
-          .querySelector<HTMLInputElement>(".workspace-results input")
-          ?.focus();
+      if (!origin.isConnected && region?.isConnected) {
+        const target = region.querySelector<HTMLButtonElement>(
+          undo
+            ? `.sample-owner[data-incident="${CSS.escape(item.id)}"]`
+            : ".assignment-undo button",
+        );
+        (target ?? region.querySelector<HTMLInputElement>("input"))?.focus();
+      }
     });
   }
   const delivery = useSampleDelivery(
@@ -839,7 +854,9 @@ function App() {
     </div>
   );
   return (
-    <SampleOwners.Provider value={{ mine, toggle: toggleAssignment }}>
+    <SampleOwners.Provider
+      value={{ mine, last: lastAssignment, toggle: toggleAssignment }}
+    >
       <a className="skip" href="#content">
         Skip to content
       </a>

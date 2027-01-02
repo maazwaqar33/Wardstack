@@ -86,6 +86,14 @@ In **Search workspace → Incidents**, combine **Decision**, **Owner** and **Sev
 
 Use the person icon in the overview or **Assign to me** on a result or in details. Choose the selected control again to remove the assignment. Starting a review leaves ownership unchanged. The same sample assignments appear on related incidents and notifications. A reload clears assignments. These controls have no connection to live owner permissions or App health issue assignments.
 
+## Overview ownership filters and assignment undo
+
+In **Incidents → Filters**, choose **Yours** or **Unassigned** with any decision, severity and search text. The status counts follow these criteria. **Save filter** adds a shortcut that returns to the first matching page. Clear filters to return to Active, or choose **Show all cases** from an empty result to include closed cases.
+
+After assigning or releasing a sample incident, **Undo** in the overview or workspace incident results reverses the most recent ownership change. The incident ID identifies the affected case even when it drops out of the list. Undo leaves decisions and other owners unchanged.
+
+Saved filters use tab session storage when available. Reloading resets sample assignments and undo, so a saved **Yours** filter may start empty. No ownership change is sent to a service.
+
 ## Interface conventions
 
 Use the same workspace navigation, summary totals, list header, typography and focus styles for new views. Place the list beneath the charts with its most useful filters in the header. Keep secondary controls under **Filters**. Use the shared decision dropdown for each incident. Pair each action color with an icon and a text label. Keep the row stable while the menu is open. Show the incident name, ID and asset in a confirmation dialog for resolution and dismissal. Use the shared details panel for evidence and history. Preserve keyboard access, mobile controls and the originating list when opening and closing details.
