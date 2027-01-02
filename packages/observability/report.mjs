@@ -1,16 +1,22 @@
 // One project/environment per invocation. No network, files or long-lived state.
 import { decode, report, reliability } from "./index.ts";
 import { diagnostics, vitalReport } from "./diagnostics.ts";
+import { profileReport } from "./profileComparison.ts";
 
 async function readBatch() {
   const scheduled = process.argv[2] === "--reliability";
   const detailed = process.argv[2] === "--diagnostics";
   const vitals = process.argv[2] === "--vitals";
-  const configured = scheduled || detailed || vitals;
+  const profiles = process.argv[2] === "--profiles";
+  const configured = scheduled || detailed || vitals || profiles;
   if (process.argv.length !== (configured ? 3 : 2)) throw Error();
   let policy;
   const limit = () =>
-    configured && policy === undefined ? (detailed ? 32768 : 16384) : 2048;
+    configured && policy === undefined
+      ? detailed || profiles
+        ? 32768
+        : 16384
+      : 2048;
   const rows = [];
   let pending = "";
   let bytes = 0;
@@ -32,6 +38,7 @@ async function readBatch() {
     }
   }
   if (pending) throw Error();
+  if (profiles) return profileReport(policy, rows);
   if (vitals) return vitalReport(policy, rows);
   if (detailed)
     return { ...report(rows), diagnostics: diagnostics(rows, policy) };

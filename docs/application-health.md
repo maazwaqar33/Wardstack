@@ -530,6 +530,18 @@ In **Compare releases → CPU self time**, select an underlined value for either
 
 The list uses the selected operation, runtime, mode, release and reviewed alias. The dialog shows up to 25 spans in time order. Missing and zero contributions have no link. A continuous profile has no linked trace. Closing the dialog returns focus to the originating value. This sample navigation makes no request and changes no issue state.
 
+## Offline profile comparison
+
+Run `node packages/observability/report.mjs --profiles < "$PRIVATE_BATCH"` on the trusted operator host with Node 24. Input starts with a compact policy line and continues with compact profile events, one per line with a final newline. For example, these two release books align a reviewed function whose numeric identifier changed.
+
+```json
+{"window":{"project":1,"environment":"staging","from":1798416000000,"to":1798502400000,"books":[{"runtime":"node","release":"1.0.0","symbols":[[41,"priceOrder"]],"logs":[]},{"runtime":"node","release":"1.1.0","symbols":[[73,"priceOrder"]],"logs":[]}]},"comparison":{"baseline":"1.0.0","candidate":"1.1.0","runtime":"node","mode":"transaction","operation":1,"minimumSamples":100}}
+```
+
+Supply exactly one book per release, empty log lists and no source locations. Use 1 to 1,000,000 as the minimum sample count for each release. The selected runtime, operation, mode, scope, window and two releases apply to every row. The reader rejects mixed batches, extra policy fields and repeated JSON keys. Limits are 4 MiB total, 32,768 policy characters, 2,048 characters per event, 10,000 events and 50,000 frame references. Keep inputs and reports private.
+
+Output includes [self time by release](#cpu-self-time-by-release), sample counts, sampling intervals, unmapped weights and the number of comparable functions. Unavailable comparisons have null differences. Function aliases and deployment scope remain visible. Raw stacks, trace identifiers, individual events and span details are excluded. Review sampling coverage before interpreting a change.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
