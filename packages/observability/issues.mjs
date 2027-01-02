@@ -181,16 +181,22 @@ export function issueLedger(db, key, scope, seal, unseal) {
   function assign(selection, actor, assignee) {
     if (!alias(actor) || (assignee !== null && !alias(assignee))) throw invalid;
     const groups = selectedGroups(selection);
+    const previous = [];
     const items = groups.map((issue) => {
       const changed = issue.assignee !== assignee;
       if (changed) {
+        previous.push({
+          id: issue.id,
+          owner: issue.assignee,
+          version: issue.version + 1,
+        });
         issue.assignee = assignee;
         log(issue, "assign", actor, assignee);
         save(issue);
       }
       return { id: issue.id, version: issue.version, changed };
     });
-    return { changed: items.filter((row) => row.changed).length, items };
+    return { changed: previous.length, items, previous };
   }
 
   function list(after) {
@@ -275,5 +281,44 @@ export function issueLedger(db, key, scope, seal, unseal) {
     return { version, next, counts };
   }
 
-  return { observe, decide, list, query, workloadPage, assign };
+  function restoreAssignment(previous, actor, assignee, expires) {
+    if (
+      !alias(actor) ||
+      !Number.isSafeInteger(expires) ||
+      Date.now() >= expires
+    )
+      throw invalid;
+    const groups = selectedGroups(
+      previous.map(({ id, version }) => ({ id, version })),
+    );
+    const items = groups.map((issue, i) => {
+      const last = issue.history.at(-1);
+      const { owner } = previous[i];
+      if (
+        !last ||
+        last.action !== "assign" ||
+        last.actor !== actor ||
+        issue.assignee !== assignee ||
+        last.value !== assignee ||
+        owner === assignee ||
+        (owner !== null && !alias(owner))
+      )
+        throw invalid;
+      issue.assignee = owner;
+      log(issue, "assignment_restored", actor, owner);
+      save(issue);
+      return { id: issue.id, version: issue.version, changed: true };
+    });
+    return { changed: items.length, items };
+  }
+
+  return {
+    observe,
+    decide,
+    list,
+    query,
+    workloadPage,
+    assign,
+    restoreAssignment,
+  };
 }

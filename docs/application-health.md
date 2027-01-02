@@ -847,6 +847,12 @@ From a [filtered page](#filtered-inbox-pages), select 1–25 distinct open group
 
 The journal checks every group in a single transaction. A missing, resolved, merged or stale group rejects the batch. A successful result includes **changed** and **items** in selection order with ID, resulting version and a change flag. Unchanged groups keep their version. Every changed group records the acting reviewer and the new owner. If the result is uncertain, refresh the list and inspect history before making another decision.
 
+## Undo inbox assignment
+
+Keep the result object from [batch assignment](#batch-inbox-assignment) in the trusted host. To reverse it, pass that exact object to `await inbox.undoAssignment(receipt)` on the same open inbox. Do not serialize it or send it to a client. A new batch that changes ownership supersedes the previous undo. Closing the inbox, using undo or waiting five minutes ends the opportunity.
+
+The host stores the previous assignments separately from the result object. Undo checks current read access, the original actor, assignment permission for each prior owner including unassigned, and each affected group's resulting version and latest decision. An intervening observation or decision on any changed group blocks the entire restore. Successful undo appends `assignment_restored` and advances versions. After an uncertain result, re-read the affected groups before acting again.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

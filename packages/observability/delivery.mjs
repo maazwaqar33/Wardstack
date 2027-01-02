@@ -95,6 +95,13 @@ export async function openInbox(options, authorize, access = {}) {
   const policy = snapshot(options.policy);
   const reviewer = (action) => grant(() => authorize?.(action, policy));
   const db = await journal({ ...options, policy }, "receiver");
+  let changing = false,
+    lastAssignment = null,
+    expiry;
+  function forgetAssignment() {
+    clearTimeout(expiry);
+    lastAssignment = null;
+  }
   let summarizing = false;
   let stored = 0,
     duplicates = 0,
@@ -172,10 +179,64 @@ export async function openInbox(options, authorize, access = {}) {
         (!Number.isSafeInteger(assignee) || assignee < 1 || assignee > 65535)
       )
         throw unavailable();
-      const actor = reviewer("read");
-      if (grant(() => authorize?.("assign", policy, assignee)) !== actor)
+      if (changing) throw unavailable();
+      changing = true;
+      try {
+        const actor = reviewer("read");
+        if (grant(() => authorize?.("assign", policy, assignee)) !== actor)
+          throw unavailable();
+        const { items, changed, previous } = await db.send("assignIssues", {
+          selection,
+          actor,
+          assignee,
+        });
+        const receipt = { items, changed };
+        if (changed && db.available()) {
+          forgetAssignment();
+          lastAssignment = {
+            actor,
+            receipt,
+            previous,
+            assignee,
+            expires: Date.now() + 300000,
+          };
+          expiry = setTimeout(forgetAssignment, 300000);
+          expiry.unref();
+        }
+        return receipt;
+      } finally {
+        changing = false;
+      }
+    },
+    async undoAssignment(receipt) {
+      const prior = lastAssignment;
+      if (
+        changing ||
+        !prior ||
+        prior.receipt !== receipt ||
+        Date.now() >= prior.expires
+      )
         throw unavailable();
-      return db.send("assignIssues", { selection, actor, assignee });
+      changing = true;
+      try {
+        const actor = reviewer("read");
+        if (actor !== prior.actor) throw unavailable();
+        for (const owner of new Set(prior.previous.map((item) => item.owner))) {
+          if (grant(() => authorize?.("assign", policy, owner)) !== actor)
+            throw unavailable();
+        }
+        if (prior !== lastAssignment || Date.now() >= prior.expires)
+          throw unavailable();
+        forgetAssignment();
+        return await db.send("restoreAssignment", {
+          actor,
+          selection: prior.previous,
+          assignee: prior.assignee,
+          expires: prior.expires,
+        });
+      } finally {
+        changing = false;
+      }
     },
     async decide({ id, version, action, value, targetVersion }) {
       if (
@@ -224,7 +285,10 @@ export async function openInbox(options, authorize, access = {}) {
       limited,
       available: db.available(),
     }),
-    close: db.close,
+    close() {
+      forgetAssignment();
+      return db.close();
+    },
   };
 }
 

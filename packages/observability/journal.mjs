@@ -172,6 +172,7 @@ function handle({
   expected,
   selection,
   assignee,
+  expires,
 }) {
   if (op === "close") {
     db.close();
@@ -223,6 +224,10 @@ function handle({
     if (op === "queryIssues") return issues.query(filters, actor);
     if (op === "assignIssues")
       return transaction(() => issues.assign(selection, actor, assignee));
+    if (op === "restoreAssignment")
+      return transaction(() =>
+        issues.restoreAssignment(selection, actor, assignee, expires),
+      );
     if (op === "decide") return transaction(() => issues.decide(decision));
     if (op === "read" && Number.isSafeInteger(after) && after >= 0)
       return db
