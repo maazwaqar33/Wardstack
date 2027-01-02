@@ -1,0 +1,57 @@
+.workspace-results {
+  min-width: 0;
+}
+.workspace-results .field {
+  margin-bottom: 10px;
+}
+.workspace-groups,
+.workspace-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.workspace-groups button,
+.workspace-pages button,
+.workspace-reset,
+.workspace-pages select {
+  min-height: 44px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  color: var(--link);
+  font-size: 13px;
+  font-weight: 600;
+}
+.workspace-pages {
+  justify-content: space-between;
+  margin-top: 12px;
+}
+.workspace-pages select {
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.workspace-pages button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.workspace-groups button {
+  color: var(--body);
+}
+.workspace-groups button[aria-pressed="true"] {
+  color: var(--link);
+  background: var(--soft);
+}
+.workspace-results p[role="status"] {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 8px 0;
+}
+.workspace-results .result small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.workspace-results button.result {
+  scroll-margin-block: 20px;
+}

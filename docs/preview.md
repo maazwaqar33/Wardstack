@@ -68,6 +68,12 @@ To try [direct lookup](notifications.md#delivery-lookup-by-incident-id), start o
 
 These examples are independent of the INC-1048 retry timer. They make no delivery or owner API requests. Sample event IDs are local to this example.
 
+## Workspace search navigation
+
+Open **Search workspace** with Ctrl K or ⌘ K. Combine terms for an incident number, title, severity, source or asset. Assets also match their reporting state. Each result must match every term. Choose **Incidents** or **Assets** to narrow the list. The counts reflect all matches.
+
+Each page shows up to ten results. Enter in the search box opens the first result on that page. Down Arrow moves to the first title. Up and Down move between titles across pages. Home and End on a title jump to the first and last matches. Tab reaches the separate incident decisions. The panel’s back button returns from details to the same result. Closing the panel ends this search.
+
 ## Interface conventions
 
 Use the same workspace navigation, summary totals, list header, typography and focus styles for new views. Place the list beneath the charts with its most useful filters in the header. Keep secondary controls under **Filters**. Use the shared decision dropdown for each incident. Pair each action color with an icon and a text label. Keep the row stable while the menu is open. Show the incident name, ID and asset in a confirmation dialog for resolution and dismissal. Use the shared details panel for evidence and history. Preserve keyboard access, mobile controls and the originating list when opening and closing details.
@@ -77,8 +83,8 @@ Use the same workspace navigation, summary totals, list header, typography and f
 | Keyboard shortcut | Action |
 | --- | --- |
 | Ctrl K or ⌘ K | Search the sample workspace |
-| Ctrl / or ⌘ / | Focus search in the current list |
-| Enter in search | Open the first matching incident or asset |
+| Ctrl / or ⌘ / | Focus the current list search, including Find issues in App health |
+| Enter in workspace search | Open the first result on the current page |
 | Enter or Down Arrow on a decision | Open the dropdown. Use Up and Down to select an action, then press Enter. |
 | R on an Open or Blocked decision | Start or resume review from the focused button or its open menu |
 | Ctrl Z or ⌘ Z on a newly started review | Undo the review while its decision control has focus |

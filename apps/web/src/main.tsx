@@ -67,6 +67,7 @@ import "./style.css";
 import "./responsive.css";
 import "./review.css";
 import Explorer, { type View } from "./Explorer";
+import { WorkspaceSearch, initialSearch } from "./WorkspaceSearch";
 
 const Health = lazy(() => import("./Health"));
 
@@ -203,7 +204,7 @@ function App() {
   const [panel, setPanel] = useState<Panel>(() =>
     location.hash === "#delivery" ? "alerts" : null,
   );
-  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
   const [reload, setReload] = useState(0);
@@ -310,7 +311,7 @@ function App() {
       rowIndex.current = Array.from(
         document.querySelectorAll(".case-open"),
       ).indexOf(trigger.current);
-      setQuery("");
+      setSearch(initialSearch);
       setTrail([]);
     } else {
       const index = trail.indexOf(next);
@@ -387,17 +388,22 @@ function App() {
   }
   useEffect(() => {
     function keys(e: KeyboardEvent) {
-      if (document.querySelector(".decision-popup,[role=menu]")) return;
+      if (document.querySelector(".decision-popup,[role=menu],[role=dialog]"))
+        return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (!panel && !empty && !disconnected) show("search");
       } else if (!panel && (e.ctrlKey || e.metaKey) && e.key === "/") {
         e.preventDefault();
         const root = document.getElementById(
-          page === "Incidents" ? "cases" : "records",
+          page === "Incidents"
+            ? "cases"
+            : page === "App health"
+              ? "app-health"
+              : "records",
         );
         const field = root?.querySelector<HTMLInputElement>(
-          ".list-search input, .event-controls input",
+          ".list-search input, .event-controls input, .issue-filters input[type=search]",
         );
         field?.focus();
         field?.select();
@@ -406,13 +412,6 @@ function App() {
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
   }, [panel, empty, disconnected, page]);
-  const results = [...incidents, ...assets]
-    .filter((v) =>
-      ("title" in v ? [v.id, v.title, v.asset].join(" ") : v.name)
-        .toLowerCase()
-        .includes(query.toLowerCase().trim()),
-    )
-    .slice(0, 7);
   const sidebar = (
     <>
       <div className="brand">
@@ -478,14 +477,15 @@ function App() {
           settings: "Preview settings",
           search: "Search workspace",
         }[panel ?? "menu"];
-  function linkedCase(item: Incident) {
+  function linkedCase(item: Incident, activate?: () => void) {
     const history = log[item.id] ?? [];
     return (
       <div className="linked-case" key={item.id}>
-        <button className="result" onClick={() => show(item)}>
+        <button className="result" onClick={activate ?? (() => show(item))}>
           <span>
             {item.title}
             <small>
+              {activate && item.id + " · "}
               {item.asset} · {item.age} ago
             </small>
           </span>
@@ -565,7 +565,7 @@ function App() {
         <Inventory key={item.name} history={item.inventory} sample />
         <h3>Related incidents</h3>
         {related.length ? (
-          related.map(linkedCase)
+          related.map((item) => linkedCase(item))
         ) : (
           <p>No linked incidents in this sample.</p>
         )}
@@ -580,35 +580,12 @@ function App() {
         return sidebar;
       case "search":
         return (
-          <>
-            <label className="field">
-              <Search size={18} />
-              <input
-                autoFocus
-                aria-label="Search workspace"
-                placeholder="Find an incident or asset…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && results.length) show(results[0]);
-                }}
-              />
-            </label>
-            {results.map((r) =>
-              "id" in r ? (
-                linkedCase(r)
-              ) : (
-                <button className="result" key={r.name} onClick={() => show(r)}>
-                  <Server />
-                  {r.name}
-                  <ChevronRight />
-                </button>
-              ),
-            )}
-            {!results.length && (
-              <p role="status">No matching incidents or assets.</p>
-            )}
-          </>
+          <WorkspaceSearch
+            state={search}
+            change={setSearch}
+            open={(item) => show(item)}
+            renderCase={(item, activate) => linkedCase(item, activate)}
+          />
         );
       case "settings":
         return (
@@ -693,7 +670,7 @@ function App() {
             {location.hash === "#delivery" && <DeliveryExamples preview />}
             {delivery.card}
             {location.hash !== "#delivery" && <DeliveryExamples />}
-            {incidents.slice(0, 2).map(linkedCase)}
+            {incidents.slice(0, 2).map((item) => linkedCase(item))}
             <button className="primary" onClick={() => setSeen(!seen)}>
               {seen ? "Mark unread" : "Mark all read"}
             </button>
