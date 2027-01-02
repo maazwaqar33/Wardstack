@@ -341,6 +341,25 @@
   padding-inline-start: 20px;
   line-height: 1.7;
 }
+.service-delivery {
+  border-top: 1px solid var(--border);
+  margin-top: 8px;
+}
+.service-delivery label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 44px;
+}
+.service-delivery select {
+  max-width: 100%;
+  padding: 8px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
 .ah-route .ah-rule {
   font-weight: 600;
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ServiceDelivery } from "./ServiceDelivery";
 import {
   serviceVerdict,
   serviceAlerts,
@@ -324,6 +325,17 @@ export function ServiceSummary({
                 {changes.length > 8 && (
                   <small>Showing the last eight changes.</small>
                 )}
+                <ServiceDelivery
+                  key={[
+                    release,
+                    data.from,
+                    data.to,
+                    filters.latency,
+                    filters.failure,
+                    filters.minimum,
+                  ].join("/")}
+                  changes={changes}
+                />
               </details>
             </div>
           </article>

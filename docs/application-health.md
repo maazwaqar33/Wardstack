@@ -609,6 +609,14 @@ In [Service timing](#saved-service-views-and-alert-previews), expand **Alert his
 
 [Service diagnostics](../packages/observability/diagnostics.ts) groups spans by completion time into complete 30-minute intervals ending at the exclusive report boundary. A partial first interval is omitted from alert history. [Rule evaluation](../packages/observability/serviceAlerts.ts) checks nearest-rank p95 and failures independently. Each needs two consecutive qualifying windows at or above the threshold to open, then two below it to recover. Missing intervals or too few samples break that metric’s streak and leave its state unchanged. Only known outcomes count toward failures. No state persists or triggers delivery.
 
+## Service delivery rehearsal
+
+Expand **Simulate delivery** under a path’s [alert history](#service-alert-history). Replay the current changes against one fictional route. Route 1 accepts each notice immediately. Route 2 accepts the second attempt. Route 3 fails both attempts. An opening must succeed before its corresponding recovery can be delivered. A failed opening withholds that recovery without attempting it.
+
+Select **Replay the same changes twice** to see how duplicate openings and recoveries are counted without additional delivery attempts. **Use example cycle** supplies two slow and two healthy windows to illustrate a complete episode. It runs automatically when the selected path has no changes and is labelled separately from the path data.
+
+The [preview](../packages/observability/serviceDelivery.ts) starts from scratch for each route and rule. It keeps only timing, metric, action and simulated outcomes for this view. It has no external recipients, queue, persistent delivery IDs or access to incident notifications.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
@@ -645,7 +653,7 @@ Reviewed 1 January 2027 against this guide and the current observability package
 | --- | --- | --- | --- |
 | C01 · Uptime and jobs | Approved operation, schedule, grace, duration, outcome and maintenance intervals. | Local [schedule editor](#uptime-and-job-schedule-controls) and [passive monitor evaluation](#evaluate-passive-schedules). Managed schedules and notification handoff remain open. | Simulate a missed check, planned maintenance, escalation and recovery. Distinguish unknown coverage. |
 | C02 · Search and dashboards | Scoped aggregates and validated filter definitions. Recheck access before each query. | Local [saved filters](#saved-service-views-and-alert-previews). Shared dashboards, query storage and export controls are open. | Switch deployments and confirm old data, cached counts and shortcuts disappear. |
-| C03 · Alerts and integrations | Bounded rule, approved destination alias and delivery result. No raw telemetry in notifications. | Local thresholds and routing decisions. Phase 1 incident delivery is separate. Application delivery and integrations are open. | Deduplicate repeated failures, simulate a failed route and verify one recovery alert. |
+| C03 · Alerts and integrations | Bounded rule, approved destination alias and delivery result. No raw telemetry in notifications. | [Sustained thresholds](#service-alert-history) and [delivery rehearsal](#service-delivery-rehearsal). Phase 1 incident delivery is separate. Application delivery and integrations are open. | Deduplicate repeated failures, simulate a failed route and verify one recovery alert. |
 | C04 · Administration | Membership, roles, scope, quotas and audit metadata. Restrict administrative changes to approved actors. | Open for application projects. Installation roles alone do not grant app data access. | Revoke one project, verify other scopes remain independent and review audit entries. |
 | C05 · Instrumentation health | Last accepted and attempted times, loss counters and explicit project status. | [Node delivery accounting](#adapter-health-and-measurement-readiness) and [deployment coverage](#deployment-reporting-coverage). Connected health reporting remains open. | Stop an adapter during normal traffic. Show missing signals independently of reported errors. |
 
