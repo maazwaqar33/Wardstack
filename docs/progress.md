@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current handoff · [2.26b, Shared session hours](#shared-session-hours--2-january-2027).** Next development item is 2.27a, distinguishing current, delayed, disconnected and never-configured application telemetry. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.27a, Application reporting status](#application-reporting-status--2-january-2027).** Next development item is 2.27b, opening project setup from a reporting row with its deployment fields prefilled. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -117,6 +117,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.25e · [Sampling coverage by release](application-health.md#sampling-coverage-by-release) | Implemented, acceptance pending | Review the share of published samples, omitted observations and simulated helper time beside continuous self time. |
 | 2.26a · [Affected sessions by issue](application-health.md#affected-sessions-by-issue) | Implemented, acceptance pending | Show aggregate session impact in the issue list and detail, with explicit gaps and minimum cohort handling. |
 | 2.26b · [Shared session hours](application-health.md#shared-session-hours) | Implemented, acceptance pending | Compare affected-session rates over hours with traffic on both releases and provide an aggregate-only report command. |
+| 2.27a · [Application reporting status](application-health.md#application-reporting-status) | Implemented, acceptance pending | Show per-deployment receipt freshness, pending setup, delay, explicit disconnection and unknown coverage. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -285,6 +286,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 2 January 2027 | `ui/accessible-incident-review` | [`13888ce`](https://github.com/maazwaqar33/Wardstack/commit/13888ce015f7f69f5e214375a8a70edeabcab2d0) → [`89c7373`](https://github.com/maazwaqar33/Wardstack/commit/89c7373c304dffbb2d33ce2b780a7deb068d6a5d) | [2.25e](#sampling-coverage-by-release--2-january-2027) Review the share of published samples, omitted observations and simulated helper time beside continuous self time. | Local diagnostics and sample web build only. Acceptance deferred. Next development item is 2.26a, estimating issue impact from approved aggregate affected-session counts without visitor identifiers. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`c056c82`](https://github.com/maazwaqar33/Wardstack/commit/c056c82d4e3e9d8f14ad36c6af04a4ab71a3f71a) → [`180533f`](https://github.com/maazwaqar33/Wardstack/commit/180533f871e06b5c5a4cc9a3bdf7e16d3e57d96e) | [2.26a](#affected-sessions-by-issue--2-january-2027) Show aggregate session impact in the issue list and detail, with explicit gaps and minimum cohort handling. | Local diagnostics and sample web build only. Acceptance deferred. Next development item is 2.26b, comparing issue impact over shared active hours and reporting it offline. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`1988f8d`](https://github.com/maazwaqar33/Wardstack/commit/1988f8d4537f74a16d677495ece4e6afa71451d7) → [`74a2a92`](https://github.com/maazwaqar33/Wardstack/commit/74a2a92b6c570fe0d93e596289cac5dd8ecd3f2c) | [2.26b](#shared-session-hours--2-january-2027) Compare affected-session rates over hours with traffic on both releases and provide an aggregate-only report command. | Local diagnostics and sample web build only. Acceptance deferred. Next development item is 2.27a, distinguishing current, delayed, disconnected and never-configured application telemetry. |
+| 2 January 2027 | `ui/accessible-incident-review` | [`a90e5ba`](https://github.com/maazwaqar33/Wardstack/commit/a90e5bac3770bd558f00f77072807ac7365d0c76) → [`bd315b9`](https://github.com/maazwaqar33/Wardstack/commit/bd315b9321ccfe16c33a6c59c307af131127a7b1) | [2.27a](#application-reporting-status--2-january-2027) Show per-deployment receipt freshness, pending setup, delay, explicit disconnection and unknown coverage. | Local diagnostics and sample web build only. Acceptance deferred. Next development item is 2.27b, opening project setup from a reporting row with its deployment fields prefilled. |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -594,6 +596,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Application reporting status · 2 January 2027
+
+Milestone 2.27a · Show per-deployment receipt freshness, pending setup, delay, explicit disconnection and unknown coverage. The status example uses a fixed receiver clock and ignores historical chart filters. During acceptance, cover stale evidence, duplicate services, first-report deadlines, clock boundaries and release filtering.
+
+Next development item is 2.27b, opening project setup from a reporting row with its deployment fields prefilled.
 
 ## Shared session hours · 2 January 2027
 
