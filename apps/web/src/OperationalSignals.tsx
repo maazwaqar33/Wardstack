@@ -82,6 +82,7 @@ function AdapterHealth({ now }: { now: number }) {
 }
 
 export function OperationalSignals({
+  errorRequest,
   library,
   related,
   report,
@@ -89,6 +90,7 @@ export function OperationalSignals({
   names,
   sampleTime,
 }: {
+  errorRequest: boolean;
   library: LogLibrary;
   report: ReturnType<typeof diagnostics>;
   related: RelatedIssues;
@@ -156,12 +158,17 @@ export function OperationalSignals({
       )}
       <div>
         <LogExplorer
+          errorRequest={errorRequest}
           library={library}
           report={report}
           names={names}
           related={related}
         />
-        <article>
+        <article
+          tabIndex={-1}
+          data-health="database"
+          aria-label="Database timing"
+        >
           <strong>Database timing</strong>
           <p>Slow at {data.thresholdMs} ms or more</p>
           {!data.database.length && <p>No database spans.</p>}

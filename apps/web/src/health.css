@@ -1175,3 +1175,9 @@
     border-left: 0;
   }
 }
+
+.ah-compare article[data-health]:focus {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+  scroll-margin-top: 5rem;
+}

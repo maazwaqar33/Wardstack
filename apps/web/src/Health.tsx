@@ -1759,20 +1759,24 @@ export default function Health({
             '[data-health="' + target + '"]',
           )
         : null;
-      if (section instanceof HTMLDetailsElement) section.open = true;
+      const owner = section?.closest("details");
+      if (owner) owner.open = true;
       if (!section)
         warn(
           title +
             " is unavailable for these filters. Check the environment, release and time period.",
         );
-      const focus =
-        section?.querySelector<HTMLElement>(
-          'summary, input[type="search"], h2',
-        ) ??
-        section ??
-        root.current;
+      const focus = section?.matches("article")
+        ? section
+        : (section?.querySelector<HTMLElement>(
+            'summary, input[type="search"], h2',
+          ) ??
+          section ??
+          root.current);
       focus?.focus({ preventScroll: true });
-      focus?.scrollIntoView({ block: "center" });
+      focus?.scrollIntoView({
+        block: section?.matches("article") ? "start" : "center",
+      });
       onDestination(null);
     });
     return () => cancelAnimationFrame(frame);
@@ -1903,7 +1907,7 @@ export default function Health({
   const summaryCards = {
     logs: (
       <>
-        <button type="button" onClick={() => showPanel("operations")}>
+        <button type="button" onClick={() => showPanel("log-errors")}>
           <ListFilter />
           Log errors
         </button>
@@ -1917,7 +1921,7 @@ export default function Health({
     ),
     database: (
       <>
-        <button type="button" onClick={() => showPanel("operations")}>
+        <button type="button" onClick={() => showPanel("database")}>
           <Database />
           Slow calls
         </button>
@@ -2200,6 +2204,7 @@ export default function Health({
             </section>
           )}
           <OperationalSignals
+            errorRequest={destinationRequest?.target === "log-errors"}
             library={{
               scope: [scopeWindow.project, environment, release, period].join(
                 "/",

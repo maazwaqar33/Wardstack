@@ -980,6 +980,10 @@ Under **Customize → Summary cards** add **Log errors**, **Slow calls** or **Ma
 
 Mapped coverage divides mapped frames by all supplied frames across the filtered releases, rounded down to a whole percent. Missing stacks are listed separately. **Unknown** means the card has no supplied observations for its denominator.
 
+## Direct operational navigation
+
+Open **Log errors** from a summary card, a pinned shortcut or workspace search to see error-level events in the current App health scope. **Restore log view** returns to the previous query and page. Saved views are unchanged. **Database timing** opens the database section inside Operations. Both destinations also work with their summary cards hidden.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

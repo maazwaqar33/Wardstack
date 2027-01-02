@@ -25,6 +25,16 @@ export const healthDestinations = [
     terms: "coded logs database slow calls adapter budgets",
   },
   {
+    target: "log-errors",
+    title: "Log errors",
+    terms: "coded logs error events filter severity",
+  },
+  {
+    target: "database",
+    title: "Database timing",
+    terms: "slow calls queries duration latency p95",
+  },
+  {
     target: "releases",
     title: "Compare releases",
     terms: "versions web vitals cpu profiles sessions",

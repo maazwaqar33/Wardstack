@@ -83,11 +83,13 @@ function describe(v: LogView) {
     .join(" · ");
 }
 export function LogExplorer({
+  errorRequest,
   library: { scope, saved, save },
   report,
   names,
   related,
 }: {
+  errorRequest: boolean;
   library: LogLibrary;
   report: Report;
   names: Record<number, string>;
@@ -120,6 +122,42 @@ export function LogExplorer({
     individual,
     search: search.trim(),
   };
+  function apply(v: LogView) {
+    setRelease(v.release);
+    setRuntime(v.runtime);
+    setLinkage(v.linkage);
+    view(v.individual);
+    chooseInterval(v.interval);
+    setThreshold(v.threshold);
+    setRequired(v.required);
+    filter(v.level);
+    find(v.search);
+    go(0);
+  }
+  const [previous, remember] = useState<{
+    filters: LogView;
+    page: number;
+  } | null>(null);
+  const [requested, setRequested] = useState(false);
+  if (requested !== errorRequest) {
+    setRequested(errorRequest);
+    if (errorRequest) {
+      if (!previous) remember({ filters: currentView, page });
+      apply({
+        scope,
+        level: "error",
+        individual: true,
+        release: "",
+        runtime: "",
+        linkage: "",
+        threshold: "",
+        required: 1,
+        interval: -1,
+        search: "",
+      });
+      say("Showing error logs for the selected deployment.");
+    }
+  }
   const views = saved.filter((v) => v.scope === scope);
   const selected = views.findIndex((v) =>
     Object.entries(currentView).every(
@@ -183,7 +221,26 @@ export function LogExplorer({
   const pages = Math.ceil(results.length / pageSize);
   const current = Math.max(0, Math.min(page, pages - 1));
   return (
-    <article onChangeCapture={() => say("")}>
+    <article
+      data-health="log-errors"
+      tabIndex={-1}
+      aria-label="Coded logs"
+      onChangeCapture={() => say("")}
+    >
+      {previous && (
+        <button
+          type="button"
+          className="ah-gap"
+          onClick={() => {
+            apply(previous.filters);
+            go(previous.page);
+            remember(null);
+            say("Log view restored.");
+          }}
+        >
+          Restore log view
+        </button>
+      )}
       <div className="ah-tools">
         <strong>Coded logs</strong>
         <select
@@ -279,16 +336,7 @@ export function LogExplorer({
             onChange={(e) => {
               const v = views[Number(e.target.value)];
               if (!v) return;
-              setRelease(v.release);
-              setRuntime(v.runtime);
-              setLinkage(v.linkage);
-              view(v.individual);
-              chooseInterval(v.interval);
-              setThreshold(v.threshold);
-              setRequired(v.required);
-              filter(v.level);
-              find(v.search);
-              go(0);
+              apply(v);
               say("Log view applied.");
             }}
           >
