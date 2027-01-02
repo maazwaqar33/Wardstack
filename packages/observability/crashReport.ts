@@ -134,6 +134,40 @@ function summarize(
   };
 }
 
+// Match by the same hour, never by array position. Exclusions are disjoint:
+// missing reports take precedence over unknown outcomes and zero traffic.
+function sharedHours(
+  baseline: string,
+  candidate: string,
+  grouped: Map<string, Map<number, Terminations>>,
+  policy: CrashWindow,
+) {
+  const left = grouped.get(baseline)!,
+    right = grouped.get(candidate)!;
+  const prior: Terminations[] = [],
+    current: Terminations[] = [];
+  const excluded = { missing: 0, unknown: 0, empty: 0 };
+  for (let start = policy.from; start < policy.to; start += hour) {
+    const a = left.get(start),
+      b = right.get(start);
+    if (!a || !b) excluded.missing++;
+    else if (a.unknown || b.unknown) excluded.unknown++;
+    else if (!a.total || !b.total) excluded.empty++;
+    else {
+      prior.push(a);
+      current.push(b);
+    }
+  }
+  const shared = prior.length;
+  const before = summarize(prior, shared, policy.minimum);
+  const after = summarize(current, shared, policy.minimum);
+  const changePoints =
+    after.ratio === null || before.ratio === null
+      ? null
+      : 100 * (after.ratio - before.ratio);
+  return { baseline, candidate, shared, excluded, before, after, changePoints };
+}
+
 export function crashReport(
   policy: CrashWindow,
   rows: readonly Terminations[],
@@ -145,5 +179,20 @@ export function crashReport(
     release,
     ...summarize(Array.from(slots.values()), hours, minimum),
   }));
-  return { project, service, runtime, environment, from, to, minimum, results };
+  const comparisons = policy.releases
+    .slice(1)
+    .map((candidate) =>
+      sharedHours(policy.releases[0], candidate, grouped, policy),
+    );
+  return {
+    project,
+    service,
+    runtime,
+    environment,
+    from,
+    to,
+    minimum,
+    results,
+    comparisons,
+  };
 }

@@ -894,6 +894,12 @@ Search for **Application crashes** or expand that panel in **App health**. The e
 
 The panel follows the release and period filters. Each row shows the start of the hour in local time. Counts describe [reported terminations](#application-termination-reports). An incomplete period still shows observed counts. Its rate stays unavailable.
 
+## Shared termination hours
+
+Under **Application crashes**, choose **All releases** in the application toolbar and expand **Shared hours**. The panel compares v2.8.0 with v2.7.3. The seven-day sample excludes two hours. Each release card still describes its full observation period.
+
+The [offline report](#application-termination-reports) treats the first release in the policy as the baseline. Each subsequent release gets its own comparison. The reader excludes an hour once if either side lacks a report, contains unknown outcomes or has no terminations, in that order. It divides confirmed crashes by observed terminations across retained hours on each side. The percentage-point change is candidate minus baseline and requires both totals to meet the minimum. Partial coverage can bias this comparison.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

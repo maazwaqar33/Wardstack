@@ -24,7 +24,7 @@ function sample(scope: DiagnosticWindow, version: string) {
     service: 7,
     runtime: "node" as const,
   };
-  const releases = version ? [version] : ["2.8.0", "2.7.3"];
+  const releases = version ? [version] : ["2.7.3", "2.8.0"];
   const policy: CrashWindow = {
     ...population,
     approved: true,
@@ -67,6 +67,45 @@ function time(start: number) {
     minute: "2-digit",
     timeZoneName: "short",
   });
+}
+function SharedHours({
+  comparison: c,
+}: {
+  comparison: ReturnType<typeof crashReport>["comparisons"][number];
+}) {
+  const { before, after, changePoints, shared, excluded } = c;
+  return (
+    <details className="ah-review">
+      <summary>
+        Shared hours · {shared} ·{" "}
+        {changePoints === null
+          ? "Insufficient evidence"
+          : (changePoints > 0 ? "+" : "") + changePoints.toFixed(2) + " pp"}
+      </summary>
+      <p>
+        Excluded hours · {excluded.missing} missing · {excluded.unknown} unknown
+        · {excluded.empty} without traffic
+      </p>
+      {(
+        [
+          [c.baseline, before],
+          [c.candidate, after],
+        ] as const
+      ).map(([release, summary]) => (
+        <p key={release}>
+          v{release} · {summary.crashes} crashes /{" "}
+          {summary.total.toLocaleString()} exits ·{" "}
+          {summary.ratio === null
+            ? summary.status
+            : (summary.ratio * 100).toFixed(2) + "%"}
+        </p>
+      ))}
+      <small>
+        Positive change means a higher crash rate in v{c.candidate}. Only paired
+        hours count.
+      </small>
+    </details>
+  );
 }
 export function CrashReview({
   scope,
@@ -143,6 +182,9 @@ export function CrashReview({
           </button>
         ))}
       </div>
+      {report.comparisons.map((comparison) => (
+        <SharedHours key={comparison.candidate} comparison={comparison} />
+      ))}
       <section className="check-history">
         <label className="ah-tools">
           v{selected} · Hourly evidence
