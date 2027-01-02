@@ -617,6 +617,20 @@ Select **Replay the same changes twice** to see how duplicate openings and recov
 
 The [preview](../packages/observability/serviceDelivery.ts) starts from scratch for each route and rule. It keeps only timing, metric, action and simulated outcomes for this view. It has no external recipients, queue, persistent delivery IDs or access to incident notifications.
 
+## Offline service alert report
+
+Use `node packages/observability/report.mjs --service-alerts < "$PRIVATE_BATCH"` in the [local reporting environment](#generate-a-report). Supply an approved path and rule, followed by chronological 30-minute aggregates for the same path. Each compact JSON line ends with a newline. This example opens a latency alert at the second boundary and simulates a retry.
+
+```jsonl
+{"path":{"project":1,"environment":"production","release":"2.8.0","service":1,"parent":"root","operation":1,"category":"http"},"from":1798876800000,"to":1798880400000,"rule":{"latency":500,"failure":5,"minimum":5},"simulation":"retry"}
+{"path":{"project":1,"environment":"production","release":"2.8.0","service":1,"parent":"root","operation":1,"category":"http"},"end":1798878600000,"count":10,"known":9,"failed":0,"p95":720}
+{"path":{"project":1,"environment":"production","release":"2.8.0","service":1,"parent":"root","operation":1,"category":"http"},"end":1798880400000,"count":10,"known":10,"failed":0,"p95":630}
+```
+
+Use UTC Unix milliseconds. Select up to 30 days in whole half hours. Parent is a service alias, `root` or `unknown`. Each span belongs to the window ending strictly after its completion. Count at most ten million spans per window. Omit empty windows. No trace identifiers, URLs, samples or messages are accepted. Mixed paths, repeated boundaries, misaligned windows and inconsistent counts reject the batch.
+
+The report counts missing windows and windows meeting the minimum separately for durations and known outcomes. It includes [alert history](#service-alert-history) and [simulated delivery](#service-delivery-rehearsal) for `available`, `retry` or `offline`. No delivery takes place. The input limit is 4 MiB with 16,384 characters for the policy and 2,048 per aggregate.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

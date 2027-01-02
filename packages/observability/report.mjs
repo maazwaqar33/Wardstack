@@ -4,6 +4,7 @@ import { diagnostics, vitalReport } from "./diagnostics.ts";
 import { profileReport } from "./profileComparison.ts";
 import { issueImpact } from "./issueImpact.ts";
 import { reportingCoverage } from "./reportingStatus.ts";
+import { serviceReport } from "./serviceReport.ts";
 
 async function readBatch() {
   const scheduled = process.argv[2] === "--reliability";
@@ -12,8 +13,9 @@ async function readBatch() {
   const profiles = process.argv[2] === "--profiles";
   const impact = process.argv[2] === "--issue-impact";
   const reporting = process.argv[2] === "--reporting";
-  const configured =
-    scheduled || detailed || vitals || profiles || impact || reporting;
+  const services = process.argv[2] === "--service-alerts";
+  const aggregate = vitals || impact || reporting || services;
+  const configured = scheduled || detailed || profiles || aggregate;
   if (process.argv.length !== (configured ? 3 : 2)) throw Error();
   let policy;
   const limit = () =>
@@ -39,10 +41,11 @@ async function readBatch() {
       // Compact encoder output only. This also rejects repeated JSON keys.
       if (JSON.stringify(data) !== line) throw Error();
       if (configured && policy === undefined) policy = data;
-      else rows.push(vitals || impact || reporting ? data : decode(data));
+      else rows.push(aggregate ? data : decode(data));
     }
   }
   if (pending) throw Error();
+  if (services) return serviceReport(policy, rows);
   if (reporting) return reportingCoverage(policy, rows);
   if (impact) return issueImpact(policy, rows);
   if (profiles) return profileReport(policy, rows);
