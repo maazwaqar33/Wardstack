@@ -1,0 +1,30 @@
+.signal-trace .trace-duration {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  justify-content: space-between;
+  padding: 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  border-radius: 8px;
+}
+.signal-trace .trace-duration[data-selected="true"] {
+  color: var(--link);
+  background: var(--soft);
+}
+.trace-duration > div {
+  flex: 1 0 100%;
+  background: var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.trace-duration i {
+  display: block;
+  background: var(--link);
+  height: 6px;
+  border-radius: 4px;
+  min-width: 1px;
+}
+.signal-trace .ah-tools {
+  flex-wrap: wrap;
+}

@@ -1812,7 +1812,9 @@ export default function Health({ period }: { period: number }) {
             </section>
           )}
           <OperationalSignals
-            data={detail.signals}
+            key={[environment, release, period].join("/")}
+            report={detail}
+            events={events}
             names={operations}
             sampleTime={!release || release === "2.8.0" ? now : undefined}
           />

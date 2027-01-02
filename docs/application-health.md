@@ -699,6 +699,12 @@ Open **Operations → Node adapter → Preview runtime budgets** for the sample 
 
 Select **Simulate queue drain after outage** to compare 1,996 receipts with 2,000 expected deliveries. Four missing receipts produce 20 basis points of loss. **Reset example** restores the original limits and pending queue. These fictional run pairs are independent of the lifetime counters and chart period. Use the [offline report](#runtime-overhead-budgets) for approved measurements.
 
+## Trace timing from operations
+
+In **Operations → Database timing**, choose **Review slow calls** to inspect calls taking at least 200 ms. The slowest observation opens first. Switch observations in the dialog. **Latest job runs → Open job trace** opens timing for a uniquely matched check-in with linked spans. Close the dialog to return to the originating control.
+
+Each view retains the current project, environment, period and release. Timing starts at the earliest included span and shows 25 spans at a time. A unique matching database span is labelled **Selected**. The dialog reports missing or ambiguous timing and offers a CPU profile only when the trace, release, runtime and operation match. No query text, parameters or raw trace identifiers appear in the dialog.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

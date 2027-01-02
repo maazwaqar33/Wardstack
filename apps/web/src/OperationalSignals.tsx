@@ -4,9 +4,9 @@ import {
   deliveryHealth,
   measurementSummary,
 } from "../../../packages/observability/health";
-import type { operationalSignals } from "../../../packages/observability/operations";
-
-type Signals = ReturnType<typeof operationalSignals>;
+import type { diagnostics } from "../../../packages/observability/diagnostics";
+import type { Event } from "../../../packages/observability";
+import { SignalTrace } from "./SignalTrace";
 
 function AdapterHealth({ now }: { now: number }) {
   const sample = deliveryHealth(
@@ -82,14 +82,49 @@ function AdapterHealth({ now }: { now: number }) {
 }
 
 export function OperationalSignals({
-  data,
+  report,
+  events,
   names,
   sampleTime,
 }: {
-  data: Signals;
+  report: ReturnType<typeof diagnostics>;
+  events: readonly Event[];
   names: Record<number, string>;
   sampleTime?: number;
 }) {
+  const data = report.signals;
+  const matches = (
+    event: Event,
+    row: Pick<Event, "release" | "runtime" | "operation">,
+  ) =>
+    event.release === row.release &&
+    event.runtime === row.runtime &&
+    event.operation === row.operation &&
+    event.project === report.project &&
+    event.environment === report.environment &&
+    event.at >= report.from &&
+    event.at < report.to;
+  const slowCalls = (row: (typeof data.database)[number]) =>
+    events
+      .filter(
+        (e): e is Extract<Event, { kind: "span" }> =>
+          e.kind === "span" &&
+          e.category === "db" &&
+          e.ms >= data.thresholdMs &&
+          matches(e, row),
+      )
+      .sort((a, b) => b.ms - a.ms || b.at - a.at);
+  const job = (row: (typeof data.jobs)[number]) => {
+    const runs = events.filter(
+      (e) =>
+        e.kind === "job" &&
+        e.ms === row.ms &&
+        e.at === row.at &&
+        e.ok === row.ok &&
+        matches(e, row),
+    );
+    return runs.length === 1 ? runs : [];
+  };
   const [level, filter] = useState("all");
   const logs = data.logs.filter(
     (row) => level === "all" || row.level === level,
@@ -162,6 +197,14 @@ export function OperationalSignals({
               <p>
                 p50 {row.p50} ms · p95 {row.p95} ms
               </p>
+              {row.slow > 0 && (
+                <SignalTrace
+                  title={title(row)}
+                  label="Review slow calls"
+                  report={report}
+                  targets={slowCalls(row)}
+                />
+              )}
             </div>
           ))}
         </article>
@@ -184,6 +227,14 @@ export function OperationalSignals({
                       row.dbCalls +
                       " database calls"}
               </p>
+              {!!row.spans && (
+                <SignalTrace
+                  title={title(row)}
+                  label="Open job trace"
+                  report={report}
+                  targets={job(row)}
+                />
+              )}
             </div>
           ))}
         </article>
