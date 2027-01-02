@@ -853,6 +853,14 @@ Keep the result object from [batch assignment](#batch-inbox-assignment) in the t
 
 The host stores the previous assignments separately from the result object. Undo checks current read access, the original actor, assignment permission for each prior owner including unassigned, and each affected group's resulting version and latest decision. An intervening observation or decision on any changed group blocks the entire restore. Successful undo appends `assignment_restored` and advances versions. After an uncertain result, re-read the affected groups before acting again.
 
+## Inbox merge preview
+
+Call `await inbox.previewMerge(source, target)` with two distinct objects containing only **id** and **version** from the current [inbox](#triage-a-local-inbox). The same reviewer needs current issue read and merge grants. A stale or missing group rejects the request. A closed group or a source with merged children returns a blocked reason and no projection.
+
+Review the destination owner, combined hits and occurrence range, source and destination regression counts, and any history rollover. Each side keeps its own coded history and regression count. A merge adds one record on each side, dropping the oldest retained entry when full. The source remains a historical group and later hits flow to the destination.
+
+A preview writes nothing and reserves neither version. If approved, submit the original source ID and version with action `merge`, the target ID as `value` and its version as `targetVersion`. The receiver checks permission and both versions again. A committed merge is permanent.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

@@ -172,6 +172,15 @@ export async function openInbox(options, authorize, access = {}) {
       reviewer("read");
       return db.send("issues", { after });
     },
+    async previewMerge(source, target) {
+      const selection = issueSelection([source, target]);
+      const actor = reviewer("read");
+      if (reviewer("merge") !== actor) throw unavailable();
+      const result = await db.send("previewMerge", { selection });
+      if (reviewer("read") !== actor || reviewer("merge") !== actor)
+        throw unavailable();
+      return result;
+    },
     async assignIssues(input, assignee) {
       const selection = issueSelection(input);
       if (

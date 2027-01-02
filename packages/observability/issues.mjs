@@ -93,6 +93,66 @@ export function issueLedger(db, key, scope, seal, unseal) {
     issue.last = Math.max(issue.last, event.at);
     save(issue);
   }
+  // Both the preview and transaction derive the same changes. Only the
+  // transaction appends decisions and advances the two versions.
+  function mergePlan(source, target) {
+    if (source.id === target.id) throw invalid;
+    if (source.state !== "open" || target.state !== "open")
+      return { blocked: "not_open" };
+    if (source.mergedCount) return { blocked: "has_children" };
+    return {
+      blocked: null,
+      summary: {
+        hits: target.hits + source.hits,
+        first: Math.min(target.first, source.first),
+        last: Math.max(target.last, source.last),
+        mergedCount: target.mergedCount + 1,
+      },
+    };
+  }
+  function previewMerge(selection) {
+    if (!Array.isArray(selection) || selection.length !== 2) throw invalid;
+    const [source, target] = selectedGroups(selection, false);
+    const plan = mergePlan(source, target);
+    function describe(issue) {
+      const {
+        id,
+        version,
+        state,
+        assignee,
+        hits,
+        regressions,
+        mergedCount,
+        omitted,
+      } = issue;
+      return {
+        id,
+        version,
+        state,
+        assignee,
+        hits,
+        regressions,
+        mergedCount,
+        omitted,
+        retained: issue.history.length,
+      };
+    }
+    return {
+      source: describe(source),
+      target: describe(target),
+      blocked: plan.blocked,
+      projected: plan.blocked
+        ? null
+        : {
+            ...plan.summary,
+            assignee: target.assignee,
+            ownershipChanges: source.assignee !== target.assignee,
+            sourceHistoryRollsOver: source.history.length === 32,
+            targetHistoryRollsOver: target.history.length === 32,
+          },
+    };
+  }
+
   function decide({ id, version, actor, action, value, targetVersion }) {
     const issue = get(id);
     if (
@@ -129,19 +189,10 @@ export function issueLedger(db, key, scope, seal, unseal) {
         // Only leaf groups can be merged. The original remains available as
         // a history record. Future hits accrue to one open canonical issue.
         const target = get(value);
-        if (
-          !target ||
-          target.id === id ||
-          target.state !== "open" ||
-          targetVersion !== target.version ||
-          issue.mergedCount ||
-          issue.state !== "open"
-        )
-          throw invalid;
-        target.hits += issue.hits;
-        target.first = Math.min(target.first, issue.first);
-        target.last = Math.max(target.last, issue.last);
-        target.mergedCount++;
+        if (!target || targetVersion !== target.version) throw invalid;
+        const plan = mergePlan(issue, target);
+        if (plan.blocked) throw invalid;
+        Object.assign(target, plan.summary);
         log(target, "merged_from", actor, id);
         save(target);
         issue.state = "merged";
@@ -155,7 +206,7 @@ export function issueLedger(db, key, scope, seal, unseal) {
     return save(issue);
   }
   // Fetch and check the entire selection inside the journal transaction.
-  function selectedGroups(selection) {
+  function selectedGroups(selection, openOnly = true) {
     const rows = issueSelection(selection);
     const tokens = rows.map((row) => lookup(row.id));
     const result = db
@@ -173,7 +224,11 @@ export function issueLedger(db, key, scope, seal, unseal) {
     );
     return rows.map(({ id, version }) => {
       const issue = groups.get(id);
-      if (!issue || issue.state !== "open" || issue.version !== version)
+      if (
+        !issue ||
+        (openOnly && issue.state !== "open") ||
+        issue.version !== version
+      )
         throw invalid;
       return issue;
     });
@@ -320,5 +375,6 @@ export function issueLedger(db, key, scope, seal, unseal) {
     workloadPage,
     assign,
     restoreAssignment,
+    previewMerge,
   };
 }

@@ -222,6 +222,7 @@ function handle({
       return issues.workloadPage(after, actor, expected);
     if (op === "issues") return issues.list(after);
     if (op === "queryIssues") return issues.query(filters, actor);
+    if (op === "previewMerge") return issues.previewMerge(selection);
     if (op === "assignIssues")
       return transaction(() => issues.assign(selection, actor, assignee));
     if (op === "restoreAssignment")
