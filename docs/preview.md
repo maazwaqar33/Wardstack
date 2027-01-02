@@ -94,6 +94,12 @@ After assigning or releasing a sample incident, **Undo** in the overview or work
 
 Saved filters use tab session storage when available. Reloading resets sample assignments and undo, so a saved **Yours** filter may start empty. No ownership change is sent to a service.
 
+## Saved workspace searches
+
+Open **Search workspace**, enter a query or choose a result type, then choose **Save search**. Select a saved shortcut to run it again on the first page. Incident shortcuts include decision, severity and owner. Counts and matches follow the current sample. Select the × beside a shortcut to remove it without clearing the active filters.
+
+Up to eight searches fit in a tab. Repeated criteria ignore case and extra spaces. Only explicitly saved criteria go to session storage. If storage is unavailable, shortcuts stay in memory until reload. Keep private data out of search text. Sample assignments reset on reload, so an ownership filter can reopen with no matches.
+
 ## Interface conventions
 
 Use the same workspace navigation, summary totals, list header, typography and focus styles for new views. Place the list beneath the charts with its most useful filters in the header. Keep secondary controls under **Filters**. Use the shared decision dropdown for each incident. Pair each action color with an icon and a text label. Keep the row stable while the menu is open. Show the incident name, ID and asset in a confirmation dialog for resolution and dismissal. Use the shared details panel for evidence and history. Preserve keyboard access, mobile controls and the originating list when opening and closing details.

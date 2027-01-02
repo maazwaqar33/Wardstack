@@ -4,9 +4,9 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 ## Contributor handoff
 
-See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
+See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `main`.
 
-**Current handoff · [2.34d, Overview ownership filters and assignment undo](#overview-ownership-filters-and-assignment-undo--2-january-2027).** Next development item is 2.34e, saving and reopening workspace searches with their result type and incident filters in the current tab. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.34e, Saved workspace searches](#saved-workspace-searches--2-january-2027).** Next development item is 2.34f, opening a saved search from the workspace header with current match counts. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -146,6 +146,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.34b · [App health search shortcuts](preview.md#app-health-search-shortcuts) | Implemented, acceptance pending | Jump from workspace search to the issue queue, uptime, jobs, services, operations, release comparison or reporting. |
 | 2.34c · [Workspace incident filters](preview.md#workspace-incident-filters) | Implemented, acceptance pending | Assign sample incidents to yourself and narrow workspace results by decision, ownership and severity with updated counts. |
 | 2.34d · [Overview ownership filters and assignment undo](preview.md#overview-ownership-filters-and-assignment-undo) | Implemented, acceptance pending | The sample incident overview supports saved owner filters and shares one assignment undo with workspace search. |
+| 2.34e · [Saved workspace searches](preview.md#saved-workspace-searches) | Implemented, acceptance pending | Save and reopen search terms, result type and incident filters in the current sample tab. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -343,6 +344,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 2 January 2027 | `ui/accessible-incident-review` | [`6ec6fd4`](https://github.com/maazwaqar33/Wardstack/commit/6ec6fd4ca5e9869afd56938b30cf495f0ee8a139) → [`63b0f94`](https://github.com/maazwaqar33/Wardstack/commit/63b0f943232986753073ced0c5593224ead4e1f2) | [2.34b](#app-health-search-shortcuts--2-january-2027) Jump from workspace search to the issue queue, uptime, jobs, services, operations, release comparison or reporting. | Sample web bundle only. Acceptance deferred. Next development item is 2.34c, finding incidents by current decision, assignment and severity while retaining inline review. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`3da52b9`](https://github.com/maazwaqar33/Wardstack/commit/3da52b945548a982ec950c028626ebe0493258bb) → [`f47e264`](https://github.com/maazwaqar33/Wardstack/commit/f47e264dea6446bef48588548252d61f24d3765c) | [2.34c](#workspace-incident-filters--2-january-2027) Assign sample incidents to yourself and narrow workspace results by decision, ownership and severity with updated counts. | Sample web bundle only. Acceptance deferred. Next development item is 2.34d, including assignment in the incident overview filters, saved views and undo workflow. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`061631a`](https://github.com/maazwaqar33/Wardstack/commit/061631a1de5265308d810912437dc0eee49b4669) → [`c080a6c`](https://github.com/maazwaqar33/Wardstack/commit/c080a6c45d70be029f59022ffe32840859a89c2e) | [2.34d](#overview-ownership-filters-and-assignment-undo--2-january-2027) The sample incident overview supports saved owner filters and shares one assignment undo with workspace search. | Sample web bundle only. Acceptance deferred. Next development item is 2.34e, saving and reopening workspace searches with their result type and incident filters in the current tab. |
+| 2 January 2027 | `ui/accessible-incident-review` → `main` | [`352067e`](https://github.com/maazwaqar33/Wardstack/commit/352067eddf268d9a9b8f0ac58c85189842cb47b2) → [`76b8e1e`](https://github.com/maazwaqar33/Wardstack/commit/76b8e1eb9149849310fd2c7fe0799ebde9773125) | Fast-forwarded 72 commits through [2.34d](#overview-ownership-filters-and-assignment-undo--2-january-2027), covering profiling, release impact, reporting, membership, quotas, schedules and workspace navigation. | Both local Phase 1 implementations were already represented on main. No additional migration. Continue with 2.34e. |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -652,6 +654,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Saved workspace searches · 2 January 2027
+
+Milestone 2.34e · Save and reopen search terms, result type and incident filters in the current sample tab. Review duplicate criteria, session storage denial, keyboard removal, empty results and assignment changes during module acceptance. The current result page and incident decisions remain independent.
+
+Next development item is 2.34f, opening a saved search from the workspace header with current match counts.
 
 ## Overview ownership filters and assignment undo · 2 January 2027
 

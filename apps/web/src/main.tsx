@@ -67,6 +67,7 @@ import "./style.css";
 import "./responsive.css";
 import "./review.css";
 import Explorer, { type View } from "./Explorer";
+import { useWorkspaceSearches } from "./SavedSearches";
 import { WorkspaceSearch, initialSearch } from "./WorkspaceSearch";
 import { SampleOwners, SampleAssignment } from "./SampleAssignment";
 import type { HealthDestination } from "./healthDestinations";
@@ -212,6 +213,7 @@ function App() {
   const [panel, setPanel] = useState<Panel>(() =>
     location.hash === "#delivery" ? "alerts" : null,
   );
+  const library = useWorkspaceSearches();
   const [search, setSearch] = useState(initialSearch);
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -622,6 +624,7 @@ function App() {
       case "search":
         return (
           <WorkspaceSearch
+            library={library}
             log={log}
             mine={mine}
             state={search}

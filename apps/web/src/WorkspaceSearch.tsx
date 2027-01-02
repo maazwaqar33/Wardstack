@@ -7,10 +7,16 @@ import {
 import { incidents, assets, severity, type Asset, type Incident } from "./data";
 import { statusOf, type CaseLog, type CaseState } from "./CaseActions";
 import "./workspaceSearch.css";
+import {
+  groups,
+  decisions,
+  SavedSearches,
+  type SearchLibrary,
+} from "./SavedSearches";
 import { AssignmentUndo } from "./SampleAssignment";
 
 type Item = Incident | Asset | HealthDestination;
-const groups = ["All", "Incidents", "Assets", "App health"] as const;
+
 export type SearchState = {
   decision?: CaseState;
   owner?: "Yours" | "Unassigned";
@@ -26,6 +32,7 @@ const id = (row: Item) =>
   "id" in row ? row.id : "target" in row ? row.target : row.name;
 
 export function WorkspaceSearch({
+  library,
   log,
   mine,
   state,
@@ -33,6 +40,7 @@ export function WorkspaceSearch({
   open,
   renderCase,
 }: {
+  library: SearchLibrary;
   log: CaseLog;
   mine: ReadonlySet<string>;
   state: SearchState;
@@ -68,13 +76,6 @@ export function WorkspaceSearch({
   const cases = base.filter(
     (r) => !state.decision || statusOf(log, r.id) === state.decision,
   );
-  const decisions: CaseState[] = [
-    "Open",
-    "In review",
-    "Blocked",
-    "Resolved",
-    "Dismissed",
-  ];
   function filter(values: Partial<SearchState>) {
     change({ ...state, ...values, page: 0, origin: undefined });
   }
@@ -242,6 +243,14 @@ export function WorkspaceSearch({
           )}
         </div>
       )}
+      <SavedSearches
+        state={state}
+        library={library}
+        restore={(next) => {
+          change(next);
+          field.current?.focus();
+        }}
+      />
       {(group === "All" || group === "Incidents") && <AssignmentUndo />}
       <p role="status">
         {items.length
