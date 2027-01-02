@@ -906,6 +906,14 @@ In **Application crashes → Shared hours**, expand **Regression preview**. Set 
 
 The local `crashDecision` helper accepts a comparison from [shared termination hours](#shared-termination-hours) and a rule with **coveragePercent**, **minimumExits**, **minimumCrashes** and **increaseBasisPoints**. The first ranges from 1 to 100, both counts from 1 to one billion and the increase from 1 to 10,000 basis points. The original report minimum still applies. Coverage or volume gaps hold the decision. Reaching both impact and increase thresholds flags the release for review. Decisions use exact counts before display rounding. This preview neither establishes cause nor changes deployments.
 
+## Replay action navigation
+
+In the Checkout issue's **Sample replay**, select **Request**, **Warning** or **Error**. Each button pauses playback on that action. Request duration and warning codes come from the fictional history.
+
+With a [restricted action history](#restricted-action-replay), call `history.seek("fault")` for the latest fault. To inspect the preceding request with operation code 1, call `history.seek("request", "previous", fault.index, 1)` after a successful lookup. Use `"next"` to search forward. The anchor is exclusive. Without an anchor, a forward search starts at the first step and a backward search at the last. Matching follows recording order, including when offsets are equal.
+
+The helper releases only one step per authorized lookup. Invalid anchors, missing matches, denied access and expired histories all return null. Stop playback and clear the displayed step on null. Temporal proximity does not establish causation.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

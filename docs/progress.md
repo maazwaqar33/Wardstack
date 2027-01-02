@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `main`.
 
-**Current handoff · [2.37d, Crash regression preview](#crash-regression-preview--2-january-2027).** Next development item is 2.38a, seeking directly to the fault and related requests in consented action histories. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.38a, Replay action navigation](#replay-action-navigation--2-january-2027).** Next development item is 2.38b, improving sample replay playback speed, keyboard control and timing context. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -166,6 +166,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.37b · [Crash evidence by hour](application-health.md#crash-evidence-by-hour) | Implemented, acceptance pending | Show sample termination categories and release coverage with filters for confirmed crashes and gaps. |
 | 2.37c · [Shared termination hours](application-health.md#shared-termination-hours) | Implemented, acceptance pending | Compare crash rates over the same reported hours and count missing, unknown and zero-traffic exclusions separately. |
 | 2.37d · [Crash regression preview](application-health.md#crash-regression-preview) | Implemented, acceptance pending | Evaluate shared coverage, release volumes and candidate crashes before comparing unrounded termination rates. |
+| 2.38a · [Replay action navigation](application-health.md#replay-action-navigation) | Implemented, acceptance pending | Seek directly to a fault, warning or request in an authorized action history and jump between those steps in the sample player. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -693,6 +694,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Replay action navigation · 2 January 2027
+
+Milestone 2.38a · Seek directly to a fault, warning or request in an authorized action history and jump between those steps in the sample player. Every lookup checks consent and review access before selecting one step. Acceptance should include revoked access, repeated markers, absent codes and expired history.
+
+Next development item is 2.38b, improving sample replay playback speed, keyboard control and timing context.
 
 ## Crash regression preview · 2 January 2027
 

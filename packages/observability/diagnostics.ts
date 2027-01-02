@@ -1283,6 +1283,35 @@ export type ReplayStep = {
   durationMs?: number;
 };
 
+// Return only an index. Callers must authorize access to the underlying
+// steps before using this helper. The supplied anchor is exclusive.
+export function replayIndex(
+  steps: readonly ReplayStep[],
+  action: ReplayStep["action"],
+  direction: "previous" | "next" = "previous",
+  anchor?: number,
+  code?: number,
+) {
+  if (
+    steps.length > 256 ||
+    (direction !== "previous" && direction !== "next") ||
+    (anchor !== undefined &&
+      (!Number.isInteger(anchor) || anchor < 0 || anchor >= steps.length)) ||
+    (code !== undefined && !validID(code))
+  )
+    return -1;
+  const step = direction === "previous" ? -1 : 1;
+  const origin = anchor ?? (step === 1 ? -1 : steps.length);
+  for (let i = origin + step; i >= 0 && i < steps.length; i += step) {
+    if (
+      steps[i].action === action &&
+      (code === undefined || steps[i].code === code)
+    )
+      return i;
+  }
+  return -1;
+}
+
 type ReplayScope = Readonly<
   Pick<Scope, "project" | "environment" | "release"> & { trace: string }
 >;
@@ -1379,6 +1408,31 @@ export function interactionHistory(
     clear();
     return false;
   }
+  function review(select: () => number) {
+    if (!allowed()) return null;
+    try {
+      if (mayReview(context) !== true || !allowed()) return null;
+    } catch {
+      return null;
+    }
+    const index = select();
+    if (
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= steps.length ||
+      !current()
+    )
+      return null;
+    return {
+      project,
+      environment,
+      release,
+      trace,
+      index,
+      total: steps.length,
+      step: { ...steps[index] },
+    };
+  }
   if (!allowed()) throw Error("Consent required");
   return {
     clear,
@@ -1412,22 +1466,15 @@ export function interactionHistory(
       return true;
     },
     review(index: number) {
-      if (!allowed() || !Number.isInteger(index) || index < 0) return null;
-      try {
-        if (mayReview(context) !== true || !allowed() || index >= steps.length)
-          return null;
-      } catch {
-        return null;
-      }
-      return {
-        project,
-        environment,
-        release,
-        trace,
-        index,
-        total: steps.length,
-        step: { ...steps[index] },
-      };
+      return review(() => index);
+    },
+    seek(
+      action: ReplayStep["action"],
+      direction: "previous" | "next" = "previous",
+      anchor?: number,
+      code?: number,
+    ) {
+      return review(() => replayIndex(steps, action, direction, anchor, code));
     },
   };
 }

@@ -35,6 +35,7 @@ import {
   type DiagnosticWindow,
   type ServiceObservation,
   type ReplayStep,
+  replayIndex,
 } from "../../../packages/observability/diagnostics";
 import { VitalBudget } from "./VitalBudget";
 import { ProfileComparison } from "./ProfileComparison";
@@ -579,15 +580,27 @@ function SampleReplay({
           >
             {playing ? "Pause" : index === end ? "Play from start" : "Play"}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              play(false);
-              seek(end);
-            }}
-          >
-            Jump to error
-          </button>
+          {(["request", "warning", "fault"] as const).map((action) => {
+            const position = replayIndex(actions, action);
+            if (position < 0) return null;
+            return (
+              <button
+                type="button"
+                key={action}
+                aria-pressed={index === position}
+                onClick={() => {
+                  play(false);
+                  seek(position);
+                }}
+              >
+                {action === "fault"
+                  ? "Error"
+                  : action === "warning"
+                    ? "Warning"
+                    : "Request"}
+              </button>
+            );
+          })}
         </div>
         <small>
           Sample {index + 1} of {actions.length} · No visitor recording. Short
