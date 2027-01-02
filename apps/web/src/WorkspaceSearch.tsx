@@ -1,10 +1,14 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { Search, Server, ChevronRight } from "lucide-react";
+import { Search, Server, ChevronRight, HeartPulse } from "lucide-react";
+import {
+  healthDestinations,
+  type HealthDestination,
+} from "./healthDestinations";
 import { incidents, assets, type Asset, type Incident } from "./data";
 import "./workspaceSearch.css";
 
-type Item = Incident | Asset;
-const groups = ["All", "Incidents", "Assets"] as const;
+type Item = Incident | Asset | HealthDestination;
+const groups = ["All", "Incidents", "Assets", "App health"] as const;
 export type SearchState = {
   query: string;
   group: (typeof groups)[number];
@@ -13,7 +17,8 @@ export type SearchState = {
 };
 export const initialSearch: SearchState = { query: "", group: "All", page: 0 };
 const pageSize = 10;
-const id = (row: Item) => ("id" in row ? row.id : row.name);
+const id = (row: Item) =>
+  "id" in row ? row.id : "target" in row ? row.target : row.name;
 
 export function WorkspaceSearch({
   state,
@@ -36,16 +41,24 @@ export function WorkspaceSearch({
     matches([r.id, r.title, r.asset, r.source, r.level].join(" ")),
   );
   const machines = assets.filter((r) => matches([r.name, r.state].join(" ")));
+  const tools = healthDestinations.filter((r) =>
+    matches("App health " + r.title + " " + r.terms),
+  );
   const items: Item[] =
-    group === "Incidents"
-      ? cases
-      : group === "Assets"
-        ? machines
-        : [...cases, ...machines];
+    group === "App health"
+      ? tools
+      : group === "Incidents"
+        ? cases
+        : group === "Assets"
+          ? machines
+          : query.trim()
+            ? [...cases, ...tools, ...machines]
+            : [...cases, ...machines, ...tools];
   const counts = {
     Incidents: cases.length,
     Assets: machines.length,
-    All: cases.length + machines.length,
+    "App health": tools.length,
+    All: cases.length + machines.length + tools.length,
   };
   const totalPages = Math.ceil(items.length / pageSize);
   const page = Math.min(state.page, Math.max(0, totalPages - 1));
@@ -92,7 +105,7 @@ export function WorkspaceSearch({
           autoFocus
           aria-label="Search workspace"
           type="search"
-          placeholder="Find incidents or assets…"
+          placeholder="Incidents, assets or App health…"
           value={query}
           maxLength={100}
           onChange={(e) => change({ query: e.target.value, group, page: 0 })}
@@ -184,7 +197,20 @@ export function WorkspaceSearch({
         }}
       >
         {displayed.map((row) =>
-          "id" in row ? (
+          "target" in row ? (
+            <button
+              key={row.target}
+              className="result"
+              onClick={() => activate(row)}
+            >
+              <HeartPulse />
+              <span>
+                {row.title}
+                <small>App health · Current filters</small>
+              </span>
+              <ChevronRight />
+            </button>
+          ) : "id" in row ? (
             renderCase(row, () => activate(row))
           ) : (
             <button

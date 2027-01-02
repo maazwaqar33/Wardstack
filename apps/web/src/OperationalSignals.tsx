@@ -159,7 +159,7 @@ export function OperationalSignals({
     row.release;
   if (!count && !data.database.length && !data.jobs.length) return null;
   return (
-    <details className="panel ah-compare">
+    <details className="panel ah-compare" data-health="operations">
       <summary>
         Operations · {count} log events · {slow} slow database calls ·{" "}
         {data.jobs.length} job series

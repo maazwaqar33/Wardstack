@@ -144,9 +144,13 @@ export function ServiceSummary({
     );
   }
   return (
-    <section className="panel ah-checks" aria-label="Service timing">
+    <section
+      className="panel ah-checks"
+      aria-label="Service timing"
+      data-health="services"
+    >
       <div>
-        <h2>Service timing</h2>
+        <h2 tabIndex={-1}>Service timing</h2>
         <button onClick={close}>Close timing</button>
       </div>
       <p>

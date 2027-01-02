@@ -63,6 +63,7 @@ import { CheckHistory } from "./CheckHistory";
 import { OutageHistory } from "./OutageHistory";
 import type { RelatedIssues } from "./SignalTrace";
 import { IssueDecision, reasonLabels, type IssueReason } from "./IssueDecision";
+import type { HealthDestination } from "./healthDestinations";
 import {
   IssueFilters,
   allIssues,
@@ -298,7 +299,7 @@ function ReleaseComparison({
     [readings, scope, page],
   );
   return (
-    <details className="panel ah-compare">
+    <details className="panel ah-compare" data-health="releases">
       <summary>
         Compare releases · {data.releases.length}
         {health.delta !== null &&
@@ -1529,7 +1530,17 @@ function ReviewContext({
   );
 }
 
-export default function Health({ period }: { period: number }) {
+export default function Health({
+  period,
+  destinationRequest,
+  completeRequest,
+}: {
+  period: number;
+  destinationRequest: HealthDestination | null;
+  completeRequest: (value: null) => void;
+}) {
+  const root = useRef<HTMLElement>(null);
+  const [unavailable, warn] = useState("");
   const evidence = useRef<HTMLDivElement>(null);
   const [details, showDetails] = useState<"uptime" | "job" | "services" | null>(
     null,
@@ -1725,6 +1736,59 @@ export default function Health({ period }: { period: number }) {
   const check = data.checks.find((c) => c.kind === "uptime");
   const job = data.checks.find((c) => c.kind === "job");
   const http = data.timings.find((t) => t.key === "node/1/http");
+  useEffect(() => warn(""), [period, release, environment]);
+  const servicesAvailable = detail.services.routes.length > 0;
+  useEffect(() => {
+    if (!destinationRequest) return;
+    warn("");
+    const { target, title } = destinationRequest;
+    const pane =
+      target === "uptime" || target === "job" || target === "services"
+        ? target
+        : null;
+    const valid =
+      pane === "job"
+        ? !!job
+        : pane === "uptime"
+          ? !!check
+          : pane === "services"
+            ? servicesAvailable
+            : true;
+    if (pane && valid && details !== pane) {
+      showDetails(pane);
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      const section = valid
+        ? root.current?.querySelector<HTMLElement>(
+            '[data-health="' + target + '"]',
+          )
+        : null;
+      if (section instanceof HTMLDetailsElement) section.open = true;
+      if (!section)
+        warn(
+          title +
+            " is unavailable for these filters. Check the environment, release and time period.",
+        );
+      const focus =
+        section?.querySelector<HTMLElement>(
+          'summary, input[type="search"], h2',
+        ) ??
+        section ??
+        root.current;
+      focus?.focus({ preventScroll: true });
+      focus?.scrollIntoView({ block: "center" });
+      completeRequest(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [
+    destinationRequest,
+    completeRequest,
+    details,
+    job,
+    check,
+    servicesAvailable,
+  ]);
   function applyAssignments(changes: Assignment[], undoing = false) {
     const at = Date.now();
     update((prev) => {
@@ -1819,6 +1883,7 @@ export default function Health({ period }: { period: number }) {
   return (
     <section
       id="app-health"
+      ref={root}
       tabIndex={-1}
       className="app-health screen"
       aria-label="Application health"
@@ -1869,6 +1934,7 @@ export default function Health({ period }: { period: number }) {
           </span>
         )}
       </div>
+      {unavailable && <p role="status">{unavailable}</p>}
       <ReportingStatus
         key={environment + release}
         report={reporting}
@@ -1976,9 +2042,13 @@ export default function Health({ period }: { period: number }) {
             />
           )}
           {details && details !== "services" && checks.length > 0 && (
-            <section className="panel ah-checks" aria-label="Check history">
+            <section
+              className="panel ah-checks"
+              aria-label="Check history"
+              data-health={details}
+            >
               <div>
-                <h2>
+                <h2 tabIndex={-1}>
                   {details === "job" ? "Receipt worker" : "Storefront uptime"}
                 </h2>
                 <button onClick={() => showDetails(null)}>Close history</button>
@@ -2091,6 +2161,7 @@ export default function Health({ period }: { period: number }) {
           <div className="panel ah-work">
             <div
               className="ah-list"
+              data-health="issues"
               ref={queue}
               tabIndex={-1}
               aria-label="Issue queue"

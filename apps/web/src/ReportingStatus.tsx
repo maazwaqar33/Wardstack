@@ -127,7 +127,7 @@ export function ReportingStatus({
 }) {
   const { counts, rows } = report;
   return (
-    <details className="panel reporting-status">
+    <details className="panel reporting-status" data-health="reporting">
       <summary>
         <Radio size={16} /> Reporting · {counts.current} of {rows.length}{" "}
         current

@@ -74,6 +74,12 @@ Open **Search workspace** with Ctrl K or ⌘ K. Combine terms for an incident nu
 
 Each page shows up to ten results. Enter in the search box opens the first result on that page. Down Arrow moves to the first title. Up and Down move between titles across pages. Home and End on a title jump to the first and last matches. Tab reaches the separate incident decisions. The panel’s back button returns from details to the same result. Closing the panel ends this search.
 
+## App health search shortcuts
+
+Choose **App health** in [workspace search](#workspace-search-navigation) or type a term such as uptime, errors, latency, profiles, logs or reporting. Select the named destination to open the corresponding tool in App health. The issue shortcut focuses **Find issues**. The reporting, operations and release shortcuts expand their sections.
+
+These results are shortcuts to tools. Counts reflect matching tools. Opening one keeps the time period and current deployment filters. If the sample has no data for the target, review the filter notice. Release comparison continues to use the full comparison window for the selected environment.
+
 ## Interface conventions
 
 Use the same workspace navigation, summary totals, list header, typography and focus styles for new views. Place the list beneath the charts with its most useful filters in the header. Keep secondary controls under **Filters**. Use the shared decision dropdown for each incident. Pair each action color with an icon and a text label. Keep the row stable while the menu is open. Show the incident name, ID and asset in a confirmation dialog for resolution and dismissal. Use the shared details panel for evidence and history. Preserve keyboard access, mobile controls and the originating list when opening and closing details.

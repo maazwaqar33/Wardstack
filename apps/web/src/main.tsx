@@ -68,6 +68,7 @@ import "./responsive.css";
 import "./review.css";
 import Explorer, { type View } from "./Explorer";
 import { WorkspaceSearch, initialSearch } from "./WorkspaceSearch";
+import type { HealthDestination } from "./healthDestinations";
 
 const Health = lazy(() => import("./Health"));
 
@@ -121,8 +122,10 @@ function App() {
   const overview = page === "Incidents";
   const appHealth = page === "App health";
   const [healthVisited, visitHealth] = useState(appHealth);
+  const [destination, openTool] = useState<HealthDestination | null>(null);
   useEffect(() => {
     if (appHealth) visitHealth(true);
+    else openTool(null);
   }, [appHealth]);
   const positions = useRef<Record<string, number>>({});
   useEffect(() => {
@@ -583,7 +586,12 @@ function App() {
           <WorkspaceSearch
             state={search}
             change={setSearch}
-            open={(item) => show(item)}
+            open={(item) => {
+              if ("target" in item) {
+                openTool(item);
+                go("App health");
+              } else show(item);
+            }}
             renderCase={(item, activate) => linkedCase(item, activate)}
           />
         );
@@ -927,7 +935,11 @@ function App() {
               }
             >
               <Suspense fallback={<Skeleton />}>
-                <Health period={period} />
+                <Health
+                  period={period}
+                  destinationRequest={destination}
+                  completeRequest={openTool}
+                />
               </Suspense>
             </KeepPage>
           )}
