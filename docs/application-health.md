@@ -861,6 +861,12 @@ Review the destination owner, combined hits and occurrence range, source and des
 
 A preview writes nothing and reserves neither version. If approved, submit the original source ID and version with action `merge`, the target ID as `value` and its version as `targetVersion`. The receiver checks permission and both versions again. A committed merge is permanent.
 
+## Merged issue navigation
+
+Call `await inbox.issueGroup(id)` with an issue ID from the current deployment. **primary** gives the current destination summary and retained history. **source** gives the requested historical group if it was merged, otherwise null. **sources** lists compact summaries of merged groups. These records remain discoverable after older merge entries have left the 32-entry history. Occurrence totals already include transferred hits.
+
+Pass **next** unchanged as the second argument with the original ID. As with [filtered inbox pages](#filtered-inbox-pages), continue past empty pages until next is null. Each page examines up to 200 groups and returns up to 25 sources. The reader checks the current issue grant before and after each request. Restart from the original ID if the primary version changes. Keep cursors private to that reviewer and inbox.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

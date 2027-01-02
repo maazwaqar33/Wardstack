@@ -264,9 +264,13 @@ export function issueLedger(db, key, scope, seal, unseal) {
   function query(input, actor) {
     if (!alias(actor)) throw invalid;
     const filters = issueQuery(input);
+    return scanPage(filters.after, (issue) =>
+      matchesIssue(issue, filters, actor),
+    );
+  }
+  function scanPage(after, matches) {
     const items = [];
-    let scanned = 0,
-      after = filters.after;
+    let scanned = 0;
     const rows = db
       .prepare(
         "SELECT seq,token,summary FROM issues WHERE seq>? ORDER BY seq LIMIT 201",
@@ -278,11 +282,62 @@ export function issueLedger(db, key, scope, seal, unseal) {
       const issue = unpack(row);
       after = row.seq;
       scanned++;
-      if (matchesIssue(issue, filters, actor))
-        items.push({ seq: row.seq, ...issue });
+      if (matches(issue)) items.push({ seq: row.seq, ...issue });
     }
     return { items, scanned, next: null };
   }
+  // Follow at most one hop. A group with merged children can never become
+  // a source, even after the history entry describing the merge expires.
+  function group(id, cursor) {
+    const requested = get(id);
+    if (!requested) throw invalid;
+    const primary = requested.mergedInto
+      ? get(requested.mergedInto)
+      : requested;
+    if (
+      !primary ||
+      primary.mergedInto ||
+      primary.state === "merged" ||
+      (requested.state === "merged") !== Boolean(requested.mergedInto)
+    )
+      throw invalid;
+    if (
+      cursor &&
+      (cursor.primary !== primary.id || cursor.version !== primary.version)
+    )
+      throw invalid;
+    const page = primary.mergedCount
+      ? scanPage(cursor?.after ?? 0, (issue) => issue.mergedInto === primary.id)
+      : { items: [], scanned: 0, next: null };
+    const sources = page.items.map(
+      ({ id, version, hits, first, last, regressions, assignee }) => ({
+        id,
+        version,
+        hits,
+        first,
+        last,
+        regressions,
+        assignee,
+      }),
+    );
+    const next =
+      page.next === null
+        ? null
+        : {
+            requested: id,
+            primary: primary.id,
+            version: primary.version,
+            after: page.next,
+          };
+    return {
+      primary,
+      source: requested === primary ? null : requested,
+      sources,
+      scanned: page.scanned,
+      next,
+    };
+  }
+
   // Read at most 200 summaries per worker turn so queued receipts can run
   // between pages. Reject a mixed revision instead of publishing partial totals.
   function workloadPage(after, actor, expected) {
@@ -376,5 +431,6 @@ export function issueLedger(db, key, scope, seal, unseal) {
     assign,
     restoreAssignment,
     previewMerge,
+    group,
   };
 }

@@ -3,7 +3,7 @@ import { issueQuery, issueSelection } from "./issueQuery.mjs";
 // The app thread never opens a database or waits for a disk operation.
 import { Worker } from "node:worker_threads";
 import { randomBytes } from "node:crypto";
-import { capturePolicy, projectMonitor } from "./index.ts";
+import { capturePolicy, projectMonitor, parseIssueID } from "./index.ts";
 import { deliveryHealth } from "./health.ts";
 
 const unavailable = () => new Error("Telemetry journal unavailable");
@@ -158,6 +158,37 @@ export async function openInbox(options, authorize, access = {}) {
       } finally {
         summarizing = false;
       }
+    },
+    async issueGroup(id, cursor = null) {
+      const actor = reviewer("read");
+      if (!parseIssueID(id)) throw unavailable();
+      let page = null;
+      if (cursor !== null) {
+        if (
+          !cursor ||
+          typeof cursor !== "object" ||
+          Array.isArray(cursor) ||
+          Object.keys(cursor).length !== 4 ||
+          !["requested", "primary", "version", "after"].every((k) =>
+            Object.hasOwn(cursor, k),
+          )
+        )
+          throw unavailable();
+        const { requested, primary, version, after } = cursor;
+        if (
+          requested !== id ||
+          !parseIssueID(primary) ||
+          !Number.isSafeInteger(version) ||
+          version < 1 ||
+          !Number.isSafeInteger(after) ||
+          after < 1
+        )
+          throw unavailable();
+        page = { requested, primary, version, after };
+      }
+      const result = await db.send("issueGroup", { id, cursor: page });
+      if (reviewer("read") !== actor) throw unavailable();
+      return result;
     },
     async queryIssues(input = {}) {
       const actor = reviewer("read");

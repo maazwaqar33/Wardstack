@@ -66,8 +66,8 @@ function validate(line) {
 }
 
 let db;
-function transaction(work) {
-  db.exec("BEGIN IMMEDIATE");
+function transaction(work, readOnly = false) {
+  db.exec(readOnly ? "BEGIN" : "BEGIN IMMEDIATE");
   try {
     const value = work();
     db.exec("COMMIT");
@@ -173,6 +173,7 @@ function handle({
   selection,
   assignee,
   expires,
+  cursor,
 }) {
   if (op === "close") {
     db.close();
@@ -221,6 +222,8 @@ function handle({
     if (op === "issueWorkload")
       return issues.workloadPage(after, actor, expected);
     if (op === "issues") return issues.list(after);
+    if (op === "issueGroup")
+      return transaction(() => issues.group(id, cursor), true);
     if (op === "queryIssues") return issues.query(filters, actor);
     if (op === "previewMerge") return issues.previewMerge(selection);
     if (op === "assignIssues")
