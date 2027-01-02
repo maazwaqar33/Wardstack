@@ -1,0 +1,57 @@
+.ah-queue-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  margin-top: 4px;
+  gap: 2px;
+}
+.ah-queue-item .ah-row {
+  margin: 0;
+  padding: 12px 8px;
+  overflow-wrap: anywhere;
+}
+.ah-queue-item .ah-row small:nth-of-type(1) {
+  grid-column: 1/-1;
+}
+.ah-queue-item .ah-row small:last-child {
+  grid-column: 1/-1;
+  justify-self: start;
+  color: var(--muted);
+}
+.ah-assign {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.ah-assign:hover,
+.ah-assign[aria-pressed="true"] {
+  color: var(--link);
+  background: var(--soft);
+}
+.ah-assignment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--soft);
+  color: var(--body);
+  border-radius: 10px;
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.ah-assignment button {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--link);
+  font-weight: 600;
+}
+.ah-assignment span {
+  flex: 1 1 115px;
+  overflow-wrap: anywhere;
+}

@@ -717,6 +717,12 @@ From a timing dialog in **Operations** or **Service timing**, select **Open** be
 
 Only errors with the same nonempty trace and release in the current diagnostic window appear. If several match, use **Related occurrence** to choose one. The closest timestamp appears first. The relationship is shared trace context and does not establish cause. Closing the timing dialog without opening an issue returns to its trigger.
 
+## Inline issue assignment
+
+Choose the person icon beside a sample issue to assign it to yourself without opening or changing the current evidence. A check and **Yours** identify the assignment. Choose the icon again to remove it. The evidence header offers the same action. Assignment applies to the whole group across releases.
+
+Use **Undo** above the issue rows to restore the previous assignment. Both actions remain in the [review history](#issue-review-across-releases). Undo covers the latest assignment until another decision or a change of deployment scope or time period. A regression marker survives assignment. These changes exist only in the sample view.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

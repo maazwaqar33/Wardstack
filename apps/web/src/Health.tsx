@@ -6,6 +6,8 @@ import {
   Clock3,
   GitBranch,
   UserRound,
+  UserRoundPlus,
+  UserRoundCheck,
   RotateCcw,
 } from "lucide-react";
 import {
@@ -57,6 +59,7 @@ import { OperationalSignals } from "./OperationalSignals";
 import { NetworkSummary } from "./NetworkSummary";
 import { MailReview } from "./MailReview";
 import "./health.css";
+import "./issueQueue.css";
 
 const operations: Record<number, string> = {
   1: "Checkout",
@@ -1375,7 +1378,8 @@ function CheckSchedule({
   );
 }
 
-type Change = { assigned: boolean } | { resolved: boolean };
+type IssueRow = ReturnType<typeof report>["issues"][number];
+type Assignment = { id: string; assigned: boolean };
 type Review = {
   assigned?: boolean;
   resolved?: boolean;
@@ -1556,6 +1560,13 @@ export default function Health({ period }: { period: number }) {
     );
   }, [scopeWindow, release, now]);
   const [decisions, update] = useState(() => sampleReviews(sample.rows, now));
+  const [undo, setUndo] = useState<{
+    restore: Assignment[];
+    message: string;
+    origin: HTMLButtonElement;
+  } | null>(null);
+  const queue = useRef<HTMLDivElement>(null);
+  useEffect(() => setUndo(null), [environment, release, period]);
   const history = useMemo(
     () =>
       sample.rows.filter(
@@ -1628,16 +1639,56 @@ export default function Health({ period }: { period: number }) {
   const check = data.checks.find((c) => c.kind === "uptime");
   const job = data.checks.find((c) => c.kind === "job");
   const http = data.timings.find((t) => t.key === "node/1/http");
-  function decide(change: Change) {
+  function applyAssignments(changes: Assignment[], undoing = false) {
     const at = Date.now();
+    update((prev) => {
+      const next = { ...prev };
+      for (const { id, assigned } of changes) {
+        const label =
+          (undoing ? "Undo · " : "") +
+          (assigned ? "Assigned to you" : "Unassigned by you");
+        next[id] = {
+          ...prev[id],
+          assigned,
+          history: [{ at, label }, ...(prev[id]?.history ?? [])].slice(0, 32),
+        };
+      }
+      return next;
+    });
+  }
+  function assign(rows: IssueRow[], value: boolean, origin: HTMLButtonElement) {
+    const changed = rows.filter((r) => !!decisions[r.id]?.assigned !== value);
+    if (!changed.length) return;
     const label =
-      "resolved" in change
-        ? change.resolved
-          ? "Resolved by you"
-          : "Reopened by you"
-        : change.assigned
-          ? "Assigned to you"
-          : "Unassigned by you";
+      changed.length === 1
+        ? changed[0].fault + " · " + operations[changed[0].operation]
+        : changed.length + " issues";
+    applyAssignments(changed.map((r) => ({ id: r.id, assigned: value })));
+    setUndo({
+      origin,
+      restore: changed.map((r) => ({ id: r.id, assigned: !value })),
+      message:
+        label +
+        " · " +
+        (value ? "Assigned to you" : "Unassigned") +
+        " across all releases",
+    });
+    announce("");
+  }
+  function undoAssignment() {
+    if (!undo) return;
+    applyAssignments(undo.restore, true);
+    setUndo(null);
+    announce("Previous assignment restored.");
+    requestAnimationFrame(() => {
+      if (undo.origin.isConnected && !undo.origin.disabled) undo.origin.focus();
+      else queue.current?.focus();
+    });
+  }
+  function decide(change: { resolved: boolean }) {
+    setUndo(null);
+    const at = Date.now();
+    const label = change.resolved ? "Resolved by you" : "Reopened by you";
     update((prev) => {
       const current = prev[issue.id];
       return {
@@ -1645,7 +1696,7 @@ export default function Health({ period }: { period: number }) {
         [issue.id]: {
           ...current,
           ...change,
-          regression: "resolved" in change ? undefined : current?.regression,
+          regression: undefined,
           history: [{ at, label }, ...(current?.history ?? [])].slice(0, 32),
         },
       };
@@ -1653,7 +1704,7 @@ export default function Health({ period }: { period: number }) {
     announce(
       operations[issue.operation] + " · " + label + " across all releases",
     );
-    if ("resolved" in change && visible.length === 1) showResolved(!resolved);
+    if (visible.length === 1) showResolved(!resolved);
   }
   return (
     <section
@@ -1905,7 +1956,7 @@ export default function Health({ period }: { period: number }) {
             scope={scopeWindow}
           />
           <div className="panel ah-work">
-            <div className="ah-list">
+            <div className="ah-list" ref={queue} tabIndex={-1}>
               <div className="ah-tabs">
                 {["Open", "Resolved"].map((v, i) => (
                   <button
@@ -1925,35 +1976,76 @@ export default function Health({ period }: { period: number }) {
                   </button>
                 ))}
               </div>
-              {visible.map((row) => (
-                <button
-                  key={row.id}
-                  className="ah-row"
-                  aria-pressed={row.id === issue?.id}
-                  onClick={() => {
-                    pick(row.id);
-                    if (matchMedia("(max-width: 760px)").matches)
-                      requestAnimationFrame(() => {
-                        evidence.current?.focus({ preventScroll: true });
-                        evidence.current?.scrollIntoView({ block: "nearest" });
-                      });
-                    announce("");
-                  }}
-                >
-                  <strong>{row.fault}</strong>
-                  <b>{row.count}</b>
-                  <small>
-                    {operations[row.operation]} · {row.runtime}
-                    {row.id === checkoutIssue &&
-                      impact &&
-                      impact.overall.affected !== null &&
-                      " · " + impact.overall.affected + " sessions affected"}
-                    {decisions[row.id]?.assigned && " · Yours"}
-                    {decisions[row.id]?.regression && " · Regressed"}
-                  </small>
-                  <small>{age(row.last)}</small>
-                </button>
-              ))}
+              {undo && (
+                <div className="ah-assignment">
+                  <span role="status">{undo.message}</span>
+                  <button type="button" onClick={undoAssignment}>
+                    <RotateCcw size={15} /> Undo
+                  </button>
+                </div>
+              )}
+              {visible.map((row) => {
+                const mine = !!decisions[row.id]?.assigned;
+                const action = mine ? "Remove my assignment" : "Assign to me";
+                return (
+                  <div key={row.id} className="ah-queue-item">
+                    <button
+                      className="ah-row"
+                      aria-pressed={row.id === issue?.id}
+                      onClick={() => {
+                        pick(row.id);
+                        if (matchMedia("(max-width: 760px)").matches)
+                          requestAnimationFrame(() => {
+                            evidence.current?.focus({ preventScroll: true });
+                            evidence.current?.scrollIntoView({
+                              block: "nearest",
+                            });
+                          });
+                        announce("");
+                      }}
+                    >
+                      <strong>{row.fault}</strong>
+                      <b>{row.count}</b>
+                      <small>
+                        {operations[row.operation]} · {row.runtime}
+                        {row.id === checkoutIssue &&
+                          impact &&
+                          impact.overall.affected !== null &&
+                          " · " +
+                            impact.overall.affected +
+                            " sessions affected"}
+                        {decisions[row.id]?.assigned && " · Yours"}
+                        {decisions[row.id]?.regression && " · Regressed"}
+                      </small>
+                      <small>{age(row.last)}</small>
+                    </button>
+                    <Tip label={action + " · All releases"}>
+                      <button
+                        type="button"
+                        className="ah-assign"
+                        aria-pressed={mine}
+                        aria-label={
+                          action +
+                          " · " +
+                          row.fault +
+                          " · " +
+                          operations[row.operation] +
+                          " · " +
+                          row.runtime +
+                          " · All releases"
+                        }
+                        onClick={(e) => assign([row], !mine, e.currentTarget)}
+                      >
+                        {mine ? (
+                          <UserRoundCheck size={18} />
+                        ) : (
+                          <UserRoundPlus size={18} />
+                        )}
+                      </button>
+                    </Tip>
+                  </div>
+                );
+              })}
             </div>
             {issue ? (
               <div className="ah-evidence" tabIndex={-1} ref={evidence}>
@@ -1967,7 +2059,9 @@ export default function Health({ period }: { period: number }) {
                     >
                       <button
                         aria-pressed={!!assigned}
-                        onClick={() => decide({ assigned: !assigned })}
+                        onClick={(e) =>
+                          assign([issue], !assigned, e.currentTarget)
+                        }
                       >
                         <UserRound size={15} />
                         {assigned ? "Assigned" : "Assign"}
