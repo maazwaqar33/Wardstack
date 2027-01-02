@@ -743,6 +743,12 @@ Select **Resolve** or **Reopen** in the issue header. The dialog identifies the 
 
 Confirmation records the reason in [Review history](#issue-review-across-releases) and leaves ownership unchanged. Focus moves to the next matching issue or the previous one at the end of the list. When the last match changes status, the new status opens unless a regression filter excludes it. Empty results return focus to the queue. Decisions affect sample state only.
 
+## Issue queue keyboard navigation
+
+In **App health**, focus an issue title. Up and Down move through the current results. Home and End jump to the first and last titles. Enter or Space opens the focused issue. Moving focus alone leaves the selection and assignment unchanged.
+
+Use **Back to issues** or Escape in the evidence area to return to the selected issue. The page restores its previous screen position when the original row is still available. For an issue outside the filters, the return action restores the matching queue. Empty queues focus search. Inputs, menus and dialogs keep their own Escape behavior.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

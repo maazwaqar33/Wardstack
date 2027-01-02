@@ -1,3 +1,31 @@
+.issue-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--link);
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 44px;
+}
+.issue-back kbd,
+.issue-keys {
+  color: var(--muted);
+  font-size: 12px;
+}
+.issue-keys {
+  display: block;
+  padding: 6px;
+}
+.ah-evidence,
+.ah-queue-item .ah-row {
+  scroll-margin-block: 80px;
+}
+@media (hover: none) {
+  .issue-back kbd,
+  .issue-keys {
+    display: none;
+  }
+}
 .issue-decision[data-outcome="Open"] {
   --solid: #185bb3;
 }

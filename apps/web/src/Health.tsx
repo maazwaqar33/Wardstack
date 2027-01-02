@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
+  ArrowLeft,
   CircleAlert,
   Clock3,
   GitBranch,
@@ -1577,6 +1578,34 @@ export default function Health({ period }: { period: number }) {
     origin: HTMLButtonElement;
   } | null>(null);
   const queue = useRef<HTMLDivElement>(null);
+  const queueOrigin = useRef<{ button: HTMLButtonElement; top: number } | null>(
+    null,
+  );
+  function returnToQueue() {
+    if (outside) visit(null);
+    const saved = queueOrigin.current;
+    queueOrigin.current = null;
+    requestAnimationFrame(() => {
+      const row = queue.current?.querySelector<HTMLButtonElement>(
+        '.ah-row[aria-pressed="true"]',
+      );
+      const control =
+        row ??
+        queue.current?.querySelector<HTMLInputElement>(
+          'input[type="search"]',
+        ) ??
+        queue.current;
+      control?.focus({ preventScroll: true });
+      if (
+        row &&
+        saved?.button === row &&
+        saved.top >= 0 &&
+        saved.top + row.offsetHeight <= window.innerHeight
+      ) {
+        window.scrollBy(0, row.getBoundingClientRect().top - saved.top);
+      } else control?.scrollIntoView({ block: "nearest" });
+    });
+  }
   const undoButton = useRef<HTMLButtonElement>(null);
   useEffect(() => setUndo(null), [environment, release, period]);
   const history = useMemo(
@@ -2057,13 +2086,7 @@ export default function Health({ period }: { period: number }) {
               {outside && (
                 <div className="ah-assignment">
                   <span>Linked issue outside filters</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      visit(null);
-                      queue.current?.focus();
-                    }}
-                  >
+                  <button type="button" onClick={returnToQueue}>
                     Back to matches
                   </button>
                 </div>
@@ -2100,19 +2123,55 @@ export default function Health({ period }: { period: number }) {
                     : null
                 }
                 assign={assign}
-                open={(id) => {
+                open={(id, button, keyboard) => {
+                  queueOrigin.current = {
+                    button,
+                    top: button.getBoundingClientRect().top,
+                  };
                   pick(id);
-                  if (matchMedia("(max-width: 760px)").matches)
+                  if (keyboard || matchMedia("(max-width: 760px)").matches)
                     requestAnimationFrame(() => {
                       evidence.current?.focus({ preventScroll: true });
-                      evidence.current?.scrollIntoView({ block: "nearest" });
+                      evidence.current?.scrollIntoView({ block: "start" });
                     });
                   announce("");
                 }}
               />
             </div>
             {issue ? (
-              <div className="ah-evidence" tabIndex={-1} ref={evidence}>
+              <div
+                className="ah-evidence"
+                tabIndex={-1}
+                ref={evidence}
+                role="region"
+                aria-label={issue.fault + " evidence"}
+                onKeyDown={(e) => {
+                  if (
+                    e.key !== "Escape" ||
+                    e.defaultPrevented ||
+                    e.metaKey ||
+                    e.altKey ||
+                    e.ctrlKey ||
+                    e.shiftKey ||
+                    !(e.target instanceof HTMLElement) ||
+                    !e.currentTarget.contains(e.target) ||
+                    e.target.closest(
+                      'input,select,textarea,[contenteditable],[role="combobox"],[role="menu"]',
+                    )
+                  )
+                    return;
+                  e.preventDefault();
+                  returnToQueue();
+                }}
+              >
+                <button
+                  type="button"
+                  className="issue-back"
+                  onClick={returnToQueue}
+                  aria-keyshortcuts="Escape"
+                >
+                  <ArrowLeft size={16} /> Back to issues <kbd>Esc</kbd>
+                </button>
                 <div className="ah-heading">
                   <h2>
                     {operations[issue.operation]} · {issue.fault}
