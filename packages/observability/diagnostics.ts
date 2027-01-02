@@ -1321,28 +1321,7 @@ export type ReplayPolicy = {
   maxSteps: number;
 };
 
-// Manual, content-free action history for a single approved browser trace.
-// The application supplies permission checks. No DOM, input or console hooks.
-export function interactionHistory(
-  scope: Pick<Scope, "project" | "environment" | "release">,
-  trace: string,
-  consent: (context: ReplayScope) => boolean,
-  mayReview: (context: ReplayScope) => boolean,
-  policy: ReplayPolicy,
-) {
-  const { project, environment, release } = scope;
-  decode({
-    project,
-    environment,
-    release,
-    trace,
-    runtime: "browser",
-    operation: 1,
-    kind: "log",
-    code: 1,
-    level: "info",
-    at: Date.now(),
-  });
+function compileReplayPolicy(policy: ReplayPolicy) {
   const invalid = new Error("Invalid action replay policy");
   if (!exact(policy, ["actions", "lifetimeMs", "maxSteps"])) throw invalid;
   const { actions, lifetimeMs, maxSteps } = policy;
@@ -1374,6 +1353,40 @@ export function interactionHistory(
     group.add(code);
     codes.set(action, group);
   }
+  return { codes, lifetimeMs, maxSteps };
+}
+
+export function replayPolicy(policy: ReplayPolicy): ReplayPolicy {
+  const { codes, lifetimeMs, maxSteps } = compileReplayPolicy(policy);
+  const actions: [ReplayStep["action"], number][] = [];
+  for (const [kind, ids] of codes)
+    for (const id of ids) actions.push([kind as ReplayStep["action"], id]);
+  return { actions, lifetimeMs, maxSteps };
+}
+
+// Manual, content-free action history for a single approved browser trace.
+// The application supplies permission checks. No DOM, input or console hooks.
+export function interactionHistory(
+  scope: Pick<Scope, "project" | "environment" | "release">,
+  trace: string,
+  consent: (context: ReplayScope) => boolean,
+  mayReview: (context: ReplayScope) => boolean,
+  policy: ReplayPolicy,
+) {
+  const { project, environment, release } = scope;
+  decode({
+    project,
+    environment,
+    release,
+    trace,
+    runtime: "browser",
+    operation: 1,
+    kind: "log",
+    code: 1,
+    level: "info",
+    at: Date.now(),
+  });
+  const { codes, lifetimeMs, maxSteps } = compileReplayPolicy(policy);
   const context = Object.freeze({ project, environment, release, trace });
   const steps: ReplayStep[] = [];
   const opened = Date.now();

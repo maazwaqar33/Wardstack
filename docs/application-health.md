@@ -926,6 +926,12 @@ Choose **Request**, **Warning** or **Error** in a Checkout replay, then open the
 
 Links require a unique matching request, a matching browser warning or supplied stack frames respectively. Missing or ambiguous warnings have no link. No recording is started.
 
+## Replay policy preview
+
+Under **Project setup → Replay**, enter allowed codes for each browser action. Blank actions are excluded. Use up to 128 distinct action and code pairs, a whole number of seconds up to 300 and at most 256 steps. Review the limits before generating local JSON. Changing inputs clears approval and output.
+
+The policy carries no deployment or permissions. Bind it to a single approved trace in `interactionHistory` with separate consent and reviewer callbacks. The setup page never creates a history or grants access.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

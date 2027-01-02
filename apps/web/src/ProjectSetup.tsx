@@ -1,3 +1,4 @@
+import { ReplayPolicyForm } from "./ReplayPolicyForm";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Settings2 } from "lucide-react";
 import {
@@ -85,9 +86,9 @@ export function ProjectSetup({ preset }: SetupProps) {
 }
 
 function PolicyChooser({ preset }: SetupProps) {
-  const [section, choose] = useState<"events" | "performance" | "members">(
-    "events",
-  );
+  const [section, choose] = useState<
+    "events" | "performance" | "members" | "replay"
+  >("events");
   const { project, environment, release, runtime, service } = preset;
   const deployment =
     project && environment && release && runtime && service
@@ -113,6 +114,15 @@ function PolicyChooser({ preset }: SetupProps) {
             Web Vitals
           </button>
         )}
+        {browser && (
+          <button
+            type="button"
+            aria-pressed={section === "replay"}
+            onClick={() => choose("replay")}
+          >
+            Replay
+          </button>
+        )}
         {deployment && (
           <button
             type="button"
@@ -123,6 +133,7 @@ function PolicyChooser({ preset }: SetupProps) {
           </button>
         )}
       </div>
+      {browser && section === "replay" && <ReplayPolicyForm />}
       <div hidden={section !== "events"}>
         <PolicyForm preset={preset} />
       </div>
