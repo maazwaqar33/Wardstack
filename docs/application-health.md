@@ -761,6 +761,12 @@ Open **Uptime checks** or **Receipt worker** in App health. **Result** narrows t
 
 Browse five rows at a time or select a page directly. Each observation shows its release and runtime. **Open trace** requires linked timing in the same release and period. The result filter changes only the list. Use **All releases** for schedule gaps. A missed check-in has no recorded observation.
 
+## Outage evidence and recovery history
+
+With **All releases** selected, open **Uptime checks** or **Receipt worker**. The latest outage appears first. Choose another outage by time and opening cause. The duration runs until recovery or the sample clock. The list shows eight entries at a time. A gap records the previous check, the first overdue instant and the last overdue instant when multiple deadlines passed. Each observed failure, timeout and recovery records the time, duration and release.
+
+**Open trace** appears for a unique check-in with matching timing. The result filter on observations leaves outage calculations intact. Routing is a preview. The [offline reliability report](#evaluate-passive-schedules) now includes an `evidence` array per outage with the same sequence, without raw trace identifiers.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

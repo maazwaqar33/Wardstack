@@ -60,6 +60,8 @@ import "./health.css";
 import "./issueQueue.css";
 import { IssueRows } from "./IssueRows";
 import { CheckHistory } from "./CheckHistory";
+import { OutageHistory } from "./OutageHistory";
+import type { RelatedIssues } from "./SignalTrace";
 import { IssueDecision, reasonLabels, type IssueReason } from "./IssueDecision";
 import {
   IssueFilters,
@@ -1345,27 +1347,24 @@ function samples(now: number) {
 }
 const minute = 60000;
 
-const causes = {
-  missed: "Missed check-in",
-  failure: "Failed check",
-  timeout: "Timed out",
-};
-const actions = { open: "Notify", escalate: "Escalate", recover: "Recovery" };
-
 function CheckSchedule({
+  report,
+  related,
   policy,
   events,
   now,
   apply,
 }: {
   policy: MonitorPolicy;
+  report: Diagnostics;
+  related: RelatedIssues;
   events: Event[];
   now: number;
   apply: (next: MonitorPolicy) => void;
 }) {
   const monitor = reliability(events, {
-    project: 1,
-    environment: "production",
+    project: report.project,
+    environment: report.environment,
     asOf: now,
     monitors: [policy],
   }).monitors[0];
@@ -1393,42 +1392,14 @@ function CheckSchedule({
         {routes[policy.route]} · Escalate to {routes[policy.escalateRoute]}{" "}
         after {policy.escalateMs / minute} min
       </p>
-      {monitor.outages.length === 0 ? (
-        <p>No outages recorded</p>
-      ) : (
-        <>
-          <p>Routing preview · No messages sent</p>
-          {monitor.outages
-            .slice(-3)
-            .reverse()
-            .map((o) => (
-              <article key={o.start}>
-                <strong>
-                  {causes[o.cause]} · {o.recovered ? "Recovered" : "Open"}
-                </strong>
-                <p>
-                  {stamp(o.start)}
-                  {o.recovered && " – " + stamp(o.recovered)} · {o.missed}{" "}
-                  missed · {o.failures} failed
-                </p>
-                {o.decisions.length ? (
-                  <ul>
-                    {o.decisions.map((d) => (
-                      <li key={d.id}>
-                        <span>
-                          {actions[d.action]} · {routes[d.route]}
-                        </span>
-                        <span>{stamp(d.at)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>No notice due</p>
-                )}
-              </article>
-            ))}
-        </>
-      )}
+      <OutageHistory
+        key={JSON.stringify([policy, report.from, report.to])}
+        monitor={monitor}
+        now={now}
+        events={events}
+        report={report}
+        related={related}
+      />
     </section>
   );
 }
@@ -2023,6 +1994,8 @@ export default function Health({ period }: { period: number }) {
               ) : (
                 <CheckSchedule
                   key={details}
+                  report={detail}
+                  related={related}
                   policy={schedules[details]}
                   events={events}
                   now={now}

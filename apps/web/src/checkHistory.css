@@ -1,3 +1,24 @@
+.outage-review select {
+  max-width: 100%;
+  margin: 0;
+}
+.outage-review.check-history article {
+  display: block;
+  padding: 14px;
+}
+.outage-review ol {
+  padding: 0;
+  margin: 10px 0;
+}
+.outage-review ol li {
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.outage-decisions {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
 .check-history {
   margin-top: 12px;
   font-size: 13px;

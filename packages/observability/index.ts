@@ -388,7 +388,22 @@ export type ReliabilityPolicy = Pick<Scope, "project" | "environment"> & {
 
 type Check = Extract<Event, { kind: "job" | "uptime" }>;
 type Cause = "missed" | "failure" | "timeout";
+type OutageEvidence =
+  | {
+      kind: "gap";
+      at: number;
+      through: number;
+      count: number;
+      previous: number;
+    }
+  | {
+      kind: "failure" | "timeout" | "recovery";
+      at: number;
+      ms: number;
+      release: string;
+    };
 type Outage = {
+  evidence: OutageEvidence[];
   start: number;
   cause: Cause;
   failures: number;
@@ -526,7 +541,14 @@ function evaluateMonitor(
   let missed = 0;
   function begin(start: number, cause: Cause) {
     if (!open) {
-      open = { start, cause, failures: 0, missed: 0, recovered: null };
+      open = {
+        start,
+        cause,
+        failures: 0,
+        missed: 0,
+        recovered: null,
+        evidence: [],
+      };
       outages.push(open);
     }
     return open;
@@ -538,7 +560,15 @@ function evaluateMonitor(
     const first = last.at + p.intervalMs + p.graceMs + 1;
     if (until < first) return 0;
     const count = 1 + Math.floor((until - first) / p.intervalMs);
-    begin(first, "missed").missed += count;
+    const incident = begin(first, "missed");
+    incident.missed += count;
+    incident.evidence.push({
+      kind: "gap",
+      at: first,
+      through: first + (count - 1) * p.intervalMs,
+      count,
+      previous: last.at,
+    });
     missed += count;
     return count;
   }
@@ -550,9 +580,23 @@ function evaluateMonitor(
     }
     gap(row.at);
     if (!row.ok || row.ms > p.timeoutMs) {
-      begin(row.at, row.ok ? "timeout" : "failure").failures++;
+      const kind = row.ok ? "timeout" : "failure";
+      const incident = begin(row.at, kind);
+      incident.failures++;
+      incident.evidence.push({
+        kind,
+        at: row.at,
+        ms: row.ms,
+        release: row.release,
+      });
     } else if (open) {
       open.recovered = row.at;
+      open.evidence.push({
+        kind: "recovery",
+        at: row.at,
+        ms: row.ms,
+        release: row.release,
+      });
       open = undefined;
     }
     last = row;
