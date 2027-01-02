@@ -30,6 +30,12 @@ export const healthDestinations = [
     terms: "versions web vitals cpu profiles sessions",
   },
   {
+    target: "crashes",
+    title: "Application crashes",
+    terms:
+      "crash termination fatal exits worker memory watchdog hourly coverage",
+  },
+  {
     target: "reporting",
     title: "Deployment reporting",
     terms: "receiver capacity setup membership",

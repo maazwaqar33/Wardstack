@@ -1,0 +1,216 @@
+import { useMemo, useState } from "react";
+import {
+  crashReport,
+  type CrashWindow,
+  type Terminations,
+} from "../../../packages/observability/crashReport";
+import type { DiagnosticWindow } from "../../../packages/observability/diagnostics";
+import "./crashReview.css";
+
+const hour = 3600000;
+const size = 6;
+const names = {
+  all: "All hours",
+  crashes: "Confirmed crashes",
+  gaps: "Missing or unknown",
+};
+type Filter = keyof typeof names;
+
+// Independent synthetic worker fleet. Keep each hour stable as the view changes.
+function sample(scope: DiagnosticWindow, version: string) {
+  const population = {
+    project: scope.project,
+    environment: scope.environment,
+    service: 7,
+    runtime: "node" as const,
+  };
+  const releases = version ? [version] : ["2.8.0", "2.7.3"];
+  const policy: CrashWindow = {
+    ...population,
+    approved: true,
+    minimum: 100,
+    from: scope.from,
+    to: scope.to,
+    releases,
+  };
+  const rows: Terminations[] = [];
+  for (const release of releases) {
+    const current = release === "2.8.0";
+    for (let age = 1; age <= (scope.to - scope.from) / hour; age++) {
+      if (!current && age === 36) continue;
+      const fatal = Number(age % (current ? 7 : 16) === 0),
+        memory = Number(current && age % 8 === 2),
+        watchdog = Number(age % 29 === 6);
+      const unknown = Number(current && age === 41);
+      const normal = 18 + ((age * 7) % 13);
+      rows.push({
+        ...population,
+        release,
+        start: scope.to - age * hour,
+        normal,
+        fatal,
+        memory,
+        watchdog,
+        unknown,
+        total: normal + fatal + memory + watchdog + unknown,
+      });
+    }
+  }
+  return { rows, policy, report: crashReport(policy, rows) };
+}
+
+function time(start: number) {
+  return new Date(start).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
+}
+export function CrashReview({
+  scope,
+  version,
+}: {
+  scope: DiagnosticWindow;
+  version: string;
+}) {
+  const { report, rows } = useMemo(
+    () => sample(scope, version),
+    [scope, version],
+  );
+  const [selected, choose] = useState(version || "2.8.0");
+  const [filter, setFilter] = useState<Filter>("crashes");
+  const [page, move] = useState(0);
+  const total = report.results.reduce((sum, r) => sum + r.crashes, 0);
+  const hours = useMemo(() => {
+    const times = new Map(
+      rows
+        .filter((r) => r.release === selected)
+        .map((r) => [r.start, r] as const),
+    );
+    return Array.from({ length: (scope.to - scope.from) / hour }, (_, i) => {
+      const start = scope.to - (i + 1) * hour;
+      return { start, row: times.get(start) };
+    }).filter(
+      ({ row }) =>
+        filter === "all" ||
+        (filter === "gaps"
+          ? !row || row.unknown > 0
+          : row && row.fatal + row.memory + row.watchdog > 0),
+    );
+  }, [rows, scope, selected, filter]);
+  const start = page * size;
+  const shown = hours.slice(start, start + size);
+  return (
+    <details className="panel ah-compare crash-review" data-health="crashes">
+      <summary>
+        Application crashes · {total} confirmed
+        {report.results.some((r) => r.reported < r.expected || r.unknown)
+          ? " · Incomplete evidence"
+          : ""}
+      </summary>
+      <p>
+        Sample export workers · Node · Service 7 · Share of reported
+        terminations
+      </p>
+      <div role="group" aria-label="Release for hourly evidence">
+        {report.results.map((r) => (
+          <button
+            type="button"
+            key={r.release}
+            aria-pressed={r.release === selected}
+            onClick={() => {
+              choose(r.release);
+              move(0);
+            }}
+          >
+            <b>
+              v{r.release} ·{" "}
+              {r.ratio === null
+                ? r.status
+                : (r.ratio * 100).toFixed(2) + "% crashes"}
+            </b>
+            <span>
+              {r.crashes} confirmed / {r.total.toLocaleString()} exits
+            </span>
+            <span>
+              Fatal {r.fatal} · Memory {r.memory} · Watchdog {r.watchdog}
+            </span>
+            <small>
+              {r.reported}/{r.expected} hours · {r.unknown} unknown
+            </small>
+          </button>
+        ))}
+      </div>
+      <section className="check-history">
+        <label className="ah-tools">
+          v{selected} · Hourly evidence
+          <select
+            value={filter}
+            onChange={(e) => {
+              setFilter(e.target.value as Filter);
+              move(0);
+            }}
+          >
+            {Object.entries(names).map(([value, name]) => (
+              <option value={value} key={value}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p role="status">
+          {shown.length
+            ? start +
+              1 +
+              "–" +
+              (start + shown.length) +
+              " of " +
+              hours.length +
+              " hours · Newest first"
+            : "No matching hours. Choose All hours to see coverage."}
+        </p>
+        <ol>
+          {shown.map(({ start, row }) => (
+            <li key={start}>
+              <time dateTime={new Date(start).toISOString()}>
+                {time(start)}
+              </time>
+              {row ? (
+                <span>
+                  {row.total} exits · {row.normal} normal · {row.unknown}{" "}
+                  unknown
+                  <small>
+                    Fatal {row.fatal} · Memory {row.memory} · Watchdog{" "}
+                    {row.watchdog}
+                  </small>
+                </span>
+              ) : (
+                <b>Missing report</b>
+              )}
+            </li>
+          ))}
+        </ol>
+        {hours.length > size && (
+          <div role="navigation" aria-label="Hourly termination pages">
+            <button
+              type="button"
+              disabled={!page}
+              onClick={() => move(page - 1)}
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={start + size >= hours.length}
+              onClick={() => move(page + 1)}
+            >
+              Next
+            </button>
+          </div>
+        )}
+      </section>
+    </details>
+  );
+}

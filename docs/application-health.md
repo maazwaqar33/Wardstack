@@ -888,6 +888,12 @@ Use 1–8 distinct releases, a 1–744 hour period in epoch milliseconds and a m
 
 The reported fraction is confirmed crashes divided by observed terminations. Missing hours, unknown outcomes, no terminations or insufficient volume leave it null. This population is independent of crash-free sessions. No dump, stack, message, process or session identifier is accepted.
 
+## Crash evidence by hour
+
+Search for **Application crashes** or expand that panel in **App health**. The example uses a separate synthetic Node export worker fleet. Choose a release to see up to six hours per page, newest first. Use **Missing or unknown** in the seven-day view to see a reporting gap in v2.7.3 and an unclassified outcome in v2.8.0.
+
+The panel follows the release and period filters. Each row shows the start of the hour in local time. Counts describe [reported terminations](#application-termination-reports). An incomplete period still shows observed counts. Its rate stays unavailable.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

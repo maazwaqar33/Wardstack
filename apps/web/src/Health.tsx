@@ -1,3 +1,4 @@
+import { CrashReview } from "./CrashReview";
 import { TraceCoverage, traceNote } from "./TraceCoverage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -2131,6 +2132,11 @@ export default function Health({
             environment={scopeWindow.environment}
             end={now}
             hours={(scopeWindow.to - scopeWindow.from) / 3600000}
+          />
+          <CrashReview
+            key={[environment, release, period].join("/")}
+            scope={scopeWindow}
+            version={release}
           />
           <ReleaseComparison
             reviewGap={(version, id) => {

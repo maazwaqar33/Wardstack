@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `main`.
 
-**Current handoff · [2.37a, Application termination reports](#application-termination-reports--2-january-2027).** Next development item is 2.37b, a release crash breakdown with hourly evidence in App health. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.37b, Crash evidence by hour](#crash-evidence-by-hour--2-january-2027).** Next development item is 2.37c, comparing termination rates between releases over fully reported hours. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -163,6 +163,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.36g · [Merged issue navigation](application-health.md#merged-issue-navigation) | Implemented, acceptance pending | Resolve a historical source to its primary issue and page through the primary group’s merged sources under the existing read grant. |
 | 2.36h · [Issue comparison across releases](application-health.md#issue-comparison-across-releases) | Implemented, acceptance pending | Compare current local issue status, ownership and merge destinations across authorized releases of one service. |
 | 2.37a · [Application termination reports](application-health.md#application-termination-reports) | Implemented, acceptance pending | Summarize approved hourly termination counts by release and withhold crash rates when reporting is incomplete. |
+| 2.37b · [Crash evidence by hour](application-health.md#crash-evidence-by-hour) | Implemented, acceptance pending | Show sample termination categories and release coverage with filters for confirmed crashes and gaps. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -687,6 +688,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Crash evidence by hour · 2 January 2027
+
+Milestone 2.37b · Show sample termination categories and release coverage with filters for confirmed crashes and gaps. Reuse the offline validation rules in the App health sample. During acceptance check narrow screens, the seven-day gap example, keyboard access and returning to workspace results.
+
+Next development item is 2.37c, comparing termination rates between releases over fully reported hours.
 
 ## Application termination reports · 2 January 2027
 
