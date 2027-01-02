@@ -5,6 +5,7 @@ import { profileReport } from "./profileComparison.ts";
 import { issueImpact } from "./issueImpact.ts";
 import { reportingCoverage } from "./reportingStatus.ts";
 import { serviceReport } from "./serviceReport.ts";
+import { runtimeBudget } from "./runtimeBudget.ts";
 
 async function readBatch() {
   const scheduled = process.argv[2] === "--reliability";
@@ -14,7 +15,8 @@ async function readBatch() {
   const impact = process.argv[2] === "--issue-impact";
   const reporting = process.argv[2] === "--reporting";
   const services = process.argv[2] === "--service-alerts";
-  const aggregate = vitals || impact || reporting || services;
+  const runtime = process.argv[2] === "--runtime-budget";
+  const aggregate = vitals || impact || reporting || services || runtime;
   const configured = scheduled || detailed || profiles || aggregate;
   if (process.argv.length !== (configured ? 3 : 2)) throw Error();
   let policy;
@@ -45,6 +47,7 @@ async function readBatch() {
     }
   }
   if (pending) throw Error();
+  if (runtime) return runtimeBudget(policy, rows);
   if (services) return serviceReport(policy, rows);
   if (reporting) return reportingCoverage(policy, rows);
   if (impact) return issueImpact(policy, rows);

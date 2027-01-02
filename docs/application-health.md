@@ -680,6 +680,19 @@ In **App health → Reporting**, expand **Capacity** on a sample deployment with
 
 Adjust either limit in the preview to compare the same retained records against a proposed quota. Read remaining capacity and any excess separately. A zero balance blocks new records. Payload bytes refer to the stored payload only. **Reset preview** or close the capacity section to discard the proposal. The preview uses the [receiver calculation](#receiver-capacity-limits) locally and cannot apply a limit or delete records.
 
+## Runtime overhead budgets
+
+Use `node packages/observability/report.mjs --runtime-budget < "$PRIVATE_BATCH"` with an approved aggregate policy followed by up to three paired measurements, one per sink mode. Keep the runtime, service, build, workload and environment identical. A workload alias represents a specific approved workload and host configuration. Use compact JSON with a newline after each line. The following fictional example leaves two modes missing.
+
+```jsonl
+{"scope":{"project":1,"environment":"staging","release":"2.8.0","runtime":"node","service":1,"workload":2},"minimum":1000,"limits":{"elapsedUs":20,"cpuUs":10,"peakKiB":2048,"lossBps":5}}
+{"scope":{"project":1,"environment":"staging","release":"2.8.0","runtime":"node","service":1,"workload":2},"mode":"local","baseline":{"operations":2000,"elapsedUs":4000000,"cpuUs":900000,"peakKiB":10240},"enabled":{"operations":2000,"elapsedUs":4020000,"cpuUs":912000,"peakKiB":11264},"delivery":{"expected":2000,"received":2000,"pending":0}}
+```
+
+Measure the same number of operations with capture off and enabled. Supply total elapsed and CPU microseconds plus peak memory in KiB. CPU and peak memory may be null. Compare elapsed and CPU deltas per operation and the absolute change in peak KiB to whole-number limits. Negative changes indicate lower measured use. Equality is within budget.
+
+For loss, count expected unique deliveries after policy and sampling, independent receipts and still-pending records. Use null when no reconciliation is available. Up to ten billion expected deliveries are supported. Pending deliveries or an expected count below the minimum leave loss unknown. A basis point is 0.01 percentage points. The overall result requires sufficient evidence for local, unavailable and connected modes. A known excess takes priority over gaps. The report collects no measurements itself and provides no release approval.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.
@@ -694,7 +707,7 @@ Reviewed 1 January 2027 against this guide and the current observability package
 | A02 · Intake and revocation | Bind each authenticated sender to a source and policy. Reject extra fields before storage. | Local [decoder](../packages/observability/index.ts) and [per-call host grants](#authorize-the-local-inbox). Managed identity, transport limits and cancellation of admitted work remain open. | Submit valid, wrong-scope, oversized and revoked records. Count losses without retaining rejected content. |
 | A03 · Queue and receipt | Bounded records with opaque receipt ID, separate sender and receiver storage. | [Node capture and delivery](#node-adapter-lifecycle) and [journal](../packages/observability/journal.mjs). Host integration, continuity and capacity checks remain. | Interrupt delivery and restart. Check duplicate handling, conflicting receipts, backoff and overflow counts. |
 | A04 · Data lifecycle | Project-scoped access decisions, expiry, holds and deletion records. Keep key material outside data files. | Local expiry with a separate host grant. Integrate holds, export and restore across events and derived data. | Hold a record, expire its neighbors and restore into an isolated workspace. Reconcile issue counts. |
-| A05 · Runtime overhead | Accepted, dropped and pending counts, duration, CPU and memory. Collect no request content. | Local counters. Runtime budgets and connected health reporting remain open. | Compare capture off, on and sink unavailable for every supported runtime. |
+| A05 · Runtime overhead | Accepted, dropped and pending counts, duration, CPU and memory. Collect no request content. | Local counters and [paired budgets](#runtime-overhead-budgets). Host measurements and connected health reporting remain open. | Compare capture off, on and sink unavailable for every supported runtime. |
 
 ### Investigation
 
