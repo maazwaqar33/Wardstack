@@ -47,6 +47,35 @@
 .profile-comparison tbody tr:first-child {
   background: var(--soft);
 }
+.profile-comparison tbody td {
+  padding-block: 0;
+}
+.profile-comparison td button {
+  min-height: 44px;
+  width: 100%;
+  color: var(--link);
+  font: inherit;
+  text-align: right;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 0;
+}
+.profile-inspect .ah-tools select {
+  max-width: 100%;
+  min-height: 44px;
+}
+.profile-span {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.profile-inspect .modal-heading h2 {
+  overflow-wrap: anywhere;
+}
 @media (max-width: 540px) {
   .profile-comparison table {
     font-size: 12px;

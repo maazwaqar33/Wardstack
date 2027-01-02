@@ -524,6 +524,12 @@ Open **App health → Compare releases → CPU self time**. The overview highlig
 
 Self time counts the leaf of each sampled stack once, including recursion and shared functions under multiple callers. Weight equals count times interval in microseconds. Transaction mode divides each function's weight by all sampled traces for that operation and release. Continuous mode compares its share of total sampled time in percentage points. Sample counts alone cannot establish equivalent workloads, CPU overhead or causation. No report changes a deployment or sends an alert.
 
+## Contributing profile traces
+
+In **Compare releases → CPU self time**, select an underlined value for either release. The dialog opens the trace with the most self time for that function and selects its largest contributing frame. Choose another trace to compare the flame graph, call tree and observed spans. The function total includes all of its call paths in that trace. The highlighted frame represents just one path. A trace with no spans still has a profile. Only a unique matching request gets a request duration.
+
+The list uses the selected operation, runtime, mode, release and reviewed alias. The dialog shows up to 25 spans in time order. Missing and zero contributions have no link. A continuous profile has no linked trace. Closing the dialog returns focus to the originating value. This sample navigation makes no request and changes no issue state.
+
 ## Application monitoring coverage
 
 Reviewed 1 January 2027 against this guide and the current observability package. This is a development checklist. Release acceptance is still open.

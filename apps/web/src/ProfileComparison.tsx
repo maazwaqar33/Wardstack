@@ -1,5 +1,10 @@
-import { useMemo, useState } from "react";
-import { compareProfiles } from "../../../packages/observability/profileComparison";
+import { useMemo, useState, useRef } from "react";
+import {
+  compareProfiles,
+  matchesProfile,
+} from "../../../packages/observability/profileComparison";
+import { Modal } from "./Primitives";
+import { ProfileView } from "./ProfileView";
 import type { diagnostics } from "../../../packages/observability/diagnostics";
 import "./profileComparison.css";
 
@@ -22,6 +27,108 @@ function value(reading: Reading) {
     ? number(reading.share, "%")
     : number(reading.perTraceUs / 1000, "ms");
 }
+
+type Selection = {
+  report: Data;
+  group: string;
+  label: string;
+  release: string;
+};
+function Contributors({
+  selection,
+  scope,
+  close,
+}: {
+  selection: Selection;
+  scope: Profile;
+  close: () => void;
+}) {
+  const [index, pick] = useState(0);
+  const options = useMemo(() => {
+    const list: { profile: Profile; frame: number; selfUs: number }[] = [];
+    for (const profile of selection.report.profiles) {
+      if (
+        profile.release !== selection.release ||
+        !matchesProfile(profile, scope)
+      )
+        continue;
+      let frame = -1,
+        selfUs = 0;
+      for (const [i, f] of profile.frames.entries()) {
+        if (f.label !== selection.label || f.ambiguous || !f.selfUs) continue;
+        selfUs += f.selfUs;
+        if (frame < 0 || f.selfUs > profile.frames[frame].selfUs) frame = i;
+      }
+      if (frame >= 0) list.push({ profile, frame, selfUs });
+    }
+    return list.sort((a, b) => b.selfUs - a.selfUs);
+  }, [scope, selection]);
+  const active = options[index];
+  if (!active) return null;
+  const { profile, frame, selfUs } = active;
+  const trace = selection.report.timelines.find(
+    (t) => t.trace === profile.trace,
+  );
+  return (
+    <Modal
+      title={selection.label + " · v" + selection.release}
+      close={close}
+      variant="profile-inspect"
+    >
+      <div className="app-health">
+        {options.length > 1 && (
+          <label className="ah-tools">
+            Contributing trace
+            <select
+              value={index}
+              onChange={(e) => pick(Number(e.target.value))}
+            >
+              {options.map((option, i) => (
+                <option key={i} value={i}>
+                  {i + 1} of {options.length} ·{" "}
+                  {number(option.selfUs / 1000, "ms")} self
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <p role="status">
+          {number(selfUs / 1000, "ms")} across all calls in this{" "}
+          {profile.mode === "transaction" ? "trace" : "profile"}. The largest
+          contributing frame opens first.
+        </p>
+        <ProfileView key={index} profile={profile} initialFrame={frame} />
+        {profile.trace && (
+          <section>
+            <h3>Trace timing</h3>
+            {trace ? (
+              <>
+                <p>
+                  {trace.end - trace.start} ms observed · {trace.entries.length}{" "}
+                  spans
+                </p>
+                {trace.entries.slice(0, 25).map((item, i) => (
+                  <div className="profile-span" key={i}>
+                    <span>+{item.offsetMs} ms</span>
+                    <b>
+                      {item.runtime} · {item.category}
+                    </b>
+                    <span>{item.ms} ms</span>
+                  </div>
+                ))}
+                {trace.entries.length > 25 && (
+                  <p>Showing the first 25 spans.</p>
+                )}
+              </>
+            ) : (
+              <p>No spans supplied for this profile.</p>
+            )}
+          </section>
+        )}
+      </div>
+    </Modal>
+  );
+}
 export function ProfileComparison({
   data,
   names,
@@ -34,6 +141,8 @@ export function ProfileComparison({
   candidate: string;
 }) {
   const [key, select] = useState("");
+  const [visit, setVisit] = useState<Selection | null>(null);
+  const origin = useRef<HTMLButtonElement>(null);
   const [minimum, setMinimum] = useState(100);
   const groups = useMemo(
     () => new Map(data.profiles.map((p) => [group(p), p])),
@@ -62,6 +171,23 @@ export function ProfileComparison({
     " · " +
     p.mode;
   const first = result.rows.find((r) => r.deltaShare !== null);
+  function cell(reading: Reading, label: string, release: string) {
+    if (!reading?.selfUs) return value(reading);
+    return (
+      <button
+        type="button"
+        aria-label={
+          "Inspect " + label + " in v" + release + ", " + value(reading)
+        }
+        onClick={(event) => {
+          origin.current = event.currentTarget;
+          setVisit({ report: data, group: group(selected!), label, release });
+        }}
+      >
+        {value(reading)}
+      </button>
+    );
+  }
   const change = (r: (typeof result.rows)[number]) =>
     r.deltaUs !== null
       ? number(r.deltaUs / 1000, "ms", true)
@@ -154,13 +280,23 @@ export function ProfileComparison({
           {result.rows.map((r) => (
             <tr key={r.label}>
               <th scope="row">{r.label}</th>
-              <td>{value(r.before)}</td>
-              <td>{value(r.after)}</td>
+              <td>{cell(r.before, r.label, baseline)}</td>
+              <td>{cell(r.after, r.label, candidate)}</td>
               <td>{change(r)}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      {visit && visit.report === data && visit.group === group(selected) && (
+        <Contributors
+          selection={visit}
+          scope={selected}
+          close={() => {
+            setVisit(null);
+            requestAnimationFrame(() => origin.current?.focus());
+          }}
+        />
+      )}
       <small>
         Full reporting period · A dash means the comparison lacks evidence.
         Sampled time may differ from elapsed time.
