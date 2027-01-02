@@ -6,7 +6,7 @@ Last reviewed 2 January 2027. **Phases 1 and 2 are in development. Phases 3–5 
 
 See the [integration history](#integration-history) for incoming changes and follow-up work. The latest implementation is on `ui/accessible-incident-review`.
 
-**Current handoff · [2.28a, Service alert history](#service-alert-history--2-january-2027).** Next development item is 2.28b, rehearsing notification delivery with deduplication, failures and recovery handling. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
+**Current handoff · [2.28b, Service delivery rehearsal](#service-delivery-rehearsal--2-january-2027).** Next development item is 2.28c, producing an offline service alert report from approved aggregate windows. Resume [1.32d, owner workflow acceptance](#pick-up-132d) when testing resumes. No phase is signed off. The dashboard uses samples. Live integration requires separate approval.
 
 | Milestone | Status | What changed or remains |
 | --- | --- | --- |
@@ -121,6 +121,7 @@ See the [integration history](#integration-history) for incoming changes and fol
 | 2.27b · [Deployment setup shortcuts](application-health.md#deployment-setup-shortcuts) | Implemented, acceptance pending | Open a local policy draft directly from the selected deployment without granting consent or enabling capture. |
 | 2.27c · [Deployment reporting coverage](application-health.md#deployment-reporting-coverage) | Implemented, acceptance pending | Keep missing deployments visible in Reporting and the offline roster report. Reject unexpected deployments and conflicting check intervals. |
 | 2.28a · [Service alert history](application-health.md#service-alert-history) | Implemented, acceptance pending | Review sustained latency and failure alerts on each path with independent sample minimums and recovery history. |
+| 2.28b · [Service delivery rehearsal](application-health.md#service-delivery-rehearsal) | Implemented, acceptance pending | Simulate delivery attempts, retry outcomes and duplicate suppression in each path’s alert history. |
 | 3.01a · [Read-only identity sources](integrations.md#read-only-identity-sources) | Implemented, acceptance pending | Compare approved directory and local account exports using explicit links, with a permission and removal checklist. |
 | 3.02a · [Account history and service ownership](integrations.md#account-history-and-service-ownership) | Implemented, acceptance pending | Compare administrative groups, account states and service owners across two approved pairs of exports. |
 | 3.03a · [Role reconciliation](integrations.md#role-reconciliation) | Implemented, acceptance pending | Compare reported application, directory and database assignments, owner aliases and direct or inherited access paths. |
@@ -293,6 +294,7 @@ With each milestone push, update this handoff and the relevant module guide in t
 | 2 January 2027 | `ui/accessible-incident-review` | [`5ff73f1`](https://github.com/maazwaqar33/Wardstack/commit/5ff73f11cd901a91703c9bf2cee1af4d5e546401) → [`1766706`](https://github.com/maazwaqar33/Wardstack/commit/1766706e046c22c2c297f3d132c2804133431910) | [2.27b](#deployment-setup-shortcuts--2-january-2027) Open a local policy draft directly from the selected deployment without granting consent or enabling capture. | Web bundle only. Acceptance deferred. Next development item is 2.27c, reviewing local reporting snapshots against an independent deployment roster. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`c1bebd3`](https://github.com/maazwaqar33/Wardstack/commit/c1bebd3fe886011b5bd89dfa3616956fb06c39d1) → [`4b2394e`](https://github.com/maazwaqar33/Wardstack/commit/4b2394e191af243601424eec4f478bcd6a14c13d) | [2.27c](#deployment-reporting-coverage--2-january-2027) Keep missing deployments visible in Reporting and the offline roster report. Reject unexpected deployments and conflicting check intervals. | Web bundle and local Node report only. Acceptance deferred. Next development item is 2.28a, tracking service threshold breaches and recoveries across consecutive windows. |
 | 2 January 2027 | `ui/accessible-incident-review` | [`4aa7763`](https://github.com/maazwaqar33/Wardstack/commit/4aa776346fb621307774427a3f6ff23694c828a1) → [`44ad856`](https://github.com/maazwaqar33/Wardstack/commit/44ad8564772dbfcd914f400f837ae62b3f1c7d54) | [2.28a](#service-alert-history--2-january-2027) Review sustained latency and failure alerts on each path with independent sample minimums and recovery history. | Diagnostic aggregates and sample web bundle only. Acceptance deferred. Next development item is 2.28b, rehearsing notification delivery with deduplication, failures and recovery handling. |
+| 2 January 2027 | `ui/accessible-incident-review` | [`f0d8521`](https://github.com/maazwaqar33/Wardstack/commit/f0d852176c1dc4f44a08587e8c18d3d4368b6251) → [`a739e0d`](https://github.com/maazwaqar33/Wardstack/commit/a739e0dbd8991b972d853a924fbf67577b7855e0) | [2.28b](#service-delivery-rehearsal--2-january-2027) Simulate delivery attempts, retry outcomes and duplicate suppression in each path’s alert history. | Fictional routes in the web bundle only. Acceptance deferred. Next development item is 2.28c, producing an offline service alert report from approved aggregate windows. |
 
 Before starting shared work, fetch the remote branches and compare your branch with the latest `main`. When integrating changes, append a dated row for each source branch and a separate row for follow-up work. Link the base and tip commits, summarize the changes and name the next task or pending checks. Use the linked Git history for authorship and commit times.
 
@@ -602,6 +604,12 @@ For **each phase**, record the release revision, environment, approvals, test da
 | 3 | Isolated implementation covering identity, database reports, cloud evidence and release monitoring. Exercises pending. | Pending | Waiting for Phase 2 |
 | 4 | Incident and diagnostic samples, archive tools and an unsigned Windows lab package. Operational exercises pending. | Pending | Waiting for Phase 3 |
 | 5 | Offline analysis, package review and a fictional mobile preview. No sustained benchmark, active multi-site synchronization, HA exercise or production emergency access. | Pending | Waiting for Phase 4 |
+
+## Service delivery rehearsal · 2 January 2027
+
+Milestone 2.28b · Simulate delivery attempts, retry outcomes and duplicate suppression in each path’s alert history. A failed opening withholds its recovery. A labelled example cycle is available even on a quiet path. During acceptance, compare the three routes, replay duplicate events and switch scopes during the preview.
+
+Next development item is 2.28c, producing an offline service alert report from approved aggregate windows.
 
 ## Service alert history · 2 January 2027
 
